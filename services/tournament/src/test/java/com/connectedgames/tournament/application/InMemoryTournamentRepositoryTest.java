@@ -5,7 +5,7 @@ import com.connectedgames.tournament.application.port.out.TournamentRepository;
 class InMemoryTournamentRepositoryTest extends TournamentRepositoryContract {
 
     @Override
-    TournamentRepository newRepository() {
+    public TournamentRepository newRepository() {
         return new InMemoryTournamentRepository();
     }
 }
