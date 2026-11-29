@@ -36,14 +36,14 @@ import static com.connectedgames.tournament.application.AppFixtures.started;
 import static com.connectedgames.tournament.application.AppFixtures.withPlayers;
 import static org.assertj.core.api.Assertions.assertThat;
 
-abstract class TournamentRepositoryContract {
+public abstract class TournamentRepositoryContract {
 
     private static final Page ALL = new Page(100, 0);
     private static final VenueId VENUE_X = new VenueId(new UUID(12, 5));
 
     private TournamentRepository repository;
 
-    abstract TournamentRepository newRepository();
+    public abstract TournamentRepository newRepository();
 
     @BeforeEach
     void createRepository() {
@@ -146,7 +146,7 @@ abstract class TournamentRepositoryContract {
     @Test
     void findsTheTournamentOfAMatch() {
         Tournament first = started(withPlayers(open(1, ORG_A, CHESS), 1, 2), 100);
-        Tournament second = started(withPlayers(open(2, ORG_A, CHESS), 1, 2), 200);
+        Tournament second = started(withPlayers(open(2, ORG_A, CHESS), 3, 4), 200);
         repository.save(first);
         repository.save(second);
 
@@ -269,6 +269,17 @@ abstract class TournamentRepositoryContract {
         assertThat(repository.search(everything())).extracting(Tournament::id).containsExactly(
                 new TournamentId(new UUID(20, 2)), new TournamentId(new UUID(20, 3)),
                 new TournamentId(new UUID(20, 1)));
+    }
+
+    @Test
+    void tournamentsOfTheSameInstantComeByIdentifier() {
+        repository.save(draft(3, ORG_A, CHESS));
+        repository.save(draft(1, ORG_A, CHESS));
+        repository.save(draft(2, ORG_A, CHESS));
+
+        assertThat(repository.search(everything()).stream().map(Tournament::id).toList()).containsExactly(
+                new TournamentId(new UUID(20, 1)), new TournamentId(new UUID(20, 2)),
+                new TournamentId(new UUID(20, 3)));
     }
 
     @Test
