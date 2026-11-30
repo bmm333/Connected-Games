@@ -1,0 +1,306 @@
+package com.connectedgames.tournament.application;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.connectedgames.tournament.application.port.in.Page;
+import com.connectedgames.tournament.application.port.out.TournamentRepository;
+import com.connectedgames.tournament.application.port.out.TournamentSearch;
+import com.connectedgames.tournament.domain.GameTypeId;
+import com.connectedgames.tournament.domain.OrganizationId;
+import com.connectedgames.tournament.domain.ParticipantId;
+import com.connectedgames.tournament.domain.PlayerId;
+import com.connectedgames.tournament.domain.RegistrationId;
+import com.connectedgames.tournament.domain.TournamentId;
+import com.connectedgames.tournament.domain.TournamentMatchId;
+import com.connectedgames.tournament.domain.VenueId;
+import com.connectedgames.tournament.domain.registration.Registration;
+import com.connectedgames.tournament.domain.tournament.Tournament;
+import com.connectedgames.tournament.domain.tournament.TournamentDetails;
+import com.connectedgames.tournament.domain.tournament.TournamentStatus;
+
+import static com.connectedgames.tournament.application.AppFixtures.CHESS;
+import static com.connectedgames.tournament.application.AppFixtures.FOOSBALL;
+import static com.connectedgames.tournament.application.AppFixtures.NOW;
+import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
+import static com.connectedgames.tournament.application.AppFixtures.ORG_B;
+import static com.connectedgames.tournament.application.AppFixtures.draft;
+import static com.connectedgames.tournament.application.AppFixtures.open;
+import static com.connectedgames.tournament.application.AppFixtures.player;
+import static com.connectedgames.tournament.application.AppFixtures.started;
+import static com.connectedgames.tournament.application.AppFixtures.withPlayers;
+import static org.assertj.core.api.Assertions.assertThat;
+
+public abstract class TournamentRepositoryContract {
+
+    private static final Page ALL = new Page(100, 0);
+    private static final VenueId VENUE_X = new VenueId(new UUID(12, 5));
+
+    private TournamentRepository repository;
+
+    public abstract TournamentRepository newRepository();
+
+    @BeforeEach
+    void createRepository() {
+        repository = newRepository();
+    }
+
+    private static TournamentSearch everything(Set<OrganizationId> draftsOf) {
+        return new TournamentSearch(null, null, null, null, null, draftsOf, ALL);
+    }
+
+    private static TournamentSearch everything() {
+        return everything(Set.of(ORG_A, ORG_B));
+    }
+
+    private static Tournament withVenue(Tournament tournament, VenueId venue) {
+        TournamentDetails details = tournament.details();
+        return tournament.edit(new TournamentDetails(details.name(), details.description(), venue,
+                details.startsAt(), details.registrationClosesAt(), details.minParticipants(),
+                details.maxParticipants()));
+    }
+
+    @Test
+    void aSavedTournamentCanBeFound() {
+        Tournament tournament = draft(1, ORG_A, CHESS);
+
+        repository.save(tournament);
+
+        assertThat(repository.findById(tournament.id())).contains(tournament);
+    }
+
+    @Test
+    void anUnknownTournamentIsNotFound() {
+        assertThat(repository.findById(new TournamentId(new UUID(9, 9)))).isEmpty();
+        assertThat(repository.findByIdForUpdate(new TournamentId(new UUID(9, 9)))).isEmpty();
+    }
+
+    @Test
+    void savingAgainReplacesTheTournament() {
+        Tournament draft = draft(1, ORG_A, CHESS);
+        repository.save(draft);
+
+        repository.save(draft.publish());
+
+        assertThat(repository.findById(draft.id()).orElseThrow().status())
+                .isEqualTo(TournamentStatus.REGISTRATION_OPEN);
+        assertThat(repository.search(everything())).hasSize(1);
+    }
+
+    @Test
+    void aTournamentComesBackWithEverythingItHad() {
+        Tournament tournament = started(withPlayers(open(1, ORG_A, CHESS), 1, 2, 3, 4, 5), 100);
+
+        repository.save(tournament);
+
+        assertThat(repository.findById(tournament.id())).contains(tournament);
+    }
+
+    @Test
+    void aSquadComesBackWithItsMembers() {
+        Tournament tournament = open(1, ORG_A, FOOSBALL);
+        Registration squad = new Registration(new RegistrationId(new UUID(21, 50)),
+                new ParticipantId("squad-1"), "Reds",
+                List.of(AppFixtures.member(1), AppFixtures.member(2)), null, NOW);
+        Tournament registered = tournament.register(squad, NOW).seed(squad.id(), 3);
+
+        repository.save(registered);
+
+        assertThat(repository.findById(tournament.id())).contains(registered);
+    }
+
+    @Test
+    void findingForUpdateGivesTheSameTournament() {
+        Tournament tournament = open(1, ORG_A, CHESS);
+        repository.save(tournament);
+
+        assertThat(repository.findByIdForUpdate(tournament.id())).contains(tournament);
+    }
+
+    @Test
+    void deletingRemovesTheTournament() {
+        Tournament tournament = draft(1, ORG_A, CHESS);
+        repository.save(tournament);
+
+        repository.delete(tournament.id());
+
+        assertThat(repository.findById(tournament.id())).isEmpty();
+        assertThat(repository.search(everything())).isEmpty();
+    }
+
+    @Test
+    void deletingAnUnknownTournamentDoesNothing() {
+        Tournament tournament = draft(1, ORG_A, CHESS);
+        repository.save(tournament);
+
+        repository.delete(new TournamentId(new UUID(9, 9)));
+
+        assertThat(repository.findById(tournament.id())).contains(tournament);
+    }
+
+    @Test
+    void findsTheTournamentOfAMatch() {
+        Tournament first = started(withPlayers(open(1, ORG_A, CHESS), 1, 2), 100);
+        Tournament second = started(withPlayers(open(2, ORG_A, CHESS), 3, 4), 200);
+        repository.save(first);
+        repository.save(second);
+
+        TournamentMatchId matchOfSecond = second.bracket().matches().get(0).id();
+
+        assertThat(repository.findByTournamentMatchIdForUpdate(matchOfSecond)).contains(second);
+    }
+
+    @Test
+    void aMatchThatDoesNotExistHasNoTournament() {
+        repository.save(started(withPlayers(open(1, ORG_A, CHESS), 1, 2), 100));
+
+        assertThat(repository.findByTournamentMatchIdForUpdate(new TournamentMatchId(new UUID(9, 9)))).isEmpty();
+    }
+
+    @Test
+    void searchesByStatus() {
+        repository.save(draft(1, ORG_A, CHESS));
+        repository.save(open(2, ORG_A, CHESS));
+
+        TournamentSearch search = new TournamentSearch(TournamentStatus.REGISTRATION_OPEN, null, null, null, null,
+                Set.of(ORG_A), ALL);
+
+        assertThat(repository.search(search)).extracting(Tournament::id)
+                .containsExactly(new TournamentId(new UUID(20, 2)));
+    }
+
+    @Test
+    void searchesByGameType() {
+        repository.save(open(1, ORG_A, CHESS));
+        repository.save(open(2, ORG_A, FOOSBALL));
+
+        TournamentSearch search = new TournamentSearch(null, FOOSBALL, null, null, null, Set.of(), ALL);
+
+        assertThat(repository.search(search)).extracting(Tournament::id)
+                .containsExactly(new TournamentId(new UUID(20, 2)));
+    }
+
+    @Test
+    void searchesByVenue() {
+        repository.save(withVenue(open(1, ORG_A, CHESS), VENUE_X));
+        repository.save(open(2, ORG_A, CHESS));
+
+        TournamentSearch search = new TournamentSearch(null, null, VENUE_X, null, null, Set.of(), ALL);
+
+        assertThat(repository.search(search)).extracting(Tournament::id)
+                .containsExactly(new TournamentId(new UUID(20, 1)));
+    }
+
+    @Test
+    void searchesByOrganization() {
+        repository.save(open(1, ORG_A, CHESS));
+        repository.save(open(2, ORG_B, CHESS));
+
+        TournamentSearch search = new TournamentSearch(null, null, null, ORG_B, null, Set.of(), ALL);
+
+        assertThat(repository.search(search)).extracting(Tournament::id)
+                .containsExactly(new TournamentId(new UUID(20, 2)));
+    }
+
+    @Test
+    void searchesByRegisteredPlayer() {
+        repository.save(withPlayers(open(1, ORG_A, CHESS), 1, 2));
+        repository.save(withPlayers(open(2, ORG_A, CHESS), 3));
+        repository.save(open(3, ORG_A, CHESS));
+
+        PlayerId two = player(2);
+        TournamentSearch search = new TournamentSearch(null, null, null, null, two, Set.of(), ALL);
+
+        assertThat(repository.search(search)).extracting(Tournament::id)
+                .containsExactly(new TournamentId(new UUID(20, 1)));
+    }
+
+    @Test
+    void aPlayerOfASquadIsRegistered() {
+        Registration squad = new Registration(new RegistrationId(new UUID(21, 50)),
+                new ParticipantId("squad-1"), "Reds",
+                List.of(AppFixtures.member(7), AppFixtures.member(8)), null, NOW);
+        repository.save(open(1, ORG_A, FOOSBALL).register(squad, NOW));
+        repository.save(open(2, ORG_A, FOOSBALL));
+
+        TournamentSearch search = new TournamentSearch(null, null, null, null, player(8), Set.of(), ALL);
+
+        assertThat(repository.search(search)).extracting(Tournament::id)
+                .containsExactly(new TournamentId(new UUID(20, 1)));
+    }
+
+    @Test
+    void draftsAreOnlyForTheOrganizationsThatCanSeeThem() {
+        repository.save(draft(1, ORG_A, CHESS));
+        repository.save(draft(2, ORG_B, CHESS));
+        repository.save(open(3, ORG_B, CHESS));
+
+        assertThat(repository.search(everything(Set.of()))).extracting(Tournament::id)
+                .containsExactly(new TournamentId(new UUID(20, 3)));
+        assertThat(repository.search(everything(Set.of(ORG_A)))).extracting(Tournament::id)
+                .containsExactlyInAnyOrder(new TournamentId(new UUID(20, 1)), new TournamentId(new UUID(20, 3)));
+        assertThat(repository.search(everything(Set.of(ORG_A, ORG_B)))).hasSize(3);
+    }
+
+    @Test
+    void theFiltersCombine() {
+        repository.save(open(1, ORG_A, CHESS));
+        repository.save(open(2, ORG_B, CHESS));
+        repository.save(open(3, ORG_A, FOOSBALL));
+
+        TournamentSearch search = new TournamentSearch(TournamentStatus.REGISTRATION_OPEN, CHESS, null, ORG_A,
+                null, Set.of(), ALL);
+
+        assertThat(repository.search(search)).extracting(Tournament::id)
+                .containsExactly(new TournamentId(new UUID(20, 1)));
+    }
+
+    @Test
+    void theMostRecentComesFirst() {
+        repository.save(open(1, ORG_A, CHESS, NOW));
+        repository.save(open(2, ORG_A, CHESS, NOW.plus(Duration.ofHours(2))));
+        repository.save(open(3, ORG_A, CHESS, NOW.plus(Duration.ofHours(1))));
+
+        assertThat(repository.search(everything())).extracting(Tournament::id).containsExactly(
+                new TournamentId(new UUID(20, 2)), new TournamentId(new UUID(20, 3)),
+                new TournamentId(new UUID(20, 1)));
+    }
+
+    @Test
+    void tournamentsOfTheSameInstantComeByIdentifier() {
+        repository.save(draft(3, ORG_A, CHESS));
+        repository.save(draft(1, ORG_A, CHESS));
+        repository.save(draft(2, ORG_A, CHESS));
+
+        assertThat(repository.search(everything()).stream().map(Tournament::id).toList()).containsExactly(
+                new TournamentId(new UUID(20, 1)), new TournamentId(new UUID(20, 2)),
+                new TournamentId(new UUID(20, 3)));
+    }
+
+    @Test
+    void searchIsPaged() {
+        for (int index = 1; index <= 5; index++) {
+            repository.save(open(index, ORG_A, CHESS, NOW.plus(Duration.ofHours(index))));
+        }
+
+        TournamentSearch search = new TournamentSearch(null, null, null, null, null, Set.of(), new Page(2, 1));
+
+        assertThat(repository.search(search)).extracting(Tournament::id)
+                .containsExactly(new TournamentId(new UUID(20, 4)), new TournamentId(new UUID(20, 3)));
+    }
+
+    @Test
+    void anUnknownGameTypeFindsNothing() {
+        repository.save(open(1, ORG_A, CHESS));
+
+        TournamentSearch search = new TournamentSearch(null, new GameTypeId(new UUID(11, 9)), null, null, null,
+                Set.of(), ALL);
+
+        assertThat(repository.search(search)).isEmpty();
+    }
+}
