@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createAuthRepository } from './AuthRepository'
 
+// These tests check both the Identity HTTP contract and the domain sessions
+// produced by the repository from Identity responses.
 describe('AuthRepository', () => {
   it('logs a user in through the public Identity sessions endpoint', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
@@ -42,6 +44,7 @@ describe('AuthRepository', () => {
       email: 'player@example.test',
       password: 'a-secure-password',
     })
+    // The repository normalizes the wire kind and extracts the nested player profile ID.
     expect(session).toMatchObject({
       id: 'session-id',
       kind: 'user',
@@ -96,6 +99,7 @@ describe('AuthRepository', () => {
       email: 'player@example.test',
       password: 'a-secure-password',
     })
+    // Registration returns the same domain session shape as login.
     expect(session).toMatchObject({
       id: 'session-id',
       kind: 'user',
@@ -134,10 +138,12 @@ describe('AuthRepository', () => {
     if (!(request instanceof Request)) throw new Error('Expected an Identity Request')
     expect(request.url).toBe('https://identity.example.test/api/identity/sessions/guest')
     await expect(request.clone().json()).resolves.toEqual({ nickname: 'Guest' })
+    // A session ID identifies authentication; playerId identifies the profile used by the app.
     expect(session).toMatchObject({
       id: 'guest-session-id',
       kind: 'guest',
       playerId: 'guest-player-id',
+      displayName: 'Guest',
       token: {
         accessToken: 'guest-access-token',
         refreshToken: 'guest-refresh-token',
@@ -172,6 +178,7 @@ describe('AuthRepository', () => {
 
     await repository.pairDevice('A1B2C3')
 
+    // Identity requires the pairing code and Kiosk surface together in the request body.
     const request = fetcher.mock.calls[0][0]
     expect(request).toBeInstanceOf(Request)
     if (!(request instanceof Request)) throw new Error('Expected an Identity Request')
@@ -202,6 +209,7 @@ describe('AuthRepository', () => {
       fetcher,
     )
 
+    // A successful HTTP status is not enough: player sessions must include a profile ID.
     await expect(repository.createGuestSession('Guest'))
       .rejects.toThrow('Player session response did not contain a player ID')
   })

@@ -1,4 +1,3 @@
-import createClient from 'openapi-fetch'
 import type {
   AuthRepository as DomainAuthRepository,
   LoginUserRequest,
@@ -10,6 +9,7 @@ import type {
   SurfaceType,
 } from '@domain/auth/Session'
 import type { paths } from '@shared/api/generated/identity'
+import createClient from 'openapi-fetch'
 
 interface AuthTokenDto {
   accessToken?: string
@@ -26,8 +26,8 @@ interface SessionDto extends AuthTokenDto {
   session_id?: string
   kind?: string
   playerId?: string
-  user?: { playerId?: string }
-  guest?: { playerId?: string }
+  user?: { playerId?: string; displayName?: string }
+  guest?: { playerId?: string; nickname?: string }
   surface?: SurfaceType
   device?: unknown
   createdAt?: string
@@ -75,11 +75,13 @@ function mapSession(dto: SessionDto, surface: SurfaceType): Session {
       : undefined
   const fallbackDeviceSurface: DeviceCredentials['surface'] =
     surface === 'player' ? 'player' : 'kiosk'
+  const displayName = dto.user?.displayName ?? dto.guest?.nickname
 
   return {
     id,
     kind: rawKind,
     ...(playerId === undefined ? {} : { playerId }),
+    ...(displayName === undefined ? {} : { displayName }),
     token: {
       accessToken,
       refreshToken: sessionRefreshToken,

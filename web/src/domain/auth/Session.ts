@@ -21,4 +21,5 @@ export interface Session {
   surface: SurfaceType
   device?: DeviceCredentials
   createdAt: string
+  displayName?: string
 }

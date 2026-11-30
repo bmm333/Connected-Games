@@ -1,7 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router'
 import { useNetworkStatus } from '@shared/offline/useNetworkStatus'
+import { useQuery } from '@tanstack/react-query'
 import { Badge, Card } from '@ui'
+import { Link } from 'react-router'
 import { getPlayerDependencies } from '../composition-root'
 
 const dependencies = getPlayerDependencies()
@@ -53,7 +53,9 @@ export function ProfileView() {
                 {session.kind.slice(0, 2).toUpperCase()}
               </div>
               <div>
-                <h2 className="text-lg font-semibold capitalize">Sessione {session.kind}</h2>
+                <h2 className="text-lg font-semibold">
+                  {session.displayName ?? `Sessione ${session.kind}`}
+                </h2>
                 <p className="text-xs text-neutral-400">ID: {session.id}</p>
               </div>
             </div>

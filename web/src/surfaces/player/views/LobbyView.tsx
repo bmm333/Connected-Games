@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
 import { useNetworkStatus } from '@shared/offline/useNetworkStatus'
+import { useQuery } from '@tanstack/react-query'
 import { Badge, Card } from '@ui'
 import { Link } from 'react-router'
 import { getPlayerDependencies } from '../composition-root'
@@ -35,7 +35,11 @@ export function LobbyView() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cg-color-accent-label)]">La tua arena</p>
             <h1 className="mt-1 text-3xl font-bold tracking-tight">
-              {sessionQuery.data ? `Sessione ${sessionQuery.data.kind}` : 'Benvenuto'}
+              {sessionQuery.data?.displayName
+                ? `Ciao, ${sessionQuery.data.displayName}`
+                : sessionQuery.data
+                ? `Sessione ${sessionQuery.data.kind}`
+                : 'Benvenuto'}
             </h1>
             <p className="mt-1 text-sm text-[var(--cg-color-label-secondary)]">Tutto quello che ti serve per giocare.</p>
           </div>
