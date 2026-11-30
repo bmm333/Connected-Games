@@ -15,7 +15,8 @@ export function StatisticsView() {
 
   const summaryQuery = useQuery({
     queryKey: ['stats', 'participant', participantId],
-    queryFn: () => dependencies.stats.getParticipantSummary(participantId!),
+    queryFn: async () =>
+      (await dependencies.stats.getParticipantSummary(participantId!)) ?? null,
     enabled: Boolean(participantId),
   })
 

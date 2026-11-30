@@ -30,6 +30,7 @@ export function PlayerAuthPage() {
       onLogin={handleLogin}
       onRegister={handleRegister}
       onSuccess={handleSuccess}
+      guestHref="/"
     />
   )
 }

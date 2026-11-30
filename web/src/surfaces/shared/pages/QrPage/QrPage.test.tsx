@@ -99,4 +99,11 @@ describe('QrPage', () => {
     })
     expect(pairDevice).not.toHaveBeenCalled()
   })
+
+  it('links the Player guest page to the separate account login page', () => {
+    renderPage(createScanner(vi.fn()), 'player')
+
+    expect(screen.getByRole('link', { name: 'Accedi' }))
+      .toHaveAttribute('href', '/login')
+  })
 })

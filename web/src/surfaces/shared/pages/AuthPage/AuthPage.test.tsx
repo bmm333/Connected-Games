@@ -4,6 +4,21 @@ import { userEvent } from '../../../../test/test-utils'
 import { AuthPage } from './AuthPage'
 
 describe('AuthPage', () => {
+  it('links Player login to the separate guest entry page when configured', () => {
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <AuthPage
+          mode="login"
+          onLogin={vi.fn().mockResolvedValue(undefined)}
+          guestHref="/"
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('link', { name: 'Continua come guest' }))
+      .toHaveAttribute('href', '/')
+  })
+
   it('registers a player account using the existing Identity registration flow', async () => {
     const onRegister = vi.fn().mockResolvedValue(undefined)
     const onSuccess = vi.fn()

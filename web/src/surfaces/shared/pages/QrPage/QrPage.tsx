@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ScanLine, ShieldCheck } from 'lucide-react'
-import { useNavigate } from 'react-router'
-import { Button, Card, Input } from '@ui'
+import { ScanLine, ShieldCheck, Sparkles } from 'lucide-react'
+import { Link, useNavigate } from 'react-router'
+import { Button, Input } from '@ui'
 import type { QrScannerRepository } from '@domain/qr/QrScannerRepository'
 import type { CreateGuestSession } from '@use-cases/auth/CreateGuestSessionUseCase'
 import type { PairDevice } from '@use-cases/auth/PairDeviceUseCase'
 import { useQrLogin } from './useQrLogin'
+import '../AuthPage/auth-page.css'
 
 interface QrPageProps {
   surface: 'player' | 'kiosk'
@@ -69,32 +70,56 @@ export function QrPage({
   const error = scanError ?? (login.error instanceof Error ? login.error.message : undefined)
 
   return (
-    <main className="min-h-screen flex items-center justify-center p-6">
-      <section className="w-full max-w-md space-y-8">
-        <header className="text-center space-y-3">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--cg-color-accent-tinted)] text-[var(--cg-color-accent-label)]">
-            <ShieldCheck size={28} />
+    <main className="cg-auth-page">
+      <div className="cg-auth-orb cg-auth-orb-one" aria-hidden="true" />
+      <div className="cg-auth-orb cg-auth-orb-two" aria-hidden="true" />
+      <div className="cg-auth-frame">
+        <section className="cg-auth-intro" aria-label="Connected Games">
+          <div className="cg-auth-brand">
+            <span className="cg-auth-brand-mark"><Sparkles size={19} /></span>
+            <span>Connected Games</span>
           </div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--cg-color-accent-label)]">
-            Connected Games
-          </p>
-          <h1 className="text-3xl font-bold tracking-tight">
-            {isKiosk ? 'Associa il Kiosk' : 'Entra come guest'}
-          </h1>
-          <p className="text-sm text-neutral-400">
-            {isKiosk
-              ? 'Scansiona il codice di associazione mostrato nella Console.'
-              : 'Scegli un nickname per creare il tuo profilo giocatore temporaneo.'}
-          </p>
-        </header>
+          <div className="cg-auth-intro-copy">
+            <p className="cg-auth-kicker">Il gioco, connesso</p>
+            <h1>{isKiosk ? 'Collega il tuo locale.' : 'Entra in partita, a modo tuo.'}</h1>
+            <p className="cg-auth-description">
+              {isKiosk
+                ? 'Associa il dispositivo alla tua arena Connected Games.'
+                : 'Crea una sessione ospite e scopri i locali e i tavoli disponibili.'}
+            </p>
+          </div>
+          <div className="cg-auth-trust">
+            <span className="cg-auth-trust-icon"><ShieldCheck size={17} /></span>
+            <span>{isKiosk ? 'Connessione sicura al tuo locale' : 'Puoi creare un account anche in seguito'}</span>
+          </div>
+          <div className="cg-auth-decoration" aria-hidden="true">
+            <span className="cg-auth-decoration-ring" />
+            <span className="cg-auth-decoration-core" />
+            <span className="cg-auth-decoration-dot" />
+          </div>
+        </section>
 
-        <Card elevated className="space-y-6">
+        <section className="cg-auth-form-panel">
+          <div className="cg-auth-mobile-brand">
+            <span className="cg-auth-brand-mark"><Sparkles size={19} /></span>
+            Connected Games
+          </div>
+          <header className="cg-auth-heading">
+            <p className="cg-auth-kicker">{isKiosk ? 'Configura dispositivo' : 'Accesso ospite'}</p>
+            <h2>{isKiosk ? 'Associa il Kiosk' : 'Entra come guest'}</h2>
+            <p>
+              {isKiosk
+                ? 'Scansiona il codice di associazione mostrato nella Console.'
+                : 'Scegli un nickname per creare il tuo profilo giocatore temporaneo.'}
+            </p>
+          </header>
+
           {isKiosk && (
             <Button
               type="button"
               onClick={() => void scanQrCode()}
               disabled={!scannerAvailable || login.isLoading}
-              className="flex min-h-44 w-full flex-col items-center justify-center gap-3 border-2 border-dashed border-[var(--cg-color-accent)] bg-[var(--cg-color-accent-tinted)] text-[var(--cg-color-accent-label)]"
+              className="mb-5 flex min-h-44 w-full flex-col items-center justify-center gap-3 border-2 border-dashed border-[var(--cg-color-accent)] bg-[var(--cg-color-accent-tinted)] text-[var(--cg-color-accent-label)]"
             >
               <ScanLine size={42} />
               <span className="font-semibold">
@@ -104,7 +129,7 @@ export function QrPage({
             </Button>
           )}
 
-          <form onSubmit={submit} className="space-y-4">
+          <form onSubmit={submit} className="cg-auth-form">
             {isKiosk ? (
               <Input
                 label="Codice di associazione"
@@ -126,9 +151,7 @@ export function QrPage({
             )}
 
             {error !== undefined && (
-              <p role="alert" className="rounded-lg bg-[color-mix(in_srgb,var(--cg-color-status-destructive)_16%,transparent)] px-3 py-2 text-sm text-[var(--cg-color-status-destructive)]">
-                {error}
-              </p>
+              <p role="alert" className="cg-auth-error">{error}</p>
             )}
 
             <Button
@@ -139,15 +162,24 @@ export function QrPage({
                   ? code.trim().length === 0
                   : nickname.trim().length < 2 || nickname.trim().length > 24)
               }
-              className="w-full"
+              className="cg-auth-submit"
             >
               {login.isLoading
                 ? 'Accesso in corso...'
                 : isKiosk ? 'Associa dispositivo' : 'Continua come guest'}
             </Button>
           </form>
-        </Card>
-      </section>
+
+          {!isKiosk && (
+            <p className="cg-auth-switch">
+              Hai già un account? <Link to="/login">Accedi</Link>
+            </p>
+          )}
+          <p className="cg-auth-footer">
+            {isKiosk ? 'Associazione sicura · Connected Games' : 'Accesso ospite · Connected Games'}
+          </p>
+        </section>
+      </div>
     </main>
   )
 }

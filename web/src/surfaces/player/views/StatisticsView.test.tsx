@@ -69,4 +69,24 @@ describe('StatisticsView', () => {
       .toBeInTheDocument()
     expect(mocks.getParticipantSummary).not.toHaveBeenCalled()
   })
+
+  it('shows the empty state when Stats has no completed matches for the player', async () => {
+    mocks.getStoredSession.mockResolvedValue({
+      id: 'session-id',
+      kind: 'guest',
+      playerId: 'player-profile-id',
+      token: { accessToken: 'access-token' },
+      surface: 'player',
+      createdAt: '2026-11-30T10:00:00.000Z',
+    })
+    mocks.getParticipantSummary.mockResolvedValue(undefined)
+
+    renderWithProviders(
+      <ThemeProvider><MemoryRouter><StatisticsView /></MemoryRouter></ThemeProvider>,
+    )
+
+    expect(await screen.findByText('Nessuna partita completata finora.'))
+      .toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
 })

@@ -11,6 +11,7 @@ export interface AuthPageProps {
   onRegister?: (request: RegisterUserRequest) => Promise<void>
   onSuccess?: () => void
   showRemember?: boolean
+  guestHref?: string
 }
 
 export function AuthPage({
@@ -19,6 +20,7 @@ export function AuthPage({
   onRegister,
   onSuccess,
   showRemember = false,
+  guestHref,
 }: AuthPageProps) {
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
@@ -167,6 +169,11 @@ export function AuthPage({
               <Link to={isRegistering ? '/login' : '/register'}>
                 {isRegistering ? 'Accedi' : 'Registrati'}
               </Link>
+            </p>
+          )}
+          {guestHref !== undefined && !isRegistering && (
+            <p className="cg-auth-switch">
+              Vuoi provare senza account? <Link to={guestHref}>Continua come guest</Link>
             </p>
           )}
           {isRegistering && (
