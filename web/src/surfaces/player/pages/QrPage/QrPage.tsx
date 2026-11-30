@@ -9,7 +9,7 @@ export function PlayerQrPage() {
       surface="player"
       destination="/lobby"
       scanner={dependencies.auth.scanner}
-      authenticateWithQrCode={dependencies.auth.authenticateWithQrCode}
+      createGuestSession={dependencies.auth.createGuestSession}
       pairDevice={dependencies.auth.pairDevice}
     />
   )

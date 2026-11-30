@@ -6,6 +6,7 @@ import { TableLookupView } from './views/TableLookupView'
 import { PlayerQrPage } from './pages/QrPage/QrPage'
 import { StatisticsView } from './views/StatisticsView'
 import { GuestSaveView } from './views/GuestSaveView'
+import { TableScanView } from './views/TableScanView'
 import { AppShell } from '@ui'
 
 /**
@@ -24,6 +25,7 @@ export function PlayerRouter() {
           <Route path="/statistics" element={<StatisticsView />} />
           <Route path="/guest/save" element={<GuestSaveView />} />
           <Route path="/table/:code" element={<TableLookupView />} />
+          <Route path="/scan-table" element={<TableScanView />} />
         </Routes>
       </AppShell>
     </HashRouter>

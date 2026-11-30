@@ -5,6 +5,7 @@ import type {
   MatchEventPublisher,
   MatchSide,
   MqttConnectionStatus,
+  SimulatedMatchParticipants,
   SimulatorTable,
 } from '@domain/simulator'
 import { createUuidV7 } from '@domain/simulator'
@@ -22,7 +23,10 @@ export interface MatchSimulatorUseCase {
   connect(): Promise<void>
   listVenues(): ReturnType<SimulatorCatalogRepository['listVenues']>
   listTables(venueId: string): Promise<readonly SimulatorTable[]>
-  startMatch(table: SimulatorTable): Promise<MatchEventEnvelope>
+  startMatch(
+    table: SimulatorTable,
+    participants?: SimulatedMatchParticipants,
+  ): Promise<MatchEventEnvelope>
   scoreGoal(tableId: string, side: MatchSide): Promise<readonly MatchEventEnvelope[]>
   endMatch(tableId: string, reason?: MatchEndReason): Promise<MatchEventEnvelope>
   subscribeAcks(venueId: string, onAck: (payload: unknown) => void): Promise<() => Promise<void>>
@@ -75,7 +79,7 @@ export function createMatchSimulatorUseCase(
         return gameType ? [{ table, venue, gameType }] : []
       })
     },
-    async startMatch(table) {
+    async startMatch(table, participants = {}) {
       const state: MatchState = {
         table,
         matchId: createUuidV7(),
@@ -89,8 +93,20 @@ export function createMatchSimulatorUseCase(
         mode: table.gameType.mode,
         pointsToWin: table.gameType.pointsToWin,
         sides: [
-          { side: 'RED', displayName: 'Red' },
-          { side: 'BLUE', displayName: 'Blue' },
+          {
+            side: 'RED',
+            displayName: participants.RED?.displayName ?? 'Red',
+            ...(participants.RED?.participantId?.trim()
+              ? { participantId: participants.RED.participantId.trim() }
+              : {}),
+          },
+          {
+            side: 'BLUE',
+            displayName: participants.BLUE?.displayName ?? 'Blue',
+            ...(participants.BLUE?.participantId?.trim()
+              ? { participantId: participants.BLUE.participantId.trim() }
+              : {}),
+          },
         ],
       }))
     },

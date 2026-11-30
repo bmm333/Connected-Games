@@ -15,43 +15,81 @@ export interface AuthenticatedFetchOptions<TSession extends AuthenticatedSession
   readonly fetcher?: typeof fetch
 }
 
+export class AuthenticationRefreshError extends Error {
+  constructor(cause: unknown) {
+    super('Unable to refresh the authenticated session', { cause })
+    this.name = 'AuthenticationRefreshError'
+  }
+}
+
 export function createAuthenticatedFetch<TSession extends AuthenticatedSession>(
   options: AuthenticatedFetchOptions<TSession>,
 ): typeof fetch {
   const fetcher = options.fetcher ?? fetch
+  const refreshToken = options.refreshToken
+  const saveSession = options.saveSession
+  const refreshInFlight = new Map<string, Promise<TSession>>()
+  let lastRefresh: { readonly expiredAccessToken: string; readonly session: TSession } | undefined
+
   return async (input, init) => {
     const session = await options.getSession()
-    const headers = new Headers(init?.headers)
+    const sessionRefreshToken = session?.token.refreshToken
+    const headers = new Headers(input instanceof Request ? input.headers : undefined)
+    new Headers(init?.headers).forEach((value, key) => headers.set(key, value))
     if (session?.token.accessToken !== undefined) {
       headers.set('Authorization', `Bearer ${session.token.accessToken}`)
     }
 
-    let response = await fetcher(input, { ...init, headers })
+    const fetchInput = input instanceof Request ? input.clone() : input
+    const retryInput = input instanceof Request ? input.clone() : input
+    let response = await fetcher(fetchInput, { ...init, headers })
     if (
       response.status !== 401 ||
-      session?.token.refreshToken === undefined ||
-      options.refreshToken === undefined ||
-      options.saveSession === undefined
+      session === undefined ||
+      sessionRefreshToken === undefined ||
+      refreshToken === undefined ||
+      saveSession === undefined
     ) {
       if (response.status === 401 || response.status === 403) options.onUnauthorized()
       return response
     }
 
-    let token: AuthenticatedToken
-    try {
-      token = await options.refreshToken(session.token.refreshToken)
-    } catch (error) {
-      options.onUnauthorized()
-      throw error
+    const expiredAccessToken = session.token.accessToken
+    let refreshed = lastRefresh?.expiredAccessToken === expiredAccessToken
+      ? lastRefresh.session
+      : undefined
+    let refreshPromise = refreshInFlight.get(expiredAccessToken)
+    if (refreshed === undefined && refreshPromise === undefined) {
+      const currentSession = session
+      refreshPromise = (async () => {
+        const token = await refreshToken(sessionRefreshToken)
+        const updatedSession = {
+          ...currentSession,
+          token: { ...currentSession.token, ...token },
+        } as TSession
+        await saveSession(updatedSession)
+        lastRefresh = { expiredAccessToken, session: updatedSession }
+        return updatedSession
+      })().finally(() => {
+        refreshInFlight.delete(expiredAccessToken)
+      })
+      refreshInFlight.set(expiredAccessToken, refreshPromise)
     }
-    const refreshed = {
-      ...session,
-      token: { ...session.token, ...token },
-    } as TSession
-    await options.saveSession(refreshed)
+
+    if (refreshed === undefined) {
+      if (refreshPromise === undefined) {
+        throw new Error('Authenticated request could not start a token refresh')
+      }
+      try {
+        refreshed = await refreshPromise
+      } catch (error) {
+        options.onUnauthorized()
+        throw new AuthenticationRefreshError(error)
+      }
+    }
     const retryHeaders = new Headers(headers)
-    retryHeaders.set('Authorization', `Bearer ${token.accessToken}`)
-    response = await fetcher(input, { ...init, headers: retryHeaders })
+    retryHeaders.set('Authorization', `Bearer ${refreshed.token.accessToken}`)
+    response = await fetcher(retryInput, { ...init, headers: retryHeaders })
     if (response.status === 401 || response.status === 403) options.onUnauthorized()
     return response
   }

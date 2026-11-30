@@ -2,9 +2,11 @@ import { createAuthRepository } from '@infrastructure/api/AuthRepository'
 import { createQrScannerRepository } from '@infrastructure/qr/QrScannerRepository'
 import { createSessionRepository } from '@infrastructure/storage/SessionRepository'
 import { createPlatformKeyValueStore } from '@infrastructure/storage/PlatformKeyValueStore'
-import { createAuthenticateWithQrCode } from '@use-cases/auth/AuthenticateWithQrCodeUseCase'
+import { createSessionAuthenticatedFetch } from '@infrastructure/communication/createSessionAuthenticatedFetch'
+import { createGuestSession } from '@use-cases/auth/CreateGuestSessionUseCase'
 import { createGetStoredSession } from '@use-cases/auth/GetStoredSessionUseCase'
 import { createPairDevice } from '@use-cases/auth/PairDeviceUseCase'
+import { createRegisterUser } from '@use-cases/auth/RegisterUserUseCase'
 import type { KeyValueStore } from '@domain/storage/KeyValueStore'
 
 /**
@@ -14,16 +16,21 @@ import type { KeyValueStore } from '@domain/storage/KeyValueStore'
  */
 export function createAuthDependencies(sharedStore?: KeyValueStore) {
   const store = sharedStore ?? createPlatformKeyValueStore()
-  const authRepository = createAuthRepository()
   const sessionRepository = createSessionRepository(store)
+  const authRepository = createAuthRepository(
+    undefined,
+    fetch,
+    createSessionAuthenticatedFetch(store),
+  )
 
   return {
     scanner: createQrScannerRepository(),
-    authenticateWithQrCode: createAuthenticateWithQrCode(
+    createGuestSession: createGuestSession(
       authRepository,
       sessionRepository,
     ),
     pairDevice: createPairDevice(authRepository, sessionRepository),
+    registerUser: createRegisterUser(authRepository, sessionRepository),
     getStoredSession: createGetStoredSession(sessionRepository),
   }
 }

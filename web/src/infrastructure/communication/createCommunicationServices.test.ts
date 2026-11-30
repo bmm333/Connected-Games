@@ -1,0 +1,46 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createCommunicationServices } from './createCommunicationServices'
+
+describe('createCommunicationServices', () => {
+  it('uses authenticated and public fetch adapters according to Catalog security', async () => {
+    const authenticatedFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response('[]', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    const publicFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({
+        table: {
+          id: 'table-id',
+          venueId: 'venue-id',
+          name: 'Table',
+          code: 'DEMO01',
+          gameTypeId: 'game-type-id',
+          status: 'FREE',
+        },
+        venue: { id: 'venue-id', name: 'Venue', city: 'Rome', type: 'PUBLIC' },
+        gameType: {
+          id: 'game-type-id',
+          name: 'Foosball',
+          mode: 'INDIVIDUAL',
+          participantsPerSide: 1,
+          pointsToWin: 5,
+        },
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    const communication = createCommunicationServices(
+      { useMocks: false, apiBaseUrl: 'https://api.example.test' },
+      authenticatedFetch,
+      publicFetch,
+    )
+
+    await expect(communication.catalog.listVenues()).resolves.toEqual([])
+    await communication.catalog.resolveTableByCode('DEMO01')
+    expect(authenticatedFetch).toHaveBeenCalledOnce()
+    expect(publicFetch).toHaveBeenCalledOnce()
+  })
+})

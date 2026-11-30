@@ -94,6 +94,20 @@ describe('MatchSimulatorUseCase', () => {
     expect(started.payload).not.toHaveProperty('tournamentMatchId')
   })
 
+  it('publishes player IDs as participant IDs without substituting session IDs', async () => {
+    const { simulator } = createSimulator()
+
+    const started = await simulator.startMatch(table, {
+      RED: { participantId: 'player-uuid-red' },
+      BLUE: { participantId: 'guest-player-uuid-blue' },
+    })
+
+    expect(started.payload.sides).toEqual([
+      { side: 'RED', displayName: 'Red', participantId: 'player-uuid-red' },
+      { side: 'BLUE', displayName: 'Blue', participantId: 'guest-player-uuid-blue' },
+    ])
+  })
+
   it('models tournamentMatchId as optional on MatchStarted', () => {
     const friendly: MatchStartedPayload = {
       gameTypeId: 'game-1',

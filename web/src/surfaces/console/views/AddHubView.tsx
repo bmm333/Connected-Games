@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { Button, Card, Input } from '@ui'
-import { apiUrl, communicationConfig, communicationRoutes } from '@shared/communication/config'
 import { useConsoleDependencies } from '../dependencies'
 import { AdminSectionShell } from './AdminSectionShell'
 
 export function AddHubView() {
-  const { consoleAuth } = useConsoleDependencies()
+  const { identityDevices } = useConsoleDependencies()
   const [venueId, setVenueId] = useState('')
   const [tableId, setTableId] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -18,21 +17,7 @@ export function AddHubView() {
     setPairingCode(null)
     setSubmitting(true)
     try {
-      const session = await consoleAuth.getCurrentSession()
-      const baseUrl = import.meta.env.VITE_IDENTITY_API_URL ?? apiUrl(communicationConfig.apiBaseUrl, communicationRoutes.identity)
-      const response = await fetch(`${baseUrl}/devices/pairing-codes`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(session?.token.accessToken ? { Authorization: `Bearer ${session.token.accessToken}` } : {}),
-        },
-        body: JSON.stringify({ venueId, tableId, surface: 'KIOSK' }),
-      })
-      if (!response.ok) {
-        throw new Error(`Generazione codice non riuscita (HTTP ${response.status})`)
-      }
-      const data = (await response.json()) as { code: string; expiresAt: string }
-      setPairingCode(data)
+      setPairingCode(await identityDevices.createPairingCode(venueId, tableId))
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : 'Errore durante la registrazione del dispositivo')
     } finally {

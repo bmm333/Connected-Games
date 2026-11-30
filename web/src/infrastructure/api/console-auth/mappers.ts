@@ -31,6 +31,7 @@ function mapUser(user: IdentityUser) {
     id: user.id,
     name: user.displayName,
     email: user.email,
+    playerId: user.playerId,
   }
 }
 

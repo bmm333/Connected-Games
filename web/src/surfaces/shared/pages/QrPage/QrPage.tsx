@@ -2,16 +2,15 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ScanLine, ShieldCheck } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { Button, Card, Input } from '@ui'
-import type { DeviceCredentials, SurfaceType } from '@domain/auth/Session'
 import type { QrScannerRepository } from '@domain/qr/QrScannerRepository'
-import type { AuthenticateWithQrCode } from '@use-cases/auth/AuthenticateWithQrCodeUseCase'
+import type { CreateGuestSession } from '@use-cases/auth/CreateGuestSessionUseCase'
 import type { PairDevice } from '@use-cases/auth/PairDeviceUseCase'
 import { useQrLogin } from './useQrLogin'
 
 interface QrPageProps {
-  surface: SurfaceType
+  surface: 'player' | 'kiosk'
   scanner: QrScannerRepository
-  authenticateWithQrCode: AuthenticateWithQrCode
+  createGuestSession: CreateGuestSession
   pairDevice: PairDevice
   destination: string
 }
@@ -19,19 +18,20 @@ interface QrPageProps {
 export function QrPage({
   surface,
   scanner,
-  authenticateWithQrCode,
+  createGuestSession,
   pairDevice,
   destination,
 }: QrPageProps) {
   const navigate = useNavigate()
   const [code, setCode] = useState('')
+  const [nickname, setNickname] = useState('')
   const [scannerAvailable, setScannerAvailable] = useState(false)
   const [scanError, setScanError] = useState<string | undefined>()
-  const [deviceId, setDeviceId] = useState('')
-  const isDeviceSurface = surface === 'player' || surface === 'kiosk'
-  const login = useQrLogin(authenticateWithQrCode, pairDevice)
+  const isKiosk = surface === 'kiosk'
+  const login = useQrLogin(createGuestSession, pairDevice)
 
   useEffect(() => {
+    if (!isKiosk) return
     let active = true
     void scanner.isAvailable().then((available) => {
       if (active) setScannerAvailable(available)
@@ -40,7 +40,7 @@ export function QrPage({
       active = false
       void scanner.stop()
     }
-  }, [scanner])
+  }, [isKiosk, scanner])
 
   useEffect(() => {
     if (login.isSuccess) {
@@ -59,15 +59,11 @@ export function QrPage({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (isDeviceSurface) {
-      const credentials: DeviceCredentials = {
-        deviceId,
-        surface,
-      }
-      login.mutate({ mode: 'pair', code, credentials })
+    if (!isKiosk) {
+      login.mutate({ mode: 'guest', nickname })
       return
     }
-    login.mutate({ mode: 'authenticate', code })
+    login.mutate({ mode: 'pair', code })
   }
 
   const error = scanError ?? (login.error instanceof Error ? login.error.message : undefined)
@@ -82,41 +78,50 @@ export function QrPage({
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--cg-color-accent-label)]">
             Connected Games
           </p>
-          <h1 className="text-3xl font-bold tracking-tight">Accedi con QR Code</h1>
+          <h1 className="text-3xl font-bold tracking-tight">
+            {isKiosk ? 'Associa il Kiosk' : 'Entra come guest'}
+          </h1>
           <p className="text-sm text-neutral-400">
-            Scansiona il codice per configurare rapidamente questa {surface}.
+            {isKiosk
+              ? 'Scansiona il codice di associazione mostrato nella Console.'
+              : 'Scegli un nickname per creare il tuo profilo giocatore temporaneo.'}
           </p>
         </header>
 
         <Card elevated className="space-y-6">
-          <Button
-            type="button"
-            onClick={() => void scanQrCode()}
-            disabled={!scannerAvailable || login.isLoading}
-            className="flex min-h-44 w-full flex-col items-center justify-center gap-3 border-2 border-dashed border-[var(--cg-color-accent)] bg-[var(--cg-color-accent-tinted)] text-[var(--cg-color-accent-label)]"
-          >
-            <ScanLine size={42} />
-            <span className="font-semibold">
-              {scannerAvailable ? 'Inquadra il QR Code' : 'Fotocamera non disponibile'}
-            </span>
-            <span className="text-xs text-neutral-500">Puoi usare il codice manuale qui sotto</span>
-          </Button>
+          {isKiosk && (
+            <Button
+              type="button"
+              onClick={() => void scanQrCode()}
+              disabled={!scannerAvailable || login.isLoading}
+              className="flex min-h-44 w-full flex-col items-center justify-center gap-3 border-2 border-dashed border-[var(--cg-color-accent)] bg-[var(--cg-color-accent-tinted)] text-[var(--cg-color-accent-label)]"
+            >
+              <ScanLine size={42} />
+              <span className="font-semibold">
+                {scannerAvailable ? 'Inquadra il QR Code' : 'Fotocamera non disponibile'}
+              </span>
+              <span className="text-xs text-neutral-500">Puoi usare il codice manuale qui sotto</span>
+            </Button>
+          )}
 
           <form onSubmit={submit} className="space-y-4">
-            <Input
-              label="Codice di associazione"
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              placeholder="Inserisci il codice"
-              autoComplete="one-time-code"
-            />
-
-            {isDeviceSurface && (
+            {isKiosk ? (
               <Input
-                label="ID dispositivo"
-                value={deviceId}
-                onChange={(event) => setDeviceId(event.target.value)}
-                placeholder={`ID ${surface}`}
+                label="Codice di associazione"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                placeholder="Inserisci il codice"
+                autoComplete="one-time-code"
+              />
+            ) : (
+              <Input
+                label="Nickname"
+                value={nickname}
+                onChange={(event) => setNickname(event.target.value)}
+                placeholder="Come vuoi essere chiamato?"
+                autoComplete="nickname"
+                maxLength={24}
+                required
               />
             )}
 
@@ -128,10 +133,17 @@ export function QrPage({
 
             <Button
               type="submit"
-              disabled={code.trim().length === 0 || login.isLoading}
+              disabled={
+                login.isLoading ||
+                (isKiosk
+                  ? code.trim().length === 0
+                  : nickname.trim().length < 2 || nickname.trim().length > 24)
+              }
               className="w-full"
             >
-              {login.isLoading ? 'Autenticazione in corso...' : 'Continua'}
+              {login.isLoading
+                ? 'Accesso in corso...'
+                : isKiosk ? 'Associa dispositivo' : 'Continua come guest'}
             </Button>
           </form>
         </Card>

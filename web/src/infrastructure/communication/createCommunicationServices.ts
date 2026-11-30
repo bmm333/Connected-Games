@@ -12,11 +12,13 @@ import {
   communicationRoutes,
   type CommunicationConfig,
 } from '@shared/communication/config'
+import { createRetryingFetch } from '@shared/communication/retryingFetch'
 import type { CommunicationServices } from '@domain/simulator'
 
 export function createCommunicationServices(
   config: CommunicationConfig = communicationConfig,
   authenticatedFetch?: typeof fetch,
+  publicFetch: typeof fetch = createRetryingFetch(),
 ): CommunicationServices {
   if (config.useMocks) return createMockCommunicationServices()
   if (!authenticatedFetch) {
@@ -29,18 +31,21 @@ export function createCommunicationServices(
     url: mqttUrl ?? '',
     clientId: `connected-games-${createUuidV7()}`,
   })
+  const retryingFetch = createRetryingFetch({ fetcher: authenticatedFetch })
 
   return {
     catalog: createCatalogRepository(
       apiUrl(config.apiBaseUrl, communicationRoutes.catalog),
+      retryingFetch,
+      publicFetch,
     ),
     matches: {
-      ...createMatchRestClient(config.apiBaseUrl, authenticatedFetch),
+      ...createMatchRestClient(config.apiBaseUrl, retryingFetch),
       ...createMatchSseClient(config.sseUrl ?? config.apiBaseUrl, authenticatedFetch),
     },
     stats: createStatsRepository(
       apiUrl(config.apiBaseUrl, communicationRoutes.stats),
-      authenticatedFetch,
+      retryingFetch,
     ),
     matchEvents: mqttUrl
       ? matchEvents

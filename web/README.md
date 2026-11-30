@@ -85,21 +85,31 @@ Il servizio Match non pre-semina partite attive.
   contratti.
 - `VITE_SSE_URL`: origine/prefisso del servizio Match SSE; se omesso si usa
   `VITE_API_BASE_URL`. Il client compone `/api/match/tables/{tableId}/live`.
+- `VITE_IDENTITY_API_URL`: origine/prefisso Identity; il default è
+  `/api/identity`, come nel contratto OpenAPI.
+- `VITE_CONSOLE_API_URL`: origine/prefisso delle API Console; il default è
+  `/api/console`.
 - `VITE_MQTT_URL`: URL WebSocket del broker, necessario quando si connette il
   simulatore Console in modalità reale.
 - `VITE_USE_MOCKS`: `true` seleziona gli adattatori locali; `false` seleziona i
   client REST, SSE e MQTT. Valori diversi generano un errore di configurazione.
-- `CATALOG_PROXY_TARGET` e `MATCH_PROXY_TARGET`: target opzionali per il dev
-  server Vite quando si eseguono i servizi Spring locali senza gateway.
+- `CATALOG_PROXY_TARGET`, `MATCH_PROXY_TARGET` e `IDENTITY_PROXY_TARGET`:
+  target opzionali per il dev server Vite quando si eseguono i servizi Spring
+  locali senza gateway.
 
-Le richieste REST hanno timeout e un retry limitato per errori di rete, HTTP 5xx
-e 429. Match REST e Stats inviano il bearer token della sessione attiva; in caso
-di 401 tentano il refresh con rotazione del refresh token e ritentano la richiesta.
-Lo stream Match usa `fetch` con `Authorization` e riconnessione applicativa, così
-anche SSE funziona con gli endpoint protetti. Stats implementa leaderboard,
-riepilogo partecipante, partite del partecipante, risultato partita e riepilogo
-venue. MQTT usa QoS/topic definiti dai contratti e segnala errori di connessione.
-Payload non validi vengono scartati e registrati in console.
+Le letture REST Catalog, Match e Stats hanno timeout e un retry limitato per
+errori di rete, HTTP 5xx e 429. Gli endpoint protetti di Catalog, Match, Stats e
+API Console usano il fetch autenticato della rispettiva sessione; in caso di 401
+tentano il refresh con rotazione del refresh token e ritentano la richiesta.
+La risoluzione del codice QR Catalog resta pubblica come da contratto. Le sessioni
+vengono persistite; i dati Stats Player usano `user.playerId` o `guest.playerId`,
+mai l'ID della sessione. Il Player crea
+una sessione guest Identity con nickname; il pairing previsto da Identity è usato
+solo dal Kiosk. Lo stream Match usa `fetch` con `Authorization` e riconnessione
+applicativa. Stats implementa leaderboard, riepilogo partecipante, partite del
+partecipante, risultato partita e riepilogo venue. MQTT usa QoS/topic definiti
+dai contratti e segnala errori di connessione. Payload non validi vengono scartati
+e registrati in console.
 
 ## Test e build
 
@@ -115,8 +125,8 @@ npm run build:surfaces
 - I mock configurabili coprono Catalog, Match REST/SSE e il publisher MQTT del
   simulatore. Identity, autenticazione e API Console rimangono reali; quindi
   `VITE_USE_MOCKS=true` non rende ogni flusso autenticato completamente offline.
-  Questi servizi continuano a usare le variabili esistenti
-  `VITE_AUTH_API_URL`, `VITE_IDENTITY_API_URL` e `VITE_CONSOLE_API_URL`.
+  Identity usa `VITE_IDENTITY_API_URL` e le API Console `VITE_CONSOLE_API_URL`;
+  entrambe hanno un default relativo all’origine.
 - La schermata Player `/match/:id` conserva il suo punteggio locale: il route
   fornisce un `id` non qualificato e l’API Match è read-only. Non viene trattato
   come `tableId` né usato per pubblicare comandi non previsti dai contratti.
@@ -125,5 +135,5 @@ npm run build:surfaces
   configurate credenziali client nel frontend; l’autenticazione basata su
   certificati per hub/cloud va gestita da un client/broker adatto e non è
   implementata qui.
-- EventSource gestisce automaticamente la riconnessione, senza backoff
-  configurabile dall’applicazione.
+- SSE usa uno stream `fetch` autenticabile; la riconnessione applicativa è a
+  intervallo fisso e non offre backoff configurabile.

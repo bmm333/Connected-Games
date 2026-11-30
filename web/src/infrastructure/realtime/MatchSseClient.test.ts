@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { AuthenticationRefreshError } from '@infrastructure/api/AuthenticatedFetch'
 import { createMatchSseClient } from './MatchSseClient'
 
 const UUID = '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f10'
@@ -14,10 +15,12 @@ const match = {
   startedAt: '2026-11-22T10:00:00.000Z',
 }
 
-function sseResponse(data: string): Response {
+function sseResponse(data: string | string[]): Response {
   return new Response(new ReadableStream({
     start(controller) {
-      controller.enqueue(new TextEncoder().encode(data))
+      for (const chunk of typeof data === 'string' ? [data] : data) {
+        controller.enqueue(new TextEncoder().encode(chunk))
+      }
       controller.close()
     },
   }), {
@@ -50,6 +53,24 @@ describe('MatchSseClient', () => {
       .toEqual(['connecting', 'connected', 'retrying', 'disconnected'])
   })
 
+  it('parses CRLF events when a network chunk ends between CR and LF', async () => {
+    const serializedMatch = JSON.stringify(match)
+    const split = serializedMatch.indexOf(',') + 1
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      sseResponse([
+        `data: ${serializedMatch.slice(0, split)}\r`,
+        `\ndata: ${serializedMatch.slice(split)}\r\n\r`,
+        '\n',
+      ]),
+    )
+    const onMatch = vi.fn()
+    const unsubscribe = createMatchSseClient('', fetcher)
+      .subscribe(UUID, onMatch, vi.fn())
+
+    await vi.waitFor(() => expect(onMatch).toHaveBeenCalledWith(match))
+    unsubscribe()
+  })
+
   it('discards malformed payloads and reports client errors', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
       sseResponse('data: {"tableId":"bad"}\n\n'),
@@ -74,5 +95,18 @@ describe('MatchSseClient', () => {
 
     await vi.waitFor(() => expect(unauthorizedStatus).toHaveBeenLastCalledWith('error'))
     stopUnauthorized()
+  })
+
+  it('stops reconnecting when the authenticated session cannot be refreshed', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockRejectedValue(
+      new AuthenticationRefreshError(new Error('refresh denied')),
+    )
+    const onStatus = vi.fn()
+    const stop = createMatchSseClient('', fetcher)
+      .subscribe(UUID, vi.fn(), onStatus)
+
+    await vi.waitFor(() => expect(onStatus).toHaveBeenLastCalledWith('error'))
+    expect(fetcher).toHaveBeenCalledOnce()
+    stop()
   })
 })

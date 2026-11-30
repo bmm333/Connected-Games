@@ -15,6 +15,8 @@ export function SimulatorView() {
   const [tables, setTables] = useState<readonly SimulatorTable[]>([])
   const [venuesLoading, setVenuesLoading] = useState(true)
   const [tablesLoading, setTablesLoading] = useState(false)
+  const [redParticipantId, setRedParticipantId] = useState('')
+  const [blueParticipantId, setBlueParticipantId] = useState('')
   const [publishing, setPublishing] = useState(false)
   const [activeTables, setActiveTables] = useState<ReadonlySet<string>>(new Set())
   const [events, setEvents] = useState<readonly MatchEventEnvelope[]>([])
@@ -107,7 +109,14 @@ export function SimulatorView() {
 
   function startMatch(table: SimulatorTable) {
     void publish(async () => {
-      const event = await simulator.startMatch(table)
+      const event = await simulator.startMatch(table, {
+        RED: redParticipantId.trim()
+          ? { participantId: redParticipantId.trim() }
+          : {},
+        BLUE: blueParticipantId.trim()
+          ? { participantId: blueParticipantId.trim() }
+          : {},
+      })
       setActiveTables((current) => new Set(current).add(table.table.id))
       return event
     })
@@ -159,6 +168,29 @@ export function SimulatorView() {
             {venues.map((venue) => <option key={venue.id} value={venue.id}>{venue.name} · {venue.city}</option>)}
           </select>
         </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm font-semibold">
+            Player ID lato rosso (opzionale)
+            <input
+              className="mt-2 block w-full rounded-lg border border-[var(--cg-color-border-subtle)] bg-[var(--cg-color-bg-grouped)] p-2"
+              value={redParticipantId}
+              onChange={(event) => setRedParticipantId(event.target.value)}
+              placeholder="ID player o guest"
+            />
+          </label>
+          <label className="block text-sm font-semibold">
+            Player ID lato blu (opzionale)
+            <input
+              className="mt-2 block w-full rounded-lg border border-[var(--cg-color-border-subtle)] bg-[var(--cg-color-bg-grouped)] p-2"
+              value={blueParticipantId}
+              onChange={(event) => setBlueParticipantId(event.target.value)}
+              placeholder="ID player o guest"
+            />
+          </label>
+        </div>
+        <p className="text-xs text-[var(--cg-color-label-secondary)]">
+          Inserisci l’ID partecipante, non l’ID della sessione. Se lasci vuoto, il match simulato è anonimo.
+        </p>
       </Card>
 
       <Card elevated className="space-y-4">

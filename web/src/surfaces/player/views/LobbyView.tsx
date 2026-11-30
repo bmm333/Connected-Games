@@ -68,7 +68,7 @@ export function LobbyView() {
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--cg-color-accent-label)]">Scopri</p>
           <h2 className="mt-1 text-xl font-bold">Locali</h2>
         </div>
-        <Link to="/" className="text-sm font-semibold text-[var(--cg-color-accent-label)]">Scansiona QR</Link>
+        <Link to="/scan-table" className="text-sm font-semibold text-[var(--cg-color-accent-label)]">Scansiona QR tavolo</Link>
       </div>
 
       {venuesQuery.isPending ? (

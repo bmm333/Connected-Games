@@ -5,9 +5,10 @@ import type { ConsoleApiClient } from './ConsoleApiClient'
 async function request(
   baseUrl: string,
   path: string,
+  fetcher: typeof fetch,
   init?: RequestInit,
 ): Promise<unknown> {
-  const response = await fetch(`${baseUrl}${path}`, {
+  const response = await fetcher(`${baseUrl}${path}`, {
     ...init,
     headers: { Accept: 'application/json', ...init?.headers },
   })
@@ -34,17 +35,19 @@ function encodeQuery(query: TableQuery): string {
 
 export function createHttpConsoleApiClient(
   baseUrl = import.meta.env.VITE_CONSOLE_API_URL ?? '/api/console',
+  fetcher: typeof fetch = fetch,
 ): ConsoleApiClient {
   return {
-    getOverview: () => request(baseUrl, '/overview'),
-    getDevices: () => request(baseUrl, '/devices'),
+    getOverview: () => request(baseUrl, '/overview', fetcher),
+    getDevices: () => request(baseUrl, '/devices', fetcher),
     getTableData: (query) =>
       request(
         baseUrl,
         `/tables/${encodeURIComponent(query.table)}?${encodeQuery(query)}`,
+        fetcher,
       ),
     executeDeviceCommand: (deviceId: string, command: DeviceCommand) =>
-      request(`${baseUrl}`, `/devices/${encodeURIComponent(deviceId)}/commands`, {
+      request(baseUrl, `/devices/${encodeURIComponent(deviceId)}/commands`, fetcher, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ command }),

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Button, Card, Input } from '@ui'
-import { apiUrl, communicationConfig, communicationRoutes } from '@shared/communication/config'
 import { getPlayerDependencies } from '../composition-root'
 
 const dependencies = getPlayerDependencies()
@@ -20,19 +19,11 @@ export function GuestSaveView() {
     setSaved(false)
     setSubmitting(true)
     try {
-      const session = await dependencies.auth.getStoredSession()
-      const baseUrl = import.meta.env.VITE_IDENTITY_API_URL ?? apiUrl(communicationConfig.apiBaseUrl, communicationRoutes.identity)
-      const response = await fetch(`${baseUrl}/users`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(session?.token.accessToken ? { Authorization: `Bearer ${session.token.accessToken}` } : {}),
-        },
-        body: JSON.stringify({ displayName, email, password }),
+      await dependencies.auth.registerUser({
+        displayName,
+        email,
+        password,
       })
-      if (!response.ok) {
-        throw new Error(`Registrazione non riuscita (HTTP ${response.status})`)
-      }
       setSaved(true)
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : 'Errore durante il salvataggio del profilo')

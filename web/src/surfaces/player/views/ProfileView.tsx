@@ -15,11 +15,12 @@ export function ProfileView() {
   })
 
   const session = sessionQuery.data
+  const participantId = session?.playerId
 
   const statsQuery = useQuery({
-    queryKey: ['stats', 'participant', session?.id],
-    queryFn: () => dependencies.stats.getParticipantSummary(session!.id),
-    enabled: Boolean(session?.id),
+    queryKey: ['stats', 'participant', participantId],
+    queryFn: () => dependencies.stats.getParticipantSummary(participantId!),
+    enabled: Boolean(participantId),
   })
 
   return (
@@ -42,7 +43,7 @@ export function ProfileView() {
         ) : !session ? (
           <div className="space-y-3">
             <p className="text-sm text-[var(--cg-color-label-secondary)]">Nessuna sessione attiva.</p>
-            <Link to="/" className="cg-button cg-button-primary inline-block">Scansiona QR per accedere</Link>
+            <Link to="/" className="cg-button cg-button-primary inline-block">Crea sessione guest</Link>
           </div>
         ) : (
           <>
@@ -66,7 +67,9 @@ export function ProfileView() {
               <div>
                 <span className="mb-2 block text-xs text-neutral-400">Partite giocate</span>
                 <span className="font-semibold text-neutral-200">
-                  {statsQuery.isPending ? '…' : (statsQuery.data?.matches ?? 0)}
+                  {!participantId
+                    ? '—'
+                    : statsQuery.isPending ? '…' : (statsQuery.data?.matches ?? 0)}
                 </span>
               </div>
             </div>

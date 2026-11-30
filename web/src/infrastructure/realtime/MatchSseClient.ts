@@ -1,5 +1,6 @@
 import { communicationRoutes, apiUrl } from '@shared/communication/config'
 import type { MatchSseClient } from '@domain/simulator'
+import { AuthenticationRefreshError } from '@infrastructure/api/AuthenticatedFetch'
 import { parseMatch } from './MqttEventParser'
 
 const RECONNECT_DELAY_MS = 1_000
@@ -48,6 +49,24 @@ async function consumeStream(
       data = []
     } else if (line.startsWith('data:')) {
       data.push(line.slice(5).replace(/^ /, ''))
+    } else if (line === 'data') {
+      data.push('')
+    }
+  }
+
+  function processBufferedLines(finalChunk = false) {
+    let lineEnding = buffer.search(/[\r\n]/)
+    while (lineEnding >= 0) {
+      if (!finalChunk && buffer[lineEnding] === '\r' && lineEnding === buffer.length - 1) {
+        return
+      }
+      const line = buffer.slice(0, lineEnding)
+      const separatorLength = buffer[lineEnding] === '\r' && buffer[lineEnding + 1] === '\n'
+        ? 2
+        : 1
+      processLine(line)
+      buffer = buffer.slice(lineEnding + separatorLength)
+      lineEnding = buffer.search(/[\r\n]/)
     }
   }
 
@@ -56,15 +75,11 @@ async function consumeStream(
       const { done, value } = await reader.read()
       if (done) break
       buffer += decoder.decode(value, { stream: true })
-      let newline = buffer.indexOf('\n')
-      while (newline >= 0) {
-        processLine(buffer.slice(0, newline).replace(/\r$/, ''))
-        buffer = buffer.slice(newline + 1)
-        newline = buffer.indexOf('\n')
-      }
+      processBufferedLines()
     }
     buffer += decoder.decode()
-    if (buffer.length > 0) processLine(buffer.replace(/\r$/, ''))
+    processBufferedLines(true)
+    if (buffer.length > 0) processLine(buffer)
     dispatchData(data, onMatch)
   } finally {
     reader.releaseLock()
@@ -110,6 +125,10 @@ export function createMatchSseClient(
             if (!disposed) onStatus('retrying')
           } catch (error) {
             if (controller.signal.aborted) return
+            if (error instanceof AuthenticationRefreshError) {
+              onStatus('error')
+              return
+            }
             console.warn('Match SSE connection failed; reconnecting', error)
             onStatus('retrying')
           }

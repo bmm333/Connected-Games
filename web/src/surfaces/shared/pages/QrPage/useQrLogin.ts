@@ -1,24 +1,23 @@
 import { useMutation } from '@tanstack/react-query'
-import type { AuthenticateWithQrCode } from '@use-cases/auth/AuthenticateWithQrCodeUseCase'
+import type { CreateGuestSession } from '@use-cases/auth/CreateGuestSessionUseCase'
 import type { PairDevice } from '@use-cases/auth/PairDeviceUseCase'
 
 export function useQrLogin(
-  authenticateWithQrCode: AuthenticateWithQrCode,
+  createGuestSession: CreateGuestSession,
   pairDevice: PairDevice,
 ) {
   const mutation = useMutation({
     mutationFn: async (input: {
-      mode: 'authenticate' | 'pair'
+      mode: 'guest'
+      nickname: string
+    } | {
+      mode: 'pair'
       code: string
-      credentials?: Parameters<PairDevice>[1]
     }) => {
-      if (input.mode === 'authenticate') {
-        return authenticateWithQrCode(input.code)
+      if (input.mode === 'guest') {
+        return createGuestSession(input.nickname)
       }
-      if (input.credentials === undefined) {
-        throw new Error('Device credentials are required for pairing')
-      }
-      return pairDevice(input.code, input.credentials)
+      return pairDevice(input.code)
     },
   })
 

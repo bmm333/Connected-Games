@@ -16,6 +16,8 @@ import { createExecuteDeviceCommandUseCase } from '@use-cases/console/ExecuteDev
 import { createConsoleSessionStore } from '@infrastructure/storage/ConsoleSessionStore'
 import { createHttpConsoleAuthApiClient } from '@infrastructure/api/console-auth/HttpConsoleAuthApiClient'
 import { createAuthConsoleRepository } from '@infrastructure/api/console-auth/AuthConsoleRepositoryImpl'
+import { createIdentityDeviceRepository } from '@infrastructure/api/console-auth/IdentityDeviceRepository'
+import { mapConsoleUserSession } from '@infrastructure/api/console-auth/mappers'
 import { rolePermissionService } from '@infrastructure/auth/RolePermissionServiceImpl'
 import { createLoginWithRoleUseCase } from '@use-cases/console-auth/LoginWithRoleUseCase'
 import { createLogoutUseCase } from '@use-cases/console-auth/LogoutUseCase'
@@ -50,29 +52,36 @@ export interface ConsoleDependencies {
     rolePermissionService: typeof rolePermissionService
     getCurrentSession: () => Promise<UserSession | undefined>
   }
+  identityDevices: ReturnType<typeof createIdentityDeviceRepository>
 }
 
 export function createConsoleDependencies(): ConsoleDependencies {
   const platformStore = createPlatformKeyValueStore()
-  const apiClient = createHttpConsoleApiClient()
-  const overviewRepository = createOverviewRepository(apiClient)
-  const tableDataRepository = createDataTableRepository(apiClient)
-  const deviceRepository = createDeviceRepository(apiClient)
   const consoleSessionStore = createConsoleSessionStore()
-  const consoleAuthRepository = createAuthConsoleRepository(
-    createHttpConsoleAuthApiClient(),
-    consoleSessionStore,
-  )
-  const communication = createCommunicationServices(undefined, createAuthenticatedFetch({
+  const consoleAuthApiClient = createHttpConsoleAuthApiClient()
+  const authenticatedFetch = createAuthenticatedFetch({
     getSession: () => consoleSessionStore.get(),
     async refreshToken(refreshToken) {
-      return (await consoleAuthRepository.refreshToken(refreshToken)).token
+      return mapConsoleUserSession(
+        await consoleAuthApiClient.refreshToken(refreshToken),
+      ).token
     },
     saveSession: (session) => consoleSessionStore.save(session, true),
     onUnauthorized() {
       void consoleSessionStore.clear()
     },
-  }))
+  })
+  const consoleAuthRepository = createAuthConsoleRepository(
+    consoleAuthApiClient,
+    consoleSessionStore,
+    authenticatedFetch,
+  )
+  const apiClient = createHttpConsoleApiClient(undefined, authenticatedFetch)
+  const overviewRepository = createOverviewRepository(apiClient)
+  const tableDataRepository = createDataTableRepository(apiClient)
+  const deviceRepository = createDeviceRepository(apiClient)
+  const communication = createCommunicationServices(undefined, authenticatedFetch)
+  const identityDevices = createIdentityDeviceRepository(authenticatedFetch)
 
   return {
     storage: createKeyValueStoreUseCases(platformStore),
@@ -107,5 +116,6 @@ export function createConsoleDependencies(): ConsoleDependencies {
       rolePermissionService,
       getCurrentSession: () => consoleAuthRepository.getCurrentSession(),
     },
+    identityDevices,
   }
 }

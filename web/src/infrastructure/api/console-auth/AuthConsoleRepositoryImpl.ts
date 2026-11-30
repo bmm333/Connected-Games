@@ -6,6 +6,7 @@ import { mapConsoleUserSession, mapCurrentUserSession } from './mappers'
 export function createAuthConsoleRepository(
   client: ConsoleAuthApiClient,
   sessionStore: ConsoleSessionStore,
+  authenticatedFetch?: typeof fetch,
 ): AuthConsoleRepository {
   return {
     async login(request) {
@@ -13,13 +14,14 @@ export function createAuthConsoleRepository(
     },
     async logout() {
       const session = await sessionStore.get()
-      await client.logout(session?.token.accessToken)
+      await client.logout(session?.token.accessToken, authenticatedFetch)
     },
     async getCurrentSession() {
       const storedSession = await sessionStore.get()
       if (storedSession === undefined) return undefined
       const currentUser = await client.getCurrentUser(
         storedSession.token.accessToken,
+        authenticatedFetch,
       )
       return mapCurrentUserSession(storedSession, currentUser)
     },

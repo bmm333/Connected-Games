@@ -18,12 +18,16 @@ function mapTableLookup(dto: TableLookupDto): TableLookup {
 export function createCatalogRepository(
   baseUrl = apiUrl(communicationConfig.apiBaseUrl, communicationRoutes.catalog),
   fetcher: typeof fetch = createRetryingFetch(),
+  publicFetcher: typeof fetch = fetcher,
 ): SimulatorCatalogRepository {
   const client = createClient<paths>({ baseUrl, fetch: fetcher })
+  const publicClient = publicFetcher === fetcher
+    ? client
+    : createClient<paths>({ baseUrl, fetch: publicFetcher })
 
   return {
     async resolveTableByCode(code) {
-      const result = await client.GET('/tables/by-code/{code}', {
+      const result = await publicClient.GET('/tables/by-code/{code}', {
         params: { path: { code } },
       })
 

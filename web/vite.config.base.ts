@@ -7,8 +7,8 @@ import path from 'node:path'
 import { loadEnv } from 'vite'
 
 const r = (...parts: string[]) => path.resolve(import.meta.dirname, 'src', ...parts)
-const isApiRequest = ({ url }: { url: URL }) =>
-  /^\/api\/(?:catalog|games|tournaments|stats)(?:\/|$)/i.test(url.pathname)
+export const isApiRequest = ({ url }: { url: URL }) =>
+  /^\/api\/(?:auth|catalog|console|games|identity|match|stats|tournaments)(?:\/|$)/i.test(url.pathname)
 
 const MODULES = ['catalog', 'identity', 'match', 'stats', 'tournament'] as const
 const LAYERS  = ['domain', 'application', 'adapters', 'ui'] as const
@@ -57,10 +57,10 @@ export function createLocalApiProxy(env: Record<string, string | undefined>) {
         },
       }
       : {}),
-    ...(env.AUTH_PROXY_TARGET
+    ...(env.IDENTITY_PROXY_TARGET
       ? {
-        '/api/auth': {
-          target: env.AUTH_PROXY_TARGET,
+        '/api/identity': {
+          target: env.IDENTITY_PROXY_TARGET,
           changeOrigin: true,
         },
       }

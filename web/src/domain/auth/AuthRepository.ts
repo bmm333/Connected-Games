@@ -1,7 +1,14 @@
-import type { AuthToken, DeviceCredentials, Session } from './Session'
+import type { AuthToken, Session } from './Session'
+
+export interface RegisterUserRequest {
+  readonly displayName: string
+  readonly email: string
+  readonly password: string
+}
 
 export interface AuthRepository {
-  authenticateWithQrCode(payload: string): Promise<Session>
-  pairDevice(code: string, credentials: DeviceCredentials): Promise<Session>
+  createGuestSession(nickname: string): Promise<Session>
+  pairDevice(code: string): Promise<Session>
+  registerUser(request: RegisterUserRequest): Promise<Session>
   refreshToken(refreshToken: string): Promise<AuthToken>
 }

@@ -18,6 +18,11 @@ export interface MatchStarted {
   }[]
 }
 
+export type SimulatedMatchParticipants = Partial<Record<MatchSide, {
+  readonly participantId?: string
+  readonly displayName?: string
+}>>
+
 export type MatchStartedPayload = MatchStarted
 
 export interface MatchCompleted {
