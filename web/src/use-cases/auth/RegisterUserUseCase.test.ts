@@ -16,6 +16,7 @@ describe('createRegisterUser', () => {
     const authRepository: AuthRepository = {
       createGuestSession: vi.fn(),
       pairDevice: vi.fn(),
+      loginUser: vi.fn(),
       registerUser: vi.fn().mockResolvedValue(session),
       refreshToken: vi.fn(),
     }

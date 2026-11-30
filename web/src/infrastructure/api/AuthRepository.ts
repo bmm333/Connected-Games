@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch'
 import type {
   AuthRepository as DomainAuthRepository,
+  LoginUserRequest,
   RegisterUserRequest,
 } from '@domain/auth/AuthRepository'
 import type {
@@ -128,6 +129,15 @@ export function createAuthRepository(
         throw new Error(`Identity device pairing failed (HTTP ${result.response.status})`)
       }
       return mapSession(result.data, 'kiosk')
+    },
+    async loginUser(request: LoginUserRequest) {
+      const result = await identityClient.POST('/sessions', {
+        body: request,
+      })
+      if (result.error !== undefined) {
+        throw new Error(`Identity login failed (HTTP ${result.response.status})`)
+      }
+      return mapSession(result.data, 'player')
     },
     async registerUser(request: RegisterUserRequest) {
       const result = await authenticatedIdentityClient.POST('/users', {

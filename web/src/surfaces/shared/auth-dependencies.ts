@@ -4,6 +4,7 @@ import { createSessionRepository } from '@infrastructure/storage/SessionReposito
 import { createPlatformKeyValueStore } from '@infrastructure/storage/PlatformKeyValueStore'
 import { createSessionAuthenticatedFetch } from '@infrastructure/communication/createSessionAuthenticatedFetch'
 import { createGuestSession } from '@use-cases/auth/CreateGuestSessionUseCase'
+import { createLoginUser } from '@use-cases/auth/LoginUserUseCase'
 import { createGetStoredSession } from '@use-cases/auth/GetStoredSessionUseCase'
 import { createPairDevice } from '@use-cases/auth/PairDeviceUseCase'
 import { createRegisterUser } from '@use-cases/auth/RegisterUserUseCase'
@@ -29,6 +30,7 @@ export function createAuthDependencies(sharedStore?: KeyValueStore) {
       authRepository,
       sessionRepository,
     ),
+    loginUser: createLoginUser(authRepository, sessionRepository),
     pairDevice: createPairDevice(authRepository, sessionRepository),
     registerUser: createRegisterUser(authRepository, sessionRepository),
     getStoredSession: createGetStoredSession(sessionRepository),
