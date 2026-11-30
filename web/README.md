@@ -43,8 +43,8 @@ VITE_MQTT_URL=wss://broker.example.test/mqtt
 
 ### Servizi locali del repository
 
-Per lo sviluppo locale, il Vite dev server può inoltrare Catalog e Match ai
-servizi Spring direttamente, evitando il gateway:
+Per lo sviluppo locale, Vite può inoltrare le richieste API direttamente ai
+servizi Spring sia nel dev server sia nel production preview, evitando il gateway:
 
 ```dotenv
 VITE_USE_MOCKS=false
@@ -53,10 +53,12 @@ VITE_SSE_URL=
 VITE_MQTT_URL=ws://127.0.0.1:9001
 CATALOG_PROXY_TARGET=http://127.0.0.1:8102
 MATCH_PROXY_TARGET=http://127.0.0.1:8103
+IDENTITY_PROXY_TARGET=http://127.0.0.1:8101
+STATS_PROXY_TARGET=http://127.0.0.1:8105
 ```
 
-Le due variabili `*_PROXY_TARGET` sono lette solo dalla configurazione Vite del
-server di sviluppo; non vengono esposte al bundle. Se non hai ancora un `.env`
+Le variabili `*_PROXY_TARGET` sono lette solo dalla configurazione server-side
+di Vite; non vengono esposte al bundle. Se non hai ancora un `.env`
 nella root del repository, crealo da `.env.example` e imposta in
 `POSTGRES_HOST_PORT` una porta libera (per esempio `5433` se `5432` è occupata).
 Poi avvia database e broker dal root:
@@ -93,7 +95,8 @@ Il servizio Match non pre-semina partite attive.
   simulatore Console in modalità reale.
 - `VITE_USE_MOCKS`: `true` seleziona gli adattatori locali; `false` seleziona i
   client REST, SSE e MQTT. Valori diversi generano un errore di configurazione.
-- `CATALOG_PROXY_TARGET`, `MATCH_PROXY_TARGET` e `IDENTITY_PROXY_TARGET`:
+- `CATALOG_PROXY_TARGET`, `MATCH_PROXY_TARGET`, `IDENTITY_PROXY_TARGET` e
+  `STATS_PROXY_TARGET`:
   target opzionali per il dev server Vite quando si eseguono i servizi Spring
   locali senza gateway.
 

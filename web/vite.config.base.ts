@@ -65,6 +65,14 @@ export function createLocalApiProxy(env: Record<string, string | undefined>) {
         },
       }
       : {}),
+    ...(env.STATS_PROXY_TARGET
+      ? {
+        '/api/stats': {
+          target: env.STATS_PROXY_TARGET,
+          changeOrigin: true,
+        },
+      }
+      : {}),
   }
 }
 
@@ -116,6 +124,10 @@ export function createSurfaceConfig(surface: SurfaceName): UserConfig {
 
     server: {
       port: meta.port,
+      proxy: createLocalApiProxy(env),
+    },
+
+    preview: {
       proxy: createLocalApiProxy(env),
     },
 

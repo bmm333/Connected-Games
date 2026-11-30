@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createLocalApiProxy, isApiRequest } from './vite.config.base'
+import { createLocalApiProxy, isApiRequest } from '../../vite.config.base'
 
 describe('Vite API routing', () => {
   it('keeps Identity, Match SSE, and Console API requests out of the PWA navigation fallback', () => {
@@ -16,12 +16,17 @@ describe('Vite API routing', () => {
       .toBe(false)
   })
 
-  it('configures the local Identity proxy with the contract route prefix', () => {
+  it('configures local Identity and Stats proxies with the contract route prefixes', () => {
     expect(createLocalApiProxy({
       IDENTITY_PROXY_TARGET: 'http://127.0.0.1:8101',
+      STATS_PROXY_TARGET: 'http://127.0.0.1:8105',
     })).toEqual({
       '/api/identity': {
         target: 'http://127.0.0.1:8101',
+        changeOrigin: true,
+      },
+      '/api/stats': {
+        target: 'http://127.0.0.1:8105',
         changeOrigin: true,
       },
     })
