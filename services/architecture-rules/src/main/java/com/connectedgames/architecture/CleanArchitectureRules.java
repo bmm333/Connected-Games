@@ -27,6 +27,7 @@ public final class CleanArchitectureRules {
             .adapter("mqttOut", "..adapters.out.mqtt..")
             .adapter("persistence", "..adapters.out.persistence..")
             .adapter("security", "..adapters.out.security..")
+            .adapter("catalog","..adapters.out.catalog..")
             // infrastructure is the composition root: it creates the use cases, so it may see every layer
             .ignoreDependency(resideInAPackage("..infrastructure.."), alwaysTrue())
             .withOptionalLayers(true);
