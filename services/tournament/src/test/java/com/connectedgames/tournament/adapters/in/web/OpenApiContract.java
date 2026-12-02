@@ -37,6 +37,11 @@ final class OpenApiContract {
         }
     }
 
+    boolean declares(String method, String path, int status) {
+        return map(map(map(map(root.get("paths")).get(path)).get(method)).get("responses"))
+                .containsKey(String.valueOf(status));
+    }
+
     List<String> validateResponse(String method, String path, int status, String body) {
         Object response = map(map(map(map(root.get("paths")).get(path)).get(method)).get("responses"))
                 .get(String.valueOf(status));
