@@ -1,17 +1,26 @@
 package com.connectedgames.tournament.adapters.in.web;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import com.connectedgames.tournament.application.port.in.Change;
 import com.connectedgames.tournament.application.port.in.ManualResult;
+import com.connectedgames.tournament.application.port.in.NewRegistration;
+import com.connectedgames.tournament.application.port.in.NewTournament;
 import com.connectedgames.tournament.application.port.in.TournamentChanges;
 import com.connectedgames.tournament.domain.GameTypeId;
+import com.connectedgames.tournament.domain.OrganizationId;
+import com.connectedgames.tournament.domain.PlayerId;
 import com.connectedgames.tournament.domain.Side;
 import com.connectedgames.tournament.domain.VenueId;
+import com.connectedgames.tournament.domain.registration.Member;
 import com.connectedgames.tournament.domain.standing.ScoringPolicy;
 import com.connectedgames.tournament.domain.standing.Tiebreaker;
 import com.connectedgames.tournament.domain.tournament.FormatSpec;
@@ -58,6 +67,43 @@ final class TournamentRequests {
         }
     }
 
+    record CreateRequest(UUID organizationId, UUID venueId, UUID gameTypeId, String name, String description,
+                         FormatRequest format, ScoringRequest scoring, Integer minParticipants,
+                         Integer maxParticipants, Instant startsAt, Instant registrationClosesAt) {
+        NewTournament toDomain() {
+            if (organizationId == null || gameTypeId == null || name == null || format == null) {
+                throw new IllegalArgumentException("organizationId, gameTypeId, name and format are required");
+            }
+            return new NewTournament(new OrganizationId(organizationId),
+                    venueId == null ? null : new VenueId(venueId), new GameTypeId(gameTypeId), name, description,
+                    format.toDomain(), scoring == null ? ScoringPolicy.DEFAULT : scoring.toDomain(),
+                    minParticipants == null ? 2 : minParticipants, maxParticipants, startsAt,
+                    registrationClosesAt);
+        }
+    }
+
+    record MemberRequest(UUID playerId, String displayName) {
+        Member toDomain() {
+            if (playerId == null || displayName == null) {
+                throw new IllegalArgumentException("A member needs playerId and displayName");
+            }
+            return new Member(new PlayerId(playerId), displayName);
+        }
+    }
+
+    record RegistrationRequest(String displayName, List<MemberRequest> members) {
+        NewRegistration toDomain() {
+            if (displayName == null) {
+                throw new IllegalArgumentException("displayName is required");
+            }
+            if (members != null && (members.isEmpty() || members.contains(null))) {
+                throw new IllegalArgumentException("members needs at least one member");
+            }
+            return new NewRegistration(displayName,
+                    members == null ? null : members.stream().map(MemberRequest::toDomain).toList());
+        }
+    }
+
     private record UpdateRequest(UUID venueId, UUID gameTypeId, String name, String description,
                                  FormatRequest format, ScoringRequest scoring, Integer minParticipants,
                                  Integer maxParticipants, Instant startsAt, Instant registrationClosesAt) {
@@ -80,6 +126,16 @@ final class TournamentRequests {
             throw new IllegalArgumentException("At least one field to change is needed");
         }
         return changes;
+    }
+
+    static String fingerprint(JsonMapper json, String operation, UUID tournamentId, Object body) {
+        String canonical = operation + "\n" + tournamentId + "\n" + json.writeValueAsString(body);
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     static Integer seed(JsonNode body) {

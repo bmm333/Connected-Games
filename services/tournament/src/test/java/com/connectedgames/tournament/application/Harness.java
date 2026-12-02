@@ -58,14 +58,15 @@ final class Harness {
 
     final InMemoryTournamentRepository repository = new InMemoryTournamentRepository();
     final MutableClock clock = new MutableClock(NOW);
+    final InMemoryIdempotencyRecords idempotency = new InMemoryIdempotencyRecords();
     final ManageTournamentService tournaments = tournamentsWith(new Random(7));
-    final ManageRegistrationsService registrations = new ManageRegistrationsService(repository, clock, ids);
+    final ManageRegistrationsService registrations = new ManageRegistrationsService(repository, clock, ids, idempotency);
     final RecordResultService results = new RecordResultService(repository, clock);
     final ApplyMatchCompletedService completed = new ApplyMatchCompletedService(repository, clock);
     final QueryTournamentsService queries = new QueryTournamentsService(repository);
 
     ManageTournamentService tournamentsWith(RandomGenerator random) {
-        return new ManageTournamentService(repository, catalog, clock, ids, random);
+        return new ManageTournamentService(repository, catalog, clock, ids, random, idempotency);
     }
 
     int catalogLookups() {

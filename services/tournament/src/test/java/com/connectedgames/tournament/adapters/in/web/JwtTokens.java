@@ -20,8 +20,12 @@ final class JwtTokens {
     }
 
     static JwtRequestPostProcessor user(UUID playerId, List<Map<String, String>> roles) {
+        return user(UUID.randomUUID(), playerId, roles);
+    }
+
+    static JwtRequestPostProcessor user(UUID subject, UUID playerId, List<Map<String, String>> roles) {
         return SecurityMockMvcRequestPostProcessors.jwt().jwt(jwt -> {
-            jwt.subject(UUID.randomUUID().toString()).claim("kind", "USER").claim("roles", roles);
+            jwt.subject(subject.toString()).claim("kind", "USER").claim("roles", roles);
             if (playerId != null) {
                 jwt.claim("playerId", playerId.toString());
             }

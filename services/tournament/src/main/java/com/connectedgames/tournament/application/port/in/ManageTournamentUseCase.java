@@ -7,6 +7,8 @@ public interface ManageTournamentUseCase {
 
     Tournament create(Caller caller, NewTournament request);
 
+    Created<Tournament> create(Caller caller, NewTournament request, Idempotency idempotency);
+
     Tournament update(Caller caller, TournamentId id, TournamentChanges changes);
 
     void delete(Caller caller, TournamentId id);
