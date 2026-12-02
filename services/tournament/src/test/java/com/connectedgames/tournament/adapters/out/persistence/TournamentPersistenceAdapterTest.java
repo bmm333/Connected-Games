@@ -10,6 +10,7 @@ import static com.connectedgames.tournament.application.AppFixtures.elimination;
 import static com.connectedgames.tournament.application.AppFixtures.member;
 import static com.connectedgames.tournament.application.AppFixtures.open;
 import static com.connectedgames.tournament.application.AppFixtures.participant;
+import static com.connectedgames.tournament.application.AppFixtures.roundRobin;
 import static com.connectedgames.tournament.application.AppFixtures.solo;
 import static com.connectedgames.tournament.application.AppFixtures.started;
 import static com.connectedgames.tournament.application.AppFixtures.withPlayers;
@@ -466,5 +467,48 @@ class TournamentPersistenceAdapterTest {
             release.countDown();
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void aRoundRobinStoresItsLegsAndASingleEliminationStoresNone() {
+        adapter.save(roundRobin(1, ORG_A, CHESS, 2));
+        adapter.save(draft(2, ORG_A, CHESS));
+
+        List<java.util.Map<String, Object>> rows = jdbc.queryForList(
+                "select format, legs, seeding, third_place_match from tournament.tournament order by name");
+
+        assertThat(rows.get(0)).containsEntry("format", "ROUND_ROBIN").containsEntry("legs", 2)
+                .containsEntry("seeding", "RANDOM").containsEntry("third_place_match", false);
+        assertThat(rows.get(1)).containsEntry("format", "SINGLE_ELIMINATION").containsEntry("legs", null);
+    }
+
+    @Test
+    void theDatabaseRefusesLegsThatDoNotMatchTheFormat() {
+        Tournament round = roundRobin(1, ORG_A, CHESS, 2);
+        Tournament elimination = draft(2, ORG_A, CHESS);
+        adapter.save(round);
+        adapter.save(elimination);
+
+        assertThatThrownBy(() -> jdbc.update("update tournament.tournament set legs = null where id = ?",
+                round.id().value())).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("update tournament.tournament set legs = 3 where id = ?",
+                round.id().value())).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("update tournament.tournament set legs = 0 where id = ?",
+                round.id().value())).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("update tournament.tournament set legs = 1 where id = ?",
+                elimination.id().value())).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void theDatabaseKnowsOnlyTheFormatsOfTheService() {
+        Tournament round = roundRobin(1, ORG_A, CHESS, 1);
+        Tournament elimination = draft(2, ORG_A, CHESS);
+        adapter.save(round);
+        adapter.save(elimination);
+
+        assertThatThrownBy(() -> jdbc.update("update tournament.tournament set format = 'SWISS' where id = ?",
+                round.id().value())).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("update tournament.tournament set format = 'SWISS' where id = ?",
+                elimination.id().value())).isInstanceOf(DataIntegrityViolationException.class);
     }
 }

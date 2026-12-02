@@ -4,6 +4,7 @@ import static com.connectedgames.tournament.application.AppFixtures.CHESS;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
 import static com.connectedgames.tournament.application.AppFixtures.VENUE;
 import static com.connectedgames.tournament.application.AppFixtures.draft;
+import static com.connectedgames.tournament.application.AppFixtures.roundRobin;
 import static com.connectedgames.tournament.application.AppFixtures.solo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -58,6 +59,7 @@ import com.connectedgames.tournament.domain.registration.Member;
 import com.connectedgames.tournament.domain.registration.Registration;
 import com.connectedgames.tournament.domain.standing.ScoringPolicy;
 import com.connectedgames.tournament.domain.standing.Tiebreaker;
+import com.connectedgames.tournament.domain.tournament.RoundRobinSpec;
 import com.connectedgames.tournament.domain.tournament.Seeding;
 import com.connectedgames.tournament.domain.tournament.SingleEliminationSpec;
 import com.connectedgames.tournament.domain.tournament.Tournament;
@@ -218,6 +220,42 @@ class TournamentCreationControllerTest {
     }
 
     @Test
+    void aRoundRobinIsMapped() throws Exception {
+        created(draft(1, ORG_A, CHESS), false);
+
+        send(create(MINIMAL.replace("{\"type\":\"SINGLE_ELIMINATION\"}", "{\"type\":\"ROUND_ROBIN\",\"legs\":2}")));
+
+        ArgumentCaptor<NewTournament> request = ArgumentCaptor.forClass(NewTournament.class);
+        verify(tournaments).create(any(), request.capture(), any());
+        assertThat(request.getValue().format()).isEqualTo(new RoundRobinSpec(2));
+    }
+
+    @Test
+    void aRoundRobinHasOneLegByDefault() throws Exception {
+        created(draft(1, ORG_A, CHESS), false);
+
+        send(create(MINIMAL.replace("SINGLE_ELIMINATION", "ROUND_ROBIN")));
+
+        ArgumentCaptor<NewTournament> request = ArgumentCaptor.forClass(NewTournament.class);
+        verify(tournaments).create(any(), request.capture(), any());
+        assertThat(request.getValue().format()).isEqualTo(new RoundRobinSpec(1));
+    }
+
+    @Test
+    void aRoundRobinIsAnsweredWithItsLegsAndNothingOfTheElimination() throws Exception {
+        created(roundRobin(1, ORG_A, CHESS, 2), false);
+
+        MockHttpServletResponse response = send(create(MINIMAL));
+
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(201);
+        assertThat(CONTRACT.validateResponse("post", "/tournaments", 201, response.getContentAsString())).isEmpty();
+        JsonNode format = JSON.readTree(response.getContentAsString()).get("format");
+        assertThat(Set.copyOf(format.propertyNames())).containsExactlyInAnyOrder("type", "legs");
+        assertThat(format.get("type").asString()).isEqualTo("ROUND_ROBIN");
+        assertThat(format.get("legs").asInt()).isEqualTo(2);
+    }
+
+    @Test
     void whatIsNotSentTakesTheDefaults() throws Exception {
         NewTournament request = requested();
 
@@ -272,6 +310,12 @@ class TournamentCreationControllerTest {
                 "{" + String.join(",", org, game, name, "\"format\":null") + "}",
                 "{" + String.join(",", org, game, name, "\"format\":{}") + "}",
                 "{" + String.join(",", org, game, name, "\"format\":{\"type\":\"SWISS\"}") + "}",
+                "{" + String.join(",", org, game, name, "\"format\":{\"type\":\"SWISS\",\"rounds\":4}") + "}",
+                "{" + String.join(",", org, game, name, "\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":0}") + "}",
+                "{" + String.join(",", org, game, name, "\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":3}") + "}",
+                "{" + String.join(",", org, game, name, "\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":-1}") + "}",
+                "{" + String.join(",", org, game, name, "\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":1.5}") + "}",
+                "{" + String.join(",", org, game, name, "\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":\"two\"}") + "}",
                 "{\"organizationId\":\"x\"," + String.join(",", game, name, format) + "}",
                 "{" + String.join(",", org, game, name, format, "\"minParticipants\":1.5") + "}",
                 "{" + String.join(",", org, game, name, format, "\"startsAt\":\"tomorrow\"") + "}",

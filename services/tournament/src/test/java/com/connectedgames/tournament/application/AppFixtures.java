@@ -20,6 +20,7 @@ import com.connectedgames.tournament.domain.registration.Member;
 import com.connectedgames.tournament.domain.registration.Registration;
 import com.connectedgames.tournament.domain.standing.ScoringPolicy;
 import com.connectedgames.tournament.domain.tournament.FormatSpec;
+import com.connectedgames.tournament.domain.tournament.RoundRobinSpec;
 import com.connectedgames.tournament.domain.tournament.Seeding;
 import com.connectedgames.tournament.domain.tournament.SingleEliminationSpec;
 import com.connectedgames.tournament.domain.tournament.Tournament;
@@ -71,6 +72,13 @@ public final class AppFixtures {
     public static Tournament draft(int index, OrganizationId organization, GameTypeId game, Instant createdAt) {
         return Tournament.draft(new TournamentId(new UUID(20, index)), organization,
                 new TournamentDetails("Cup " + index, null, null, null, null, 2, null), setup(game), createdAt);
+    }
+
+    public static Tournament roundRobin(int index, OrganizationId organization, GameTypeId game, int legs) {
+        return Tournament.draft(new TournamentId(new UUID(20, index)), organization,
+                new TournamentDetails("Cup " + index, null, null, null, null, 2, null),
+                new TournamentSetup(game, game.equals(FOOSBALL) ? 2 : 1, new RoundRobinSpec(legs),
+                        ScoringPolicy.DEFAULT), NOW);
     }
 
     public static Tournament draft(int index, OrganizationId organization, GameTypeId game) {

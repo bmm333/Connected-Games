@@ -18,6 +18,7 @@ import com.connectedgames.tournament.domain.RegistrationId;
 import com.connectedgames.tournament.domain.TournamentId;
 import com.connectedgames.tournament.domain.TournamentMatchId;
 import com.connectedgames.tournament.domain.bracket.Bracket;
+import com.connectedgames.tournament.domain.format.TournamentFormat;
 import com.connectedgames.tournament.domain.match.Entrant;
 import com.connectedgames.tournament.domain.match.Outcome;
 import com.connectedgames.tournament.domain.match.TournamentMatch;
@@ -25,6 +26,7 @@ import com.connectedgames.tournament.domain.match.TournamentMatchStatus;
 import com.connectedgames.tournament.domain.registration.Member;
 import com.connectedgames.tournament.domain.registration.Registration;
 import com.connectedgames.tournament.domain.standing.EliminationStandings;
+import com.connectedgames.tournament.domain.standing.RoundRobinStandings;
 import com.connectedgames.tournament.domain.standing.Standing;
 
 public record Tournament(TournamentId id, OrganizationId organizationId, TournamentDetails details,
@@ -40,7 +42,7 @@ public record Tournament(TournamentId id, OrganizationId organizationId, Tournam
         Objects.requireNonNull(registrations, "registrations");
         Objects.requireNonNull(createdAt, "createdAt");
         registrations = List.copyOf(registrations);
-        if (registrations.size() > details.capacity()) {
+        if (registrations.size() > capacityOf(details, setup)) {
             throw new IllegalArgumentException("There are more registrations than the maximum");
         }
         if (status == TournamentStatus.DRAFT && !registrations.isEmpty()) {
@@ -67,7 +69,7 @@ public record Tournament(TournamentId id, OrganizationId organizationId, Tournam
     public Tournament edit(TournamentDetails newDetails) {
         Objects.requireNonNull(newDetails, "newDetails");
         requireNotStarted();
-        if (registrations.size() > newDetails.capacity()) {
+        if (registrations.size() > capacityOf(newDetails, setup)) {
             throw new TournamentConflictException("There are already more registrations than the maximum");
         }
         return new Tournament(id, organizationId, newDetails, setup, status, registrations, bracket, createdAt,
@@ -110,7 +112,7 @@ public record Tournament(TournamentId id, OrganizationId organizationId, Tournam
         if (closesAt != null && now.isAfter(closesAt)) {
             throw new TournamentConflictException("The registrations are closed");
         }
-        if (registrations.size() >= details.capacity()) {
+        if (registrations.size() >= capacityOf(details, setup)) {
             throw new TournamentConflictException("The tournament is full");
         }
         if (registrations.stream().anyMatch(each -> each.participantId().equals(registration.participantId()))) {
@@ -176,7 +178,8 @@ public record Tournament(TournamentId id, OrganizationId organizationId, Tournam
         List<Entrant> entrants = setup.format().seeding().order(registrations, random).stream()
                 .map(registration -> new Entrant(registration.participantId(), registration.displayName()))
                 .toList();
-        Bracket started = new Bracket(setup.format().format().createMatches(entrants, now, ids));
+        TournamentFormat format = setup.format().format();
+        Bracket started = new Bracket(format.createMatches(entrants, now, ids), format.kind());
         return new Tournament(id, organizationId, details, setup, TournamentStatus.IN_PROGRESS, registrations,
                 started, createdAt, now, null);
     }
@@ -213,6 +216,7 @@ public record Tournament(TournamentId id, OrganizationId organizationId, Tournam
         }
         return switch (setup.format()) {
             case SingleEliminationSpec _ -> EliminationStandings.of(bracket, setup.scoring());
+            case RoundRobinSpec _ -> RoundRobinStandings.of(bracket, setup.scoring());
         };
     }
 
@@ -224,6 +228,10 @@ public record Tournament(TournamentId id, OrganizationId organizationId, Tournam
                 .filter(match -> match.status() != TournamentMatchStatus.COMPLETED)
                 .mapToInt(TournamentMatch::round)
                 .min();
+    }
+
+    private static int capacityOf(TournamentDetails details, TournamentSetup setup) {
+        return Math.min(details.capacity(), setup.format().maxParticipants());
     }
 
     private void requireNotStarted() {
