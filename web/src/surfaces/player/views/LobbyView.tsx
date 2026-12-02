@@ -19,14 +19,24 @@ export function LobbyView() {
     queryFn: () => dependencies.catalog.listVenues(),
   })
 
-  const firstVenue = venuesQuery.data?.[0]
+  const venueIds = venuesQuery.data?.map((venue) => venue.id) ?? []
   const tablesQuery = useQuery({
-    queryKey: ['catalog', 'tables', firstVenue?.id],
-    queryFn: () => dependencies.catalog.listTables(firstVenue!.id),
-    enabled: Boolean(firstVenue?.id),
+    queryKey: ['catalog', 'tables', venueIds],
+    queryFn: async () => Promise.all(
+      (venuesQuery.data ?? []).map(async (venue) => ({
+        venue,
+        tables: await dependencies.catalog.listTables(venue.id),
+      })),
+    ),
+    enabled: venuesQuery.data !== undefined,
   })
 
-  const occupiedTable = tablesQuery.data?.find((t) => t.status === 'OCCUPIED') ?? tablesQuery.data?.[0]
+  const venueTables = tablesQuery.data ?? []
+  const occupiedTables = venueTables.flatMap(({ venue, tables }) =>
+    tables
+      .filter((table) => table.status === 'OCCUPIED')
+      .map((table) => ({ venue, table })),
+  )
 
   return (
     <div className="cg-mobile-page space-y-8">
@@ -47,23 +57,22 @@ export function LobbyView() {
         </div>
       </header>
 
-      {occupiedTable && (
+      {occupiedTables.length > 0 && (
         <Card elevated className="space-y-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--cg-color-accent-label)]">
-                {occupiedTable.status === 'OCCUPIED' ? 'Partita in corso' : 'Tavolo disponibile'}
-              </p>
-              <p className="mt-1 text-base font-semibold">{firstVenue?.name}</p>
-              <p className="text-xs text-[var(--cg-color-label-secondary)]">{occupiedTable.name}</p>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-[var(--cg-color-accent-label)]">
+            Partite in corso
+          </h2>
+          {occupiedTables.map(({ venue, table }) => (
+            <div key={table.id} className="flex items-center justify-between gap-4">
+              <div>
+                <p className="font-semibold">{venue.name}</p>
+                <p className="text-xs text-[var(--cg-color-label-secondary)]">{table.name}</p>
+              </div>
+              <Link to={`/match/${table.id}`} className="cg-button cg-button-primary">
+                Apri partita
+              </Link>
             </div>
-            <Badge tone={occupiedTable.status === 'OCCUPIED' ? 'blue' : 'neutral'}>
-              {occupiedTable.status}
-            </Badge>
-          </div>
-          <Link to={`/match/${occupiedTable.id}`} className="cg-button cg-button-primary block text-center">
-            Apri tavolo
-          </Link>
+          ))}
         </Card>
       )}
 
@@ -81,9 +90,13 @@ export function LobbyView() {
         <Card><p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">Impossibile caricare i locali.</p></Card>
       ) : venuesQuery.data.length === 0 ? (
         <Card><p className="text-sm text-[var(--cg-color-label-secondary)]">Nessun locale disponibile.</p></Card>
+      ) : tablesQuery.isPending ? (
+        <Card><p className="text-sm text-[var(--cg-color-label-secondary)]">Caricamento tavoli…</p></Card>
+      ) : tablesQuery.isError ? (
+        <Card><p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">Impossibile caricare i tavoli dei locali.</p></Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {venuesQuery.data.map((venue) => (
+          {venueTables.map(({ venue, tables }) => (
             <Card elevated key={venue.id} className="space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -92,10 +105,25 @@ export function LobbyView() {
                 </div>
                 <Badge tone="neutral">{venue.type}</Badge>
               </div>
-              {venue.id === firstVenue?.id && occupiedTable && (
-                <Link to={`/table/${occupiedTable.code}`} className="cg-button cg-button-secondary block text-center">
-                  Vedi tavolo {occupiedTable.code}
-                </Link>
+              {tables.length === 0 ? (
+                <p className="text-sm text-[var(--cg-color-label-secondary)]">Nessun tavolo disponibile.</p>
+              ) : (
+                <ul className="divide-y divide-[var(--cg-color-border-subtle)]">
+                  {tables.map((table) => (
+                    <li key={table.id} className="flex items-center justify-between gap-3 py-3">
+                      <div>
+                        <p className="text-sm font-medium">{table.name}</p>
+                        <Badge tone={table.status === 'OCCUPIED' ? 'blue' : 'neutral'}>{table.status}</Badge>
+                      </div>
+                      <Link
+                        to={table.status === 'OCCUPIED' ? `/match/${table.id}` : `/table/${table.code}`}
+                        className="cg-button cg-button-secondary text-sm"
+                      >
+                        {table.status === 'OCCUPIED' ? 'Partita' : 'Dettagli'}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               )}
             </Card>
           ))}

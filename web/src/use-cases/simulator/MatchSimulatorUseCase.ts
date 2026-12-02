@@ -5,6 +5,7 @@ import type {
   MatchEventPublisher,
   MatchSide,
   MqttConnectionStatus,
+  SimulatorMatchOptions,
   SimulatedMatchParticipants,
   SimulatorTable,
 } from '@domain/simulator'
@@ -26,6 +27,7 @@ export interface MatchSimulatorUseCase {
   startMatch(
     table: SimulatorTable,
     participants?: SimulatedMatchParticipants,
+    options?: SimulatorMatchOptions,
   ): Promise<MatchEventEnvelope>
   scoreGoal(tableId: string, side: MatchSide): Promise<readonly MatchEventEnvelope[]>
   endMatch(tableId: string, reason?: MatchEndReason): Promise<MatchEventEnvelope>
@@ -79,7 +81,7 @@ export function createMatchSimulatorUseCase(
         return gameType ? [{ table, venue, gameType }] : []
       })
     },
-    async startMatch(table, participants = {}) {
+    async startMatch(table, participants = {}, options = {}) {
       const state: MatchState = {
         table,
         matchId: createUuidV7(),
@@ -90,6 +92,9 @@ export function createMatchSimulatorUseCase(
       matches.set(table.table.id, state)
       return publish(state, createEvent(state, 'MatchStarted', {
         gameTypeId: table.gameType.id,
+        ...(options.tournamentMatchId?.trim()
+          ? { tournamentMatchId: options.tournamentMatchId.trim() }
+          : {}),
         mode: table.gameType.mode,
         pointsToWin: table.gameType.pointsToWin,
         sides: [

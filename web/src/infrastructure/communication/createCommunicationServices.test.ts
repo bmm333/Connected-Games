@@ -3,7 +3,7 @@ import { createCommunicationServices } from './createCommunicationServices'
 
 describe('createCommunicationServices', () => {
   it('uses authenticated and public fetch adapters according to Catalog security', async () => {
-    const authenticatedFetch = vi.fn<typeof fetch>().mockResolvedValue(
+    const authenticatedFetch = vi.fn<typeof fetch>().mockImplementation(async () =>
       new Response('[]', {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -39,8 +39,15 @@ describe('createCommunicationServices', () => {
     )
 
     await expect(communication.catalog.listVenues()).resolves.toEqual([])
+    await expect(communication.tournaments.listTournaments()).resolves.toEqual([])
     await communication.catalog.resolveTableByCode('DEMO01')
-    expect(authenticatedFetch).toHaveBeenCalledOnce()
+    expect(authenticatedFetch).toHaveBeenCalledTimes(2)
+    const tournamentRequest = authenticatedFetch.mock.calls[1][0]
+    expect(tournamentRequest).toBeInstanceOf(Request)
+    if (!(tournamentRequest instanceof Request)) {
+      throw new Error('Expected an authenticated Tournament request')
+    }
+    expect(tournamentRequest.url).toBe('https://api.example.test/api/tournament/tournaments')
     expect(publicFetch).toHaveBeenCalledOnce()
   })
 })

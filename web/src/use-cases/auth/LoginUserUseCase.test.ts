@@ -20,6 +20,8 @@ describe('createLoginUser', () => {
       loginUser: vi.fn().mockResolvedValue(session),
       registerUser: vi.fn(),
       refreshToken: vi.fn(),
+      getCurrentUser: vi.fn(),
+      logout: vi.fn(),
     }
     const sessionRepository: SessionRepository = {
       getStoredSession: vi.fn(),
@@ -46,6 +48,8 @@ describe('createLoginUser', () => {
       loginUser: vi.fn(),
       registerUser: vi.fn(),
       refreshToken: vi.fn(),
+      getCurrentUser: vi.fn(),
+      logout: vi.fn(),
     }
     const sessionRepository: SessionRepository = {
       getStoredSession: vi.fn(),

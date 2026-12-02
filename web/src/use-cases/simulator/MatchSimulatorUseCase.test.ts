@@ -108,6 +108,25 @@ describe('MatchSimulatorUseCase', () => {
     ])
   })
 
+  it('publishes the selected tournament match ID in MatchStarted', async () => {
+    const { simulator } = createSimulator()
+
+    const started = await simulator.startMatch(table, {
+      RED: { participantId: 'player-red', displayName: 'Rosso' },
+      BLUE: { participantId: 'player-blue', displayName: 'Blu' },
+    }, {
+      tournamentMatchId: 'tournament-match-1',
+    })
+
+    expect(started.payload).toMatchObject({
+      tournamentMatchId: 'tournament-match-1',
+      sides: [
+        { side: 'RED', participantId: 'player-red', displayName: 'Rosso' },
+        { side: 'BLUE', participantId: 'player-blue', displayName: 'Blu' },
+      ],
+    })
+  })
+
   it('models tournamentMatchId as optional on MatchStarted', () => {
     const friendly: MatchStartedPayload = {
       gameTypeId: 'game-1',

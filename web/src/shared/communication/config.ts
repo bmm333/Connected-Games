@@ -9,6 +9,7 @@ export const communicationRoutes = {
   catalog: '/api/catalog',
   match: '/api/match',
   stats: '/api/stats',
+  tournament: '/api/tournament',
   identity: '/api/identity',
   matchCurrent: (tableId: string) =>
     `/tables/${encodeURIComponent(tableId)}/current-match`,

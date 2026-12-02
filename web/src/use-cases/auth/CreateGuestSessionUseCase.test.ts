@@ -20,6 +20,8 @@ describe('createGuestSession', () => {
       loginUser: vi.fn(),
       registerUser: vi.fn(),
       refreshToken: vi.fn(),
+      getCurrentUser: vi.fn(),
+      logout: vi.fn(),
     }
     const sessionRepository: SessionRepository = {
       getStoredSession: vi.fn(),
@@ -41,6 +43,8 @@ describe('createGuestSession', () => {
       loginUser: vi.fn(),
       registerUser: vi.fn(),
       refreshToken: vi.fn(),
+      getCurrentUser: vi.fn(),
+      logout: vi.fn(),
     }
     const sessionRepository: SessionRepository = {
       getStoredSession: vi.fn(),

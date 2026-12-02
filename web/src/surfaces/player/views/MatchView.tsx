@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
-import type { Match, MatchStreamStatus } from '@domain/simulator'
+import type { Match, MatchStreamStatus, MatchTimelineEntry } from '@domain/simulator'
 import { MatchEventFeed, type MatchEvent } from '@match/ui/MatchEventFeed'
 import { Badge, Card } from '@ui'
 import { getPlayerDependencies } from '../composition-root'
@@ -20,6 +21,18 @@ export function MatchView() {
   const [streamStatus, setStreamStatus] = useState<MatchStreamStatus>(id ? 'connecting' : 'disconnected')
   const [events, setEvents] = useState<MatchEvent[]>([])
   const previousScoresRef = useRef<{ red: number; blue: number } | null>(null)
+  const queryClient = useQueryClient()
+  const isMatchFinal = match?.status === 'COMPLETED' || match?.status === 'CANCELLED'
+  const matchDetailQuery = useQuery({
+    queryKey: ['match', 'detail', match?.id],
+    queryFn: async () => (await dependencies.matches.getMatch(match!.id)) ?? undefined,
+    enabled: Boolean(match?.id && isMatchFinal),
+  })
+  const timelineQuery = useQuery({
+    queryKey: ['match', 'timeline', match?.id],
+    queryFn: async () => (await dependencies.matches.getMatchTimeline(match!.id)) ?? [],
+    enabled: Boolean(match?.id),
+  })
 
   useEffect(() => {
     if (!id) return
@@ -67,6 +80,11 @@ export function MatchView() {
         previousScoresRef.current = { red: redScore, blue: blueScore }
         return updates.length > 0 ? [...updates, ...current] : current
       })
+      if (nextMatch.status === 'COMPLETED' || nextMatch.status === 'CANCELLED') {
+        void queryClient.invalidateQueries({
+          queryKey: ['match', 'timeline', nextMatch.id],
+        })
+      }
     }
 
     const unsubscribe = dependencies.matches.subscribe(
@@ -104,11 +122,17 @@ export function MatchView() {
       cancelled = true
       unsubscribe()
     }
-  }, [id])
+  }, [id, queryClient])
 
-  const red = match?.sides.find((s) => s.side === 'RED')
-  const blue = match?.sides.find((s) => s.side === 'BLUE')
-  const isFinal = match?.status === 'COMPLETED' || match?.status === 'CANCELLED'
+  const renderedMatch = isMatchFinal && matchDetailQuery.data
+    ? matchDetailQuery.data
+    : match
+  const red = renderedMatch?.sides.find((s) => s.side === 'RED')
+  const blue = renderedMatch?.sides.find((s) => s.side === 'BLUE')
+  const isFinal = isMatchFinal
+  const timelineEvents = isFinal && timelineQuery.data?.length
+    ? mapTimelineEvents(timelineQuery.data, renderedMatch)
+    : events
 
   return (
     <div className="cg-mobile-page space-y-6">
@@ -129,7 +153,7 @@ export function MatchView() {
         <Card elevated><p role="status" className="text-sm text-[var(--cg-color-label-secondary)]">Caricamento partita…</p></Card>
       ) : error ? (
         <Card elevated><p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">{error}</p></Card>
-      ) : !match ? (
+      ) : !renderedMatch ? (
         <Card elevated><p className="text-sm text-[var(--cg-color-label-secondary)]">Nessuna partita attiva su questo tavolo.</p></Card>
       ) : (
         <Card elevated className="space-y-5">
@@ -138,7 +162,7 @@ export function MatchView() {
               <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--cg-color-accent-label)]">
                 {isFinal ? 'Risultato finale' : 'Punteggio live'}
               </p>
-              <h2 className="mt-1 text-xl font-bold">Primo a {match.pointsToWin}</h2>
+              <h2 className="mt-1 text-xl font-bold">Primo a {renderedMatch.pointsToWin}</h2>
             </div>
             <Badge tone={isFinal ? 'neutral' : 'success'}>
               {isFinal ? 'Conclusa' : 'In corso'}
@@ -158,10 +182,39 @@ export function MatchView() {
         </Card>
       )}
 
-      {events.length > 0 && <MatchEventFeed events={events} />}
+      {timelineEvents.length > 0 && <MatchEventFeed events={timelineEvents} />}
+      {timelineQuery.isError && (
+        <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">
+          Impossibile caricare lo storico degli eventi della partita.
+        </p>
+      )}
+      {matchDetailQuery.isError && (
+        <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">
+          Impossibile caricare il dettaglio aggiornato della partita.
+        </p>
+      )}
       <p className="text-center text-xs text-[var(--cg-color-label-tertiary)]">
         I punti vengono sincronizzati automaticamente quando sei online.
       </p>
     </div>
   )
+}
+
+function mapTimelineEvents(
+  entries: readonly MatchTimelineEntry[],
+  match: Match | undefined,
+): MatchEvent[] {
+  const redName = match?.sides.find((side) => side.side === 'RED')?.displayName ?? 'Rosso'
+  const blueName = match?.sides.find((side) => side.side === 'BLUE')?.displayName ?? 'Blu'
+
+  return entries.map((entry) => ({
+    id: `timeline-${match?.id ?? 'match'}-${entry.seq}`,
+    time: formatTime(entry.occurredAt),
+    message: entry.type === 'MatchStarted'
+      ? `Partita iniziata · ${redName} vs ${blueName}`
+      : entry.type === 'MatchEnded'
+        ? 'Partita conclusa'
+        : `${entry.side === 'BLUE' ? blueName : redName} ha segnato`,
+    tone: entry.type === 'GoalScored' ? 'score' : 'system',
+  }))
 }

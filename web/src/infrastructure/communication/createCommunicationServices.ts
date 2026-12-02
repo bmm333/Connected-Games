@@ -2,6 +2,7 @@ import { createUuidV7 } from '@domain/simulator'
 import { createCatalogRepository } from '@infrastructure/api/CatalogRepository'
 import { createMatchRestClient } from '@infrastructure/api/MatchRestClient'
 import { createStatsRepository } from '@infrastructure/api/StatsRepository'
+import { createTournamentRepository } from '@infrastructure/api/TournamentRepository'
 import { createMockCommunicationServices } from '@infrastructure/mock/MockCommunicationServices'
 import { createMqttClientService } from '@infrastructure/realtime/MqttClientService'
 import { createMqttMatchEventPublisher } from '@infrastructure/realtime/MqttMatchEventPublisher'
@@ -45,6 +46,10 @@ export function createCommunicationServices(
     },
     stats: createStatsRepository(
       apiUrl(config.apiBaseUrl, communicationRoutes.stats),
+      retryingFetch,
+    ),
+    tournaments: createTournamentRepository(
+      apiUrl(config.apiBaseUrl, communicationRoutes.tournament),
       retryingFetch,
     ),
     matchEvents: mqttUrl

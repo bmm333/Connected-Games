@@ -46,6 +46,8 @@ describe('LiveDisplayView', () => {
     let updateMatch: ((value: Match) => void) | undefined
     const matches: MatchRestClient & MatchSseClient = {
       getCurrentMatch: vi.fn().mockResolvedValue(match),
+      getMatch: vi.fn().mockResolvedValue(match),
+      getMatchTimeline: vi.fn().mockResolvedValue([]),
       subscribe: vi.fn((
         _tableId: string,
         onMatch: (value: Match) => void,
@@ -72,6 +74,8 @@ describe('LiveDisplayView', () => {
   it('shows an explicit disconnection and error state without crashing', async () => {
     const matches: MatchRestClient & MatchSseClient = {
       getCurrentMatch: vi.fn().mockRejectedValue(new Error('API unavailable')),
+      getMatch: vi.fn(),
+      getMatchTimeline: vi.fn(),
       subscribe: vi.fn((
         _tableId: string,
         _onMatch: (value: Match) => void,
@@ -91,6 +95,8 @@ describe('LiveDisplayView', () => {
   it('shows an empty state when no table is selected', () => {
     const matches: MatchRestClient & MatchSseClient = {
       getCurrentMatch: vi.fn(),
+      getMatch: vi.fn(),
+      getMatchTimeline: vi.fn(),
       subscribe: vi.fn(),
     }
 

@@ -1,33 +1,20 @@
-import { Badge, Card } from '@ui'
-import { useDevicesList } from '../hooks/useConsoleQueries'
+import { Link } from 'react-router'
+import { Card } from '@ui'
 import { AdminSectionShell } from './AdminSectionShell'
 
 export function ScreensContentView() {
-  const devices = useDevicesList()
-
   return (
     <AdminSectionShell title="Schermi e contenuti" description="Configura i contenuti mostrati sui display del locale.">
-      {devices.isPending ? (
-        <Card elevated><p className="text-sm text-[var(--cg-color-label-secondary)]">Caricamento display…</p></Card>
-      ) : devices.isError ? (
-        <Card elevated><p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">Impossibile caricare i display.</p></Card>
-      ) : devices.data.length === 0 ? (
-        <Card elevated><p className="text-sm text-[var(--cg-color-label-secondary)]">Nessun display associato al momento.</p></Card>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-3">
-          {devices.data.map((device) => (
-            <Card elevated key={device.id} className="space-y-5">
-              <div className="flex items-center justify-between">
-                <h2 className="font-semibold font-mono text-sm">{device.id}</h2>
-                <Badge tone={device.status === 'online' ? 'success' : 'warning'}>{device.status}</Badge>
-              </div>
-              <div className="flex aspect-video items-center justify-center rounded-lg bg-[var(--cg-color-bg-grouped)] text-center text-sm text-[var(--cg-color-label-secondary)]">
-                Surface: {device.surfaceType}
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
+      <Card elevated className="space-y-3">
+        <h2 className="font-semibold">Gestione contenuti non disponibile</h2>
+        <p className="text-sm text-[var(--cg-color-label-secondary)]">
+          Il backend non espone ancora API per elencare i display o pubblicarne i
+          contenuti. Puoi comunque associare un Kiosk a un tavolo tramite Identity.
+        </p>
+        <Link to="/devices/add" className="cg-button cg-button-primary inline-flex">
+          Genera codice di associazione
+        </Link>
+      </Card>
     </AdminSectionShell>
   )
 }

@@ -1,34 +1,36 @@
 import { Link } from 'react-router'
 import { Badge, Card, ThemeToggle } from '@ui'
-import { useDevicesList, useLocalOverview } from '../hooks/useConsoleQueries'
+import { useConsoleCatalogTables } from '../hooks/useConsoleCatalogTables'
 
 export function DashboardView() {
-  const overview = useLocalOverview()
-  const devices = useDevicesList()
+  const catalog = useConsoleCatalogTables()
 
-  const totalDevices = devices.data?.length ?? 0
-  const onlineDevices = devices.data?.filter((d) => d.status === 'online').length ?? 0
+  const tables = catalog.data?.tables ?? []
+  const occupiedTables = tables.filter(({ table }) => table.status === 'OCCUPIED').length
+  const unavailableTables = tables.filter(({ table }) =>
+    table.status === 'OFFLINE' || table.status === 'MAINTENANCE',
+  ).length
 
   const stats = [
     {
-      label: 'Stato Sistema',
-      value: overview.isPending ? '…' : overview.isError ? 'Errore' : overview.data.status,
-      change: overview.data ? `Aggiornato ${new Date(overview.data.observedAt).toLocaleTimeString('it-IT')}` : 'In attesa',
+      label: 'Locali',
+      value: catalog.isPending ? '…' : catalog.isError ? 'Errore' : String(catalog.data?.venues.length ?? 0),
+      change: 'Dal Catalog',
     },
     {
-      label: 'Dispositivi Online',
-      value: devices.isPending ? '…' : devices.isError ? '—' : `${onlineDevices}/${totalDevices}`,
-      change: totalDevices > 0 ? `${Math.round((onlineDevices / totalDevices) * 100)}% attivi` : 'Nessun dispositivo',
+      label: 'Tavoli',
+      value: catalog.isPending ? '…' : catalog.isError ? '—' : String(tables.length),
+      change: 'Dal Catalog',
     },
     {
-      label: 'Throughput',
-      value: overview.data ? `${overview.data.metrics.throughputPerSecond}/s` : '—',
-      change: overview.data ? `Memoria ${overview.data.metrics.memoryUsagePercent}%` : '—',
+      label: 'Tavoli occupati',
+      value: catalog.isPending ? '…' : catalog.isError ? '—' : String(occupiedTables),
+      change: 'Tavoli occupati',
     },
     {
-      label: 'Alert Attivi',
-      value: overview.data ? String(overview.data.metrics.activeAlerts) : '—',
-      change: overview.data?.metrics.activeAlerts === 0 ? 'Tutto regolare' : 'Verifica richiesta',
+      label: 'Tavoli non disponibili',
+      value: catalog.isPending ? '…' : catalog.isError ? '—' : String(unavailableTables),
+      change: 'Offline o manutenzione',
     },
   ]
 
@@ -58,7 +60,7 @@ export function DashboardView() {
         <Card elevated>
           <h2 className="text-xl font-semibold mb-2">Gestione Tornei</h2>
           <p className="text-sm text-[var(--cg-color-label-secondary)] mb-4">
-            Crea nuovi gironi, gestisci i tabelloni e controlla l'avanzamento dei match.
+            Consulta tornei, iscrizioni, partite e classifiche.
           </p>
           <Link
             to="/tournaments"
@@ -71,7 +73,7 @@ export function DashboardView() {
         <Card elevated>
           <h2 className="text-xl font-semibold mb-2">Monitoraggio Dispositivi</h2>
           <p className="text-sm text-[var(--cg-color-label-secondary)] mb-4">
-            Stato dei totem Kiosk, sincronizzazione Capacitor Android e canali MQTT.
+            L'inventario e i comandi richiedono API non ancora esposte dal backend.
           </p>
           <Link
             to="/devices"
@@ -81,6 +83,13 @@ export function DashboardView() {
           </Link>
         </Card>
       </div>
+      {catalog.isError && (
+        <Card elevated>
+          <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">
+            Impossibile caricare il riepilogo Catalog.
+          </p>
+        </Card>
+      )}
     </div>
   )
 }

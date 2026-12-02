@@ -8,6 +8,7 @@ import { createLoginUser } from '@use-cases/auth/LoginUserUseCase'
 import { createGetStoredSession } from '@use-cases/auth/GetStoredSessionUseCase'
 import { createPairDevice } from '@use-cases/auth/PairDeviceUseCase'
 import { createRegisterUser } from '@use-cases/auth/RegisterUserUseCase'
+import { createLogoutUser } from '@use-cases/auth/LogoutUserUseCase'
 import type { KeyValueStore } from '@domain/storage/KeyValueStore'
 
 /**
@@ -34,5 +35,7 @@ export function createAuthDependencies(sharedStore?: KeyValueStore) {
     pairDevice: createPairDevice(authRepository, sessionRepository),
     registerUser: createRegisterUser(authRepository, sessionRepository),
     getStoredSession: createGetStoredSession(sessionRepository),
+    getCurrentUser: () => authRepository.getCurrentUser(),
+    logout: createLogoutUser(authRepository, sessionRepository),
   }
 }

@@ -1,13 +1,18 @@
 import { useNetworkStatus } from '@shared/offline/useNetworkStatus'
-import { useQuery } from '@tanstack/react-query'
-import { Badge, Card } from '@ui'
-import { Link } from 'react-router'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Badge, Button, Card } from '@ui'
+import { Link, useNavigate } from 'react-router'
 import { getPlayerDependencies } from '../composition-root'
 
 const dependencies = getPlayerDependencies()
 
 export function ProfileView() {
   const isOnline = useNetworkStatus()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [logoutError, setLogoutError] = useState<string>()
+  const [loggingOut, setLoggingOut] = useState(false)
 
   const sessionQuery = useQuery({
     queryKey: ['auth', 'session'],
@@ -16,6 +21,11 @@ export function ProfileView() {
 
   const session = sessionQuery.data
   const participantId = session?.playerId
+  const currentUserQuery = useQuery({
+    queryKey: ['auth', 'current-user'],
+    queryFn: () => dependencies.auth.getCurrentUser(),
+    enabled: session?.kind === 'user',
+  })
 
   const statsQuery = useQuery({
     queryKey: ['stats', 'participant', participantId],
@@ -23,6 +33,20 @@ export function ProfileView() {
       (await dependencies.stats.getParticipantSummary(participantId!)) ?? null,
     enabled: Boolean(participantId),
   })
+
+  async function handleLogout() {
+    setLogoutError(undefined)
+    setLoggingOut(true)
+    try {
+      await dependencies.auth.logout()
+      queryClient.clear()
+      navigate('/login', { replace: true })
+    } catch (reason: unknown) {
+      setLogoutError(reason instanceof Error ? reason.message : 'Impossibile terminare la sessione')
+    } finally {
+      setLoggingOut(false)
+    }
+  }
 
   return (
     <div className="cg-mobile-page space-y-6">
@@ -41,6 +65,10 @@ export function ProfileView() {
       <Card elevated className="space-y-5">
         {sessionQuery.isPending ? (
           <p className="text-sm text-[var(--cg-color-label-secondary)]">Caricamento profilo…</p>
+        ) : sessionQuery.isError ? (
+          <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">
+            Impossibile caricare la sessione del profilo.
+          </p>
         ) : !session ? (
           <div className="space-y-3">
             <p className="text-sm text-[var(--cg-color-label-secondary)]">Nessuna sessione attiva.</p>
@@ -54,11 +82,19 @@ export function ProfileView() {
               </div>
               <div>
                 <h2 className="text-lg font-semibold">
-                  {session.displayName ?? `Sessione ${session.kind}`}
+                  {currentUserQuery.data?.displayName ?? session.displayName ?? `Sessione ${session.kind}`}
                 </h2>
                 <p className="text-xs text-neutral-400">ID: {session.id}</p>
+                {currentUserQuery.data?.email && (
+                  <p className="text-xs text-neutral-400">{currentUserQuery.data.email}</p>
+                )}
               </div>
             </div>
+            {currentUserQuery.isError && (
+              <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">
+                Impossibile aggiornare i dati del profilo.
+              </p>
+            )}
 
             <div className="grid grid-cols-2 gap-4 border-t border-neutral-800 pt-4 text-sm">
               <div>
@@ -72,10 +108,21 @@ export function ProfileView() {
                 <span className="font-semibold text-neutral-200">
                   {!participantId
                     ? '—'
-                    : statsQuery.isPending ? '…' : (statsQuery.data?.matches ?? 0)}
+                    : statsQuery.isPending ? '…' : statsQuery.isError ? '—' : (statsQuery.data?.matches ?? 0)}
                 </span>
               </div>
             </div>
+            {statsQuery.isError && (
+              <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">
+                Impossibile caricare le statistiche del profilo.
+              </p>
+            )}
+            {logoutError && (
+              <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">{logoutError}</p>
+            )}
+            <Button type="button" variant="secondary" disabled={loggingOut} onClick={() => void handleLogout()}>
+              {loggingOut ? 'Uscita…' : 'Esci'}
+            </Button>
           </>
         )}
       </Card>

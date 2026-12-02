@@ -38,6 +38,36 @@ describe('MatchRestClient', () => {
     await expect(client.getCurrentMatch(UUID)).rejects.toThrow('HTTP 503')
   })
 
+  it('loads match details and its ordered timeline by match ID', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify(match), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([
+        { seq: 1, type: 'MatchStarted', occurredAt: '2026-11-22T10:00:00.000Z' },
+        { seq: 2, type: 'GoalScored', occurredAt: '2026-11-22T10:01:00.000Z', side: 'RED' },
+      ]), { status: 200 }))
+    const client = createMatchRestClient('', fetcher)
+
+    await expect(client.getMatch(UUID)).resolves.toEqual(match)
+    await expect(client.getMatchTimeline(UUID)).resolves.toEqual([
+      { seq: 1, type: 'MatchStarted', occurredAt: '2026-11-22T10:00:00.000Z' },
+      { seq: 2, type: 'GoalScored', occurredAt: '2026-11-22T10:01:00.000Z', side: 'RED' },
+    ])
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      `/api/match/matches/${UUID}`,
+      `/api/match/matches/${UUID}/timeline`,
+    ])
+  })
+
+  it('rejects malformed timeline payloads and treats missing matches as empty', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ seq: 0 }]), { status: 200 }))
+      .mockResolvedValueOnce(new Response('', { status: 404 }))
+    const client = createMatchRestClient('', fetcher)
+
+    await expect(client.getMatchTimeline(UUID)).rejects.toThrow('Invalid match timeline')
+    await expect(client.getMatch(UUID)).resolves.toBeUndefined()
+  })
+
   it('rejects malformed snapshots instead of leaking invalid data to the UI', async () => {
     const client = createMatchRestClient('', vi.fn<typeof fetch>().mockResolvedValue(
       new Response(JSON.stringify({ ...match, tableId: 'bad' }), { status: 200 }),

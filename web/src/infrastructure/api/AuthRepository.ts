@@ -1,5 +1,6 @@
 import type {
   AuthRepository as DomainAuthRepository,
+  AuthenticatedUserProfile,
   LoginUserRequest,
   RegisterUserRequest,
 } from '@domain/auth/AuthRepository'
@@ -158,6 +159,24 @@ export function createAuthRepository(
         throw new Error(`Identity token refresh failed (HTTP ${result.response.status})`)
       }
       return mapSession(result.data, 'player').token
+    },
+    async getCurrentUser(): Promise<AuthenticatedUserProfile> {
+      const result = await authenticatedIdentityClient.GET('/users/me')
+      if (result.error !== undefined) {
+        throw new Error(`Identity current-user request failed (HTTP ${result.response.status})`)
+      }
+      return {
+        id: result.data.id,
+        displayName: result.data.displayName,
+        email: result.data.email,
+        playerId: result.data.playerId,
+      }
+    },
+    async logout() {
+      const result = await authenticatedIdentityClient.DELETE('/sessions/current')
+      if (result.error !== undefined) {
+        throw new Error(`Identity logout failed (HTTP ${result.response.status})`)
+      }
     },
   }
 }

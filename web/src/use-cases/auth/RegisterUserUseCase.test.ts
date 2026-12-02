@@ -19,6 +19,8 @@ describe('createRegisterUser', () => {
       loginUser: vi.fn(),
       registerUser: vi.fn().mockResolvedValue(session),
       refreshToken: vi.fn(),
+      getCurrentUser: vi.fn(),
+      logout: vi.fn(),
     }
     const sessionRepository: SessionRepository = {
       getStoredSession: vi.fn(),

@@ -213,4 +213,54 @@ describe('AuthRepository', () => {
     await expect(repository.createGuestSession('Guest'))
       .rejects.toThrow('Player session response did not contain a player ID')
   })
+
+  it('loads the current player profile through the authenticated Identity endpoint', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({
+        id: 'user-id',
+        email: 'player@example.test',
+        displayName: 'Player',
+        playerId: 'player-id',
+        roles: [{ role: 'PLAYER' }],
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    const repository = createAuthRepository(
+      'https://identity.example.test/api/identity',
+      fetch,
+      fetcher,
+    )
+
+    await expect(repository.getCurrentUser()).resolves.toEqual({
+      id: 'user-id',
+      email: 'player@example.test',
+      displayName: 'Player',
+      playerId: 'player-id',
+    })
+    const request = fetcher.mock.calls[0][0]
+    expect(request).toBeInstanceOf(Request)
+    if (!(request instanceof Request)) throw new Error('Expected an authenticated Identity Request')
+    expect(request.url).toBe('https://identity.example.test/api/identity/users/me')
+    expect(request.method).toBe('GET')
+  })
+
+  it('revokes the current Identity session on logout', async () => {
+    const authenticatedFetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(null, { status: 204 }),
+    )
+    const repository = createAuthRepository(
+      'https://identity.example.test/api/identity',
+      fetch,
+      authenticatedFetcher,
+    )
+
+    await expect(repository.logout()).resolves.toBeUndefined()
+    const request = authenticatedFetcher.mock.calls[0][0]
+    expect(request).toBeInstanceOf(Request)
+    if (!(request instanceof Request)) throw new Error('Expected an authenticated Identity Request')
+    expect(request.url).toBe('https://identity.example.test/api/identity/sessions/current')
+    expect(request.method).toBe('DELETE')
+  })
 })

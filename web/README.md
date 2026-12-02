@@ -1,14 +1,16 @@
 # Connected Games Web
 
 Applicazione React + TypeScript + Vite con superfici Player, Kiosk e Console.
-L’accesso a Catalog, Match e MQTT è configurato da un unico factory in
-`src/shared/communication`; le viste usano interfacce e non importano i mock.
+L’accesso a Catalog, Match, Stats, Tournament e MQTT è configurato da un unico
+factory in `src/shared/communication`; le viste usano interfacce e non importano
+i mock.
 
 ## Avvio in modalità mock
 
-La modalità mock è attiva per default (`VITE_USE_MOCKS=true`) e usa fixture locali
-per Catalog e Match, un flusso SSE simulato e un publisher MQTT in memoria. Per
-renderla esplicita, crea `web/.env.local` partendo da `.env.example` e imposta:
+La modalità mock è attiva per default (`VITE_USE_MOCKS=true`) e usa fixture
+locali per Catalog e Match, adapter vuoti per Stats e Tournament, uno stream SSE
+simulato e un publisher MQTT in memoria. Identity e autenticazione restano servizi
+reali. Per renderla esplicita, crea `web/.env.local` partendo da `.env.example`:
 
 ```dotenv
 VITE_USE_MOCKS=true
@@ -55,20 +57,20 @@ CATALOG_PROXY_TARGET=http://127.0.0.1:8102
 MATCH_PROXY_TARGET=http://127.0.0.1:8103
 IDENTITY_PROXY_TARGET=http://127.0.0.1:8101
 STATS_PROXY_TARGET=http://127.0.0.1:8105
+TOURNAMENT_PROXY_TARGET=http://127.0.0.1:8104
 ```
 
 Le variabili `*_PROXY_TARGET` sono lette solo dalla configurazione server-side
-di Vite; non vengono esposte al bundle. Se non hai ancora un `.env`
-nella root del repository, crealo da `.env.example` e imposta in
-`POSTGRES_HOST_PORT` una porta libera (per esempio `5433` se `5432` è occupata).
-Poi avvia database e broker dal root:
+di Vite; non vengono esposte al bundle. Se non hai ancora un `.env` nella root
+del repository, crealo da `.env.example` e imposta `POSTGRES_HOST_PORT` su una
+porta libera. Avvia database e broker dal root:
 
 ```powershell
 Copy-Item .env.example .env
 docker compose up -d
 ```
 
-In due terminali distinti, dalla directory `services/`, avvia Catalog e Match:
+Avvia i servizi Spring dalla directory `services/` (un terminale per processo):
 
 ```powershell
 .\gradlew.bat :catalog:bootRun --args="--spring.profiles.active=local"
@@ -78,32 +80,50 @@ In due terminali distinti, dalla directory `services/`, avvia Catalog e Match:
 .\gradlew.bat :match:bootRun
 ```
 
+```powershell
+.\gradlew.bat :identity:bootRun
+```
+
+```powershell
+.\gradlew.bat :stats:bootRun
+```
+
+```powershell
+.\gradlew.bat :tournament:bootRun
+```
+
 Il profilo `local` del Catalog carica i dati demo persistiti nel database. Questo
 è un backend reale, ma i record sono dati dimostrativi, non dati di produzione.
 Il servizio Match non pre-semina partite attive.
 
-- `VITE_API_BASE_URL`: origine/prefisso REST per Catalog e Match; vuoto usa
-  l’origine della pagina. I path `/api/catalog` e `/api/match` derivano dai
-  contratti.
+- `VITE_API_BASE_URL`: origine/prefisso REST per Catalog, Match, Stats e
+  Tournament; vuoto usa l’origine della pagina. I path dei servizi derivano
+  dai contratti.
 - `VITE_SSE_URL`: origine/prefisso del servizio Match SSE; se omesso si usa
   `VITE_API_BASE_URL`. Il client compone `/api/match/tables/{tableId}/live`.
 - `VITE_IDENTITY_API_URL`: origine/prefisso Identity; il default è
   `/api/identity`, come nel contratto OpenAPI.
-- `VITE_CONSOLE_API_URL`: origine/prefisso delle API Console; il default è
-  `/api/console`.
 - `VITE_MQTT_URL`: URL WebSocket del broker, necessario quando si connette il
   simulatore Console in modalità reale.
 - `VITE_USE_MOCKS`: `true` seleziona gli adattatori locali; `false` seleziona i
   client REST, SSE e MQTT. Valori diversi generano un errore di configurazione.
-- `CATALOG_PROXY_TARGET`, `MATCH_PROXY_TARGET`, `IDENTITY_PROXY_TARGET` e
-  `STATS_PROXY_TARGET`:
+- `CATALOG_PROXY_TARGET`, `MATCH_PROXY_TARGET`, `IDENTITY_PROXY_TARGET`,
+  `STATS_PROXY_TARGET` e `TOURNAMENT_PROXY_TARGET`:
   target opzionali per il dev server Vite quando si eseguono i servizi Spring
-  locali senza gateway.
+  locali senza gateway. Tournament usa il prefisso `/api/tournament` e il
+  servizio locale ascolta sulla porta `8104`.
+
+Player e Console usano i GET disponibili di Catalog, Match, Stats e Tournament;
+la Console consulta tornei, iscrizioni, partite e classifiche. Il Profilo Player
+usa `users/me` per le sessioni utente e `sessions/current` per uscire. Tournament
+espone attualmente solo GET: creazione, modifica, pubblicazione, iscrizioni e
+registrazione manuale dei risultati non sono implementabili finché il backend
+non espone le relative operazioni.
 
 Le letture REST Catalog, Match e Stats hanno timeout e un retry limitato per
-errori di rete, HTTP 5xx e 429. Gli endpoint protetti di Catalog, Match, Stats e
-API Console usano il fetch autenticato della rispettiva sessione; in caso di 401
-tentano il refresh con rotazione del refresh token e ritentano la richiesta.
+errori di rete, HTTP 5xx e 429. Gli endpoint protetti usano il fetch autenticato
+della rispettiva sessione; in caso di 401 tentano il refresh con rotazione del
+refresh token e ritentano la richiesta.
 La risoluzione del codice QR Catalog resta pubblica come da contratto. Le sessioni
 vengono persistite; i dati Stats Player usano `user.playerId` o `guest.playerId`,
 mai l'ID della sessione. Il Player crea
@@ -113,6 +133,12 @@ applicativa. Stats implementa leaderboard, riepilogo partecipante, partite del
 partecipante, risultato partita e riepilogo venue. MQTT usa QoS/topic definiti
 dai contratti e segnala errori di connessione. Payload non validi vengono scartati
 e registrati in console.
+
+La panoramica, i tavoli, le partite live e le statistiche Console derivano ora
+da Catalog, Match e Stats, senza chiamare `/api/console/*`. Il backend non espone
+ancora API per inventario/stato/comandi dispositivi né per pubblicare contenuti
+sugli schermi; la Console segnala questi limiti. La generazione dei codici di
+pairing Kiosk è invece collegata a Identity.
 
 ## Test e build
 
@@ -125,11 +151,9 @@ npm run build:surfaces
 
 ## Limiti noti
 
-- I mock configurabili coprono Catalog, Match REST/SSE e il publisher MQTT del
-  simulatore. Identity, autenticazione e API Console rimangono reali; quindi
-  `VITE_USE_MOCKS=true` non rende ogni flusso autenticato completamente offline.
-  Identity usa `VITE_IDENTITY_API_URL` e le API Console `VITE_CONSOLE_API_URL`;
-  entrambe hanno un default relativo all’origine.
+- I mock configurabili coprono Catalog, Match REST/SSE, Stats, Tournament e il
+  publisher MQTT. Identity/autenticazione restano reali, quindi
+  `VITE_USE_MOCKS=true` non rende i flussi autenticati completamente offline.
 - La schermata Player `/match/:id` conserva il suo punteggio locale: il route
   fornisce un `id` non qualificato e l’API Match è read-only. Non viene trattato
   come `tableId` né usato per pubblicare comandi non previsti dai contratti.

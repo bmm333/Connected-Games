@@ -23,6 +23,10 @@ export type SimulatedMatchParticipants = Partial<Record<MatchSide, {
   readonly displayName?: string
 }>>
 
+export interface SimulatorMatchOptions {
+  readonly tournamentMatchId?: string
+}
+
 export type MatchStartedPayload = MatchStarted
 
 export interface MatchCompleted {
@@ -70,6 +74,13 @@ export interface Match {
   readonly winnerSide?: MatchSide
   readonly startedAt: string
   readonly endedAt?: string
+}
+
+export interface MatchTimelineEntry {
+  readonly seq: number
+  readonly type: MatchEventType
+  readonly occurredAt: string
+  readonly side?: MatchSide
 }
 
 export interface MatchEventEnvelope {

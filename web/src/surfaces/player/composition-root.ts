@@ -23,6 +23,7 @@ export interface PlayerDependencies {
     resolveTableByCode: ResolveTableByCode
     listVenues: SimulatorCatalogRepository['listVenues']
     listTables: SimulatorCatalogRepository['listTables']
+    listGameTypes: SimulatorCatalogRepository['listGameTypes']
   }
   matches: MatchRestClient & MatchSseClient
   stats: StatsRepository
@@ -46,6 +47,7 @@ export function createPlayerDependencies(): PlayerDependencies {
       resolveTableByCode: createResolveTableByCode(communication.catalog),
       listVenues: () => communication.catalog.listVenues(),
       listTables: (venueId: string) => communication.catalog.listTables(venueId),
+      listGameTypes: () => communication.catalog.listGameTypes(),
     },
     matches: communication.matches,
     stats: communication.stats,

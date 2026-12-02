@@ -1,12 +1,14 @@
 import type { SimulatorCatalogRepository } from '@domain/catalog/CatalogRepository'
 import type { GameType, Table, TableLookup, Venue, VenueSummary } from '@domain/catalog/TableLookup'
 import type { StatsRepository } from '@domain/stats/StatsRepository'
+import type { TournamentRepository } from '@domain/tournament/TournamentRepository'
 import type {
   Match,
   MatchCompleted,
   MatchEventEnvelope,
   MatchEventPublisher,
   MatchSide,
+  MatchTimelineEntry,
   MqttConnectionStatus,
   CommunicationServices,
 } from '@domain/simulator'
@@ -93,6 +95,7 @@ function createMockMatchServices(): CommunicationServices['matches'] & {
   const listeners = new Map<string, Set<(match: Match) => void>>()
   const completedListeners = new Set<(match: MatchCompleted) => void>()
   const pointsByTable = new Map<string, MatchCompleted['points'][number][]>()
+  const timelinesByMatchId = new Map<string, MatchTimelineEntry[]>()
 
   function emit(tableId: string, match: Match) {
     matches.set(tableId, match)
@@ -102,6 +105,13 @@ function createMockMatchServices(): CommunicationServices['matches'] & {
   return {
     async getCurrentMatch(tableId) {
       return matches.get(tableId)
+    },
+    async getMatch(matchId) {
+      return [...matches.values()].find((match) => match.id === matchId)
+    },
+    async getMatchTimeline(matchId) {
+      if (![...matches.values()].some((match) => match.id === matchId)) return undefined
+      return timelinesByMatchId.get(matchId) ?? []
     },
     subscribe(tableId, onMatch, onStatus) {
       const callbacks = listeners.get(tableId) ?? new Set<(match: Match) => void>()
@@ -124,6 +134,11 @@ function createMockMatchServices(): CommunicationServices['matches'] & {
       const previous = matches.get(event.tableId)
       if (event.type === 'MatchStarted') {
         pointsByTable.set(event.tableId, [])
+        timelinesByMatchId.set(event.matchId, [{
+          seq: event.seq,
+          type: 'MatchStarted',
+          occurredAt: event.occurredAt,
+        }])
         const sides = Array.isArray(event.payload.sides)
           ? event.payload.sides.map((side) => {
             const sideData = side as { side: MatchSide; displayName?: string; participantId?: string }
@@ -154,6 +169,14 @@ function createMockMatchServices(): CommunicationServices['matches'] & {
         const points = pointsByTable.get(event.tableId) ?? []
         points.push({ seq: points.length + 1, side: scoredSide, occurredAt: event.occurredAt })
         pointsByTable.set(event.tableId, points)
+        const timeline = timelinesByMatchId.get(event.matchId) ?? []
+        timeline.push({
+          seq: event.seq,
+          type: 'GoalScored',
+          occurredAt: event.occurredAt,
+          side: scoredSide,
+        })
+        timelinesByMatchId.set(event.matchId, timeline)
         emit(event.tableId, { ...previous, sides })
       } else if (previous && event.type === 'MatchEnded') {
         const reason = event.payload.reason
@@ -164,6 +187,13 @@ function createMockMatchServices(): CommunicationServices['matches'] & {
           ...(winnerSide === 'RED' || winnerSide === 'BLUE' ? { winnerSide } : {}),
           endedAt: event.occurredAt,
         }
+        const timeline = timelinesByMatchId.get(event.matchId) ?? []
+        timeline.push({
+          seq: event.seq,
+          type: 'MatchEnded',
+          occurredAt: event.occurredAt,
+        })
+        timelinesByMatchId.set(event.matchId, timeline)
         emit(event.tableId, finalMatch)
         const completed: MatchCompleted = {
           eventId: event.eventId,
@@ -269,6 +299,29 @@ function createMockStats(): StatsRepository {
   }
 }
 
+function createMockTournaments(): TournamentRepository {
+  return {
+    async listTournaments() {
+      return []
+    },
+    async getTournament() {
+      return undefined
+    },
+    async listRegistrations() {
+      return []
+    },
+    async listMatches() {
+      return []
+    },
+    async getMatch() {
+      return undefined
+    },
+    async getStandings() {
+      return []
+    },
+  }
+}
+
 export function createMockCommunicationServices(): CommunicationServices {
   const matches = createMockMatchServices()
   return {
@@ -276,5 +329,6 @@ export function createMockCommunicationServices(): CommunicationServices {
     matches,
     matchEvents: createMockMatchEvents(matches),
     stats: createMockStats(),
+    tournaments: createMockTournaments(),
   }
 }
