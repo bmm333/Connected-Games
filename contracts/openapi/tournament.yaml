@@ -141,6 +141,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/IdempotencyKeyReused'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /tournaments/{tournamentId}:
     parameters:
@@ -191,6 +193,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
     delete:
       tags: [Tournaments]
       operationId: deleteTournament
@@ -643,6 +647,12 @@ components:
             $ref: '#/components/schemas/Problem'
     IdempotencyKeyReused:
       description: The Idempotency-Key was already used with a different body
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ServiceUnavailable:
+      description: The catalog did not answer, so the game type cannot be checked. Try again later
       content:
         application/problem+json:
           schema:

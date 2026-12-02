@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.client.RestClient;
 
+import java.time.Duration;
 import com.connectedgames.tournament.adapters.out.catalog.CatalogGameTypes;
 import com.connectedgames.tournament.application.ApplyMatchCompletedService;
 import com.connectedgames.tournament.application.ManageRegistrationsService;
@@ -29,7 +30,7 @@ class TournamentConfiguration {
 
     @Bean
     Clock clock() {
-        return Clock.systemUTC();
+        return Clock.tick(Clock.systemUTC(),Duration.ofNanos(1_000));
     }
 
     @Bean
