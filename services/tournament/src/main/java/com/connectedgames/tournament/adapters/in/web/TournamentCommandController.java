@@ -2,6 +2,7 @@ package com.connectedgames.tournament.adapters.in.web;
 
 import java.util.UUID;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -11,19 +12,27 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.connectedgames.tournament.adapters.in.web.TournamentRequests.CreateRequest;
 import com.connectedgames.tournament.adapters.in.web.TournamentRequests.ManualResultRequest;
+import com.connectedgames.tournament.adapters.in.web.TournamentRequests.RegistrationRequest;
 import com.connectedgames.tournament.adapters.in.web.WebResponses.MatchResponse;
 import com.connectedgames.tournament.adapters.in.web.WebResponses.RegistrationResponse;
 import com.connectedgames.tournament.adapters.in.web.WebResponses.TournamentResponse;
+import com.connectedgames.tournament.application.port.in.Caller;
+import com.connectedgames.tournament.application.port.in.Created;
+import com.connectedgames.tournament.application.port.in.Idempotency;
 import com.connectedgames.tournament.application.port.in.ManageRegistrationsUseCase;
 import com.connectedgames.tournament.application.port.in.ManageTournamentUseCase;
 import com.connectedgames.tournament.application.port.in.RecordResultUseCase;
 import com.connectedgames.tournament.domain.RegistrationId;
 import com.connectedgames.tournament.domain.TournamentId;
 import com.connectedgames.tournament.domain.TournamentMatchId;
+import com.connectedgames.tournament.domain.registration.Registration;
+import com.connectedgames.tournament.domain.tournament.Tournament;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -43,6 +52,32 @@ class TournamentCommandController {
         this.registrations = registrations;
         this.results = results;
         this.json = json;
+    }
+
+    @PostMapping
+    ResponseEntity<TournamentResponse> create(@AuthenticationPrincipal Jwt token,
+                                              @RequestHeader("Idempotency-Key") UUID key,
+                                              @RequestBody CreateRequest body) {
+        Idempotency idempotency = new Idempotency(token.getSubject(), key,
+                TournamentRequests.fingerprint(json, "createTournament", null, body));
+        Created<Tournament> created = tournaments.create(CallerResolver.of(token), body.toDomain(), idempotency);
+        return reply(created.replayed(), TournamentResponse.from(created.value()));
+    }
+
+    @PostMapping("/{tournamentId}/registrations")
+    ResponseEntity<RegistrationResponse> register(@AuthenticationPrincipal Jwt token, @PathVariable UUID tournamentId,
+                                                  @RequestHeader(name = "Idempotency-Key", required = false) UUID key,
+                                                  @RequestBody RegistrationRequest body) {
+        TournamentId id = new TournamentId(tournamentId);
+        Caller caller = CallerResolver.of(token);
+        if (key == null) {
+            Registration registration = registrations.register(caller, id, body.toDomain());
+            return reply(false, RegistrationResponse.from(id, registration));
+        }
+        Idempotency idempotency = new Idempotency(token.getSubject(), key,
+                TournamentRequests.fingerprint(json, "registerParticipant", tournamentId, body));
+        Created<Registration> created = registrations.register(caller, id, body.toDomain(), idempotency);
+        return reply(created.replayed(), RegistrationResponse.from(id, created.value()));
     }
 
     @PatchMapping("/{tournamentId}")
@@ -95,5 +130,13 @@ class TournamentCommandController {
         TournamentId id = new TournamentId(tournamentId);
         return MatchResponse.from(id, results.record(CallerResolver.of(token), id,
                 new TournamentMatchId(tournamentMatchId), body.toDomain()));
+    }
+
+    private static <T> ResponseEntity<T> reply(boolean replayed, T body) {
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(HttpStatus.CREATED);
+        if (replayed) {
+            response.header("Idempotent-Replayed", "true");
+        }
+        return response.body(body);
     }
 }

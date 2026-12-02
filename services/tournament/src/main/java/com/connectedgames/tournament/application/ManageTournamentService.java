@@ -1,16 +1,20 @@
 package com.connectedgames.tournament.application;
 
 import java.time.Clock;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.random.RandomGenerator;
 
 import com.connectedgames.tournament.application.port.in.Caller;
+import com.connectedgames.tournament.application.port.in.Created;
+import com.connectedgames.tournament.application.port.in.Idempotency;
 import com.connectedgames.tournament.application.port.in.ManageTournamentUseCase;
 import com.connectedgames.tournament.application.port.in.NewTournament;
 import com.connectedgames.tournament.application.port.in.TournamentChanges;
 import com.connectedgames.tournament.application.port.out.GameTypeCatalog;
+import com.connectedgames.tournament.application.port.out.IdempotencyRecords;
 import com.connectedgames.tournament.application.port.out.TournamentRepository;
 import com.connectedgames.tournament.domain.GameTypeId;
 import com.connectedgames.tournament.domain.TournamentId;
@@ -26,29 +30,49 @@ public final class ManageTournamentService implements ManageTournamentUseCase {
     private final Clock clock;
     private final Supplier<UUID> ids;
     private final RandomGenerator random;
+    private final Replays replays;
 
     public ManageTournamentService(TournamentRepository tournaments, GameTypeCatalog gameTypes, Clock clock,
-                                   Supplier<UUID> ids, RandomGenerator random) {
+                                   Supplier<UUID> ids, RandomGenerator random, IdempotencyRecords records) {
         this.tournaments = tournaments;
         this.gameTypes = gameTypes;
         this.clock = clock;
         this.ids = ids;
         this.random = random;
+        this.replays = new Replays(records, clock);
     }
 
     @Override
     public Tournament create(Caller caller, NewTournament request) {
+        requireManager(caller, request);
+        return draft(request, new TournamentId(ids.get()));
+    }
+
+    @Override
+    public Created<Tournament> create(Caller caller, NewTournament request, Idempotency idempotency) {
+        requireManager(caller, request);
+        TournamentId id = new TournamentId(ids.get());
+        Optional<UUID> earlier = replays.earlier(idempotency, id.value());
+        if (earlier.isPresent()) {
+            return Created.replay(Access.load(tournaments, caller, new TournamentId(earlier.get())));
+        }
+        return Created.fresh(draft(request, id));
+    }
+
+    private void requireManager(Caller caller, NewTournament request) {
         if (!caller.manages(request.organizationId())) {
             throw new ForbiddenException("Only a manager of the organization can create its tournaments");
         }
+    }
+
+    private Tournament draft(NewTournament request, TournamentId id) {
         TournamentDetails details = new TournamentDetails(request.name(), request.description(), request.venueId(),
                 request.startsAt(), request.registrationClosesAt(), request.minParticipants(),
                 request.maxParticipants());
         int squadSize = squadSizeOf(request.gameTypeId());
         TournamentSetup setup = new TournamentSetup(request.gameTypeId(), squadSize, request.format(),
                 request.scoring());
-        Tournament tournament = Tournament.draft(new TournamentId(ids.get()), request.organizationId(), details,
-                setup, clock.instant());
+        Tournament tournament = Tournament.draft(id, request.organizationId(), details, setup, clock.instant());
         tournaments.save(tournament);
         return tournament;
     }

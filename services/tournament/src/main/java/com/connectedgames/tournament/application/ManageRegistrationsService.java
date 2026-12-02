@@ -3,12 +3,16 @@ package com.connectedgames.tournament.application;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 import com.connectedgames.tournament.application.port.in.Caller;
+import com.connectedgames.tournament.application.port.in.Created;
+import com.connectedgames.tournament.application.port.in.Idempotency;
 import com.connectedgames.tournament.application.port.in.ManageRegistrationsUseCase;
 import com.connectedgames.tournament.application.port.in.NewRegistration;
+import com.connectedgames.tournament.application.port.out.IdempotencyRecords;
 import com.connectedgames.tournament.application.port.out.TournamentRepository;
 import com.connectedgames.tournament.domain.ParticipantId;
 import com.connectedgames.tournament.domain.RegistrationId;
@@ -24,22 +28,43 @@ public final class ManageRegistrationsService implements ManageRegistrationsUseC
     private final TournamentRepository tournaments;
     private final Clock clock;
     private final Supplier<UUID> ids;
+    private final Replays replays;
 
-    public ManageRegistrationsService(TournamentRepository tournaments, Clock clock, Supplier<UUID> ids) {
+    public ManageRegistrationsService(TournamentRepository tournaments, Clock clock, Supplier<UUID> ids,
+                                      IdempotencyRecords records) {
         this.tournaments = tournaments;
         this.clock = clock;
         this.ids = ids;
+        this.replays = new Replays(records, clock);
     }
 
     @Override
     public Registration register(Caller caller, TournamentId id, NewRegistration request) {
         Tournament tournament = Access.loadForUpdate(tournaments, caller, id);
+        return add(caller, tournament, request, new RegistrationId(ids.get()));
+    }
+
+    @Override
+    public Created<Registration> register(Caller caller, TournamentId id, NewRegistration request,
+                                          Idempotency idempotency) {
+        Tournament tournament = Access.loadForUpdate(tournaments, caller, id);
+        RegistrationId registrationId = new RegistrationId(ids.get());
+        Optional<UUID> earlier = replays.earlier(idempotency, registrationId.value());
+        if (earlier.isPresent()) {
+            RegistrationId first = new RegistrationId(earlier.get());
+            return Created.replay(tournament.registration(first)
+                    .orElseThrow(() -> new UnknownRegistrationException(first)));
+        }
+        return Created.fresh(add(caller, tournament, request, registrationId));
+    }
+
+    private Registration add(Caller caller, Tournament tournament, NewRegistration request,
+                             RegistrationId registrationId) {
         List<Member> members = membersOf(caller, tournament, request);
         if (!caller.manages(tournament.organizationId()) && members.stream().noneMatch(m -> caller.is(m.playerId()))) {
             throw new ForbiddenException("A player can register only itself");
         }
         Instant now = clock.instant();
-        RegistrationId registrationId = new RegistrationId(ids.get());
         ParticipantId participantId = participantOf(tournament, members);
         Registration registration = new Registration(registrationId, participantId, request.displayName(), members,
                 null, now);

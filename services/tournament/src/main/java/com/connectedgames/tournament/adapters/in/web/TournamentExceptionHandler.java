@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.connectedgames.tournament.application.ForbiddenException;
+import com.connectedgames.tournament.application.IdempotencyKeyReusedException;
 import com.connectedgames.tournament.application.TournamentNotFoundException;
 import com.connectedgames.tournament.application.port.out.CatalogUnavailableException;
 import com.connectedgames.tournament.domain.bracket.ResultNotAllowedException;
@@ -34,6 +35,11 @@ class TournamentExceptionHandler {
     @ExceptionHandler({TournamentConflictException.class, ResultNotAllowedException.class})
     ProblemDetail conflict(RuntimeException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    @ExceptionHandler(IdempotencyKeyReusedException.class)
+    ProblemDetail keyReused(IdempotencyKeyReusedException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
