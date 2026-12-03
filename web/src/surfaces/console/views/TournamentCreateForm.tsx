@@ -19,6 +19,10 @@ export function TournamentCreateForm({
 }) {
   const [organizationOverride, setOrganizationOverride] = useState<string>()
   const organizationId = organizationOverride ?? initialOrganizationId ?? ''
+  const [formatType, setFormatType] = useState<'SINGLE_ELIMINATION' | 'ROUND_ROBIN'>(
+    'SINGLE_ELIMINATION',
+  )
+  const [roundRobinLegs, setRoundRobinLegs] = useState('1')
   const [venueId, setVenueId] = useState('')
   const [gameTypeId, setGameTypeId] = useState('')
   const [name, setName] = useState('')
@@ -44,11 +48,13 @@ export function TournamentCreateForm({
       gameTypeId,
       name: name.trim(),
       minParticipants: Number(minParticipants),
-      format: {
-        type: 'SINGLE_ELIMINATION',
-        seeding: 'RANDOM',
-        thirdPlaceMatch: false,
-      },
+      format: formatType === 'ROUND_ROBIN'
+        ? { type: 'ROUND_ROBIN', legs: Number(roundRobinLegs) }
+        : {
+          type: 'SINGLE_ELIMINATION',
+          seeding: 'RANDOM',
+          thirdPlaceMatch: false,
+        },
     }
     try {
       const tournament = await tournaments.createTournament(request)
@@ -114,16 +120,44 @@ export function TournamentCreateForm({
           maxLength={120}
           required
         />
+        <label className="block space-y-2 text-sm">
+          <span>Formato</span>
+          <select
+            className="cg-input w-full"
+            value={formatType}
+            onChange={(event) => setFormatType(
+              event.target.value === 'ROUND_ROBIN' ? 'ROUND_ROBIN' : 'SINGLE_ELIMINATION',
+            )}
+          >
+            <option value="SINGLE_ELIMINATION">Eliminazione singola</option>
+            <option value="ROUND_ROBIN">Girone all’italiana</option>
+          </select>
+        </label>
+        {formatType === 'ROUND_ROBIN' && (
+          <label className="block space-y-2 text-sm">
+            <span>Incontri per coppia</span>
+            <select
+              className="cg-input w-full"
+              value={roundRobinLegs}
+              onChange={(event) => setRoundRobinLegs(event.target.value)}
+            >
+              <option value="1">Una volta</option>
+              <option value="2">Andata e ritorno</option>
+            </select>
+          </label>
+        )}
         <Input
           label="Partecipanti minimi"
           type="number"
           min={2}
+          max={formatType === 'ROUND_ROBIN' ? 32 : 128}
           value={minParticipants}
           onChange={(event) => setMinParticipants(event.target.value)}
           required
         />
         <p className="text-xs text-[var(--cg-color-label-secondary)]">
-          Il servizio corrente supporta il formato a eliminazione singola.
+          Il servizio supporta eliminazione singola e girone all’italiana fino a 32 partecipanti.
+          Per il Round Robin, anche i partecipanti minimi non possono superare 32.
         </p>
         {error && <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">{error}</p>}
         <div className="flex gap-2">

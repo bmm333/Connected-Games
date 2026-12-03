@@ -339,8 +339,87 @@ function createMockTournaments(): TournamentRepository {
     async getMatch(tournamentId, matchId) {
       return matches.get(tournamentId)?.find((match) => match.id === matchId)
     },
-    async getStandings() {
-      return []
+    async getStandings(tournamentId) {
+      const tournament = tournaments.get(tournamentId)
+      if (!tournament || tournament.format.type !== 'ROUND_ROBIN') return []
+
+      const totals = new Map<string, {
+        participantId: string
+        displayName: string
+        played: number
+        wins: number
+        draws: number
+        losses: number
+        points: number
+        scoreFor: number
+        scoreAgainst: number
+      }>()
+      for (const registration of registrations.get(tournamentId) ?? []) {
+        totals.set(registration.participantId, {
+          participantId: registration.participantId,
+          displayName: registration.displayName,
+          played: 0,
+          wins: 0,
+          draws: 0,
+          losses: 0,
+          points: 0,
+          scoreFor: 0,
+          scoreAgainst: 0,
+        })
+      }
+
+      for (const match of matches.get(tournamentId) ?? []) {
+        const result = match.result
+        if (!result) continue
+        const redSide = match.sides.find((side) => side.side === 'RED')
+        const blueSide = match.sides.find((side) => side.side === 'BLUE')
+        const red = redSide && totals.get(redSide.participantId ?? '')
+        const blue = blueSide && totals.get(blueSide.participantId ?? '')
+        if (!red || !blue) continue
+
+        red.played += 1
+        blue.played += 1
+        red.scoreFor += result.redScore
+        red.scoreAgainst += result.blueScore
+        blue.scoreFor += result.blueScore
+        blue.scoreAgainst += result.redScore
+
+        if (result.winnerSide === undefined && result.redScore === result.blueScore) {
+          red.draws += 1
+          blue.draws += 1
+          red.points += tournament.scoring.draw
+          blue.points += tournament.scoring.draw
+        } else {
+          const winner = result.winnerSide === 'BLUE' ? blue : red
+          const loser = winner === red ? blue : red
+          winner.wins += 1
+          loser.losses += 1
+          winner.points += tournament.scoring.win
+          loser.points += tournament.scoring.loss
+        }
+      }
+
+      const sorted = [...totals.values()]
+        .sort((left, right) =>
+          right.points - left.points ||
+          right.wins - left.wins ||
+          (right.scoreFor - right.scoreAgainst) - (left.scoreFor - left.scoreAgainst) ||
+          right.scoreFor - left.scoreFor ||
+          left.displayName.localeCompare(right.displayName),
+        )
+      let rank = 0
+      let previousTiebreakers = ''
+      return sorted.map((standing, index) => {
+        const tiebreakers = [
+          standing.points,
+          standing.wins,
+          standing.scoreFor - standing.scoreAgainst,
+          standing.scoreFor,
+        ].join(':')
+        if (tiebreakers !== previousTiebreakers) rank = index + 1
+        previousTiebreakers = tiebreakers
+        return { ...standing, rank }
+      })
     },
     async createTournament(request) {
       const tournament: Tournament = {
@@ -404,7 +483,27 @@ function createMockTournaments(): TournamentRepository {
       return updateStatus(tournamentId, 'REGISTRATION_OPEN')
     },
     async startTournament(tournamentId) {
-      return updateStatus(tournamentId, 'IN_PROGRESS')
+      const tournament = tournaments.get(tournamentId)
+      if (!tournament) throw new Error('Mock tournament was not found')
+      const participants = registrations.get(tournamentId) ?? []
+
+      if (participants.length < tournament.minParticipants) {
+        throw new Error('Not enough registered participants to start the tournament')
+      }
+      if (tournament.format.type === 'ROUND_ROBIN' && participants.length > 32) {
+        throw new Error('Round Robin tournaments support at most 32 participants')
+      }
+
+      const updated = updateStatus(tournamentId, 'IN_PROGRESS')
+      if (tournament.format.type !== 'ROUND_ROBIN') return updated
+
+      const started = { ...updated, currentRound: 1 }
+      tournaments.set(tournamentId, started)
+      matches.set(
+        tournamentId,
+        createRoundRobinSchedule(tournamentId, participants, tournament.format.legs),
+      )
+      return started
     },
     async cancelTournament(tournamentId) {
       return updateStatus(tournamentId, 'CANCELLED')
@@ -413,6 +512,13 @@ function createMockTournaments(): TournamentRepository {
       const tournament = tournaments.get(tournamentId)
       if (!tournament) throw new Error('Mock tournament was not found')
       const members = request.members ?? []
+      const currentRegistrations = registrations.get(tournamentId) ?? []
+      if (tournament.maxParticipants && currentRegistrations.length >= tournament.maxParticipants) {
+        throw new Error('The tournament has reached its participant limit')
+      }
+      if (tournament.format.type === 'ROUND_ROBIN' && currentRegistrations.length >= 32) {
+        throw new Error('Round Robin tournaments support at most 32 participants')
+      }
       const registration: TournamentRegistration = {
         id: createUuidV7(),
         tournamentId,
@@ -421,7 +527,7 @@ function createMockTournaments(): TournamentRepository {
         members,
         registeredAt: new Date().toISOString(),
       }
-      registrations.set(tournamentId, [...(registrations.get(tournamentId) ?? []), registration])
+      registrations.set(tournamentId, [...currentRegistrations, registration])
       tournaments.set(tournamentId, {
         ...tournament,
         registeredCount: tournament.registeredCount + 1,
@@ -454,6 +560,14 @@ function createMockTournaments(): TournamentRepository {
       const current = matches.get(tournamentId) ?? []
       const match = current.find((item) => item.id === matchId)
       if (!match) throw new Error('Mock tournament match was not found')
+      const tournament = tournaments.get(tournamentId)
+      if (
+        tournament?.format.type !== 'ROUND_ROBIN' &&
+        result.winnerSide === undefined &&
+        result.redScore === result.blueScore
+      ) {
+        throw new Error('Single elimination matches cannot end in a draw')
+      }
       const updated = {
         ...match,
         status: 'COMPLETED' as const,
@@ -463,7 +577,18 @@ function createMockTournaments(): TournamentRepository {
           completedAt: new Date().toISOString(),
         },
       }
-      matches.set(tournamentId, current.map((item) => item.id === matchId ? updated : item))
+      const updatedMatches = current.map((item) => item.id === matchId ? updated : item)
+      matches.set(tournamentId, updatedMatches)
+      if (
+        tournament?.format.type === 'ROUND_ROBIN' &&
+        updatedMatches.every((item) => item.status === 'COMPLETED')
+      ) {
+        tournaments.set(tournamentId, {
+          ...tournament,
+          status: 'COMPLETED',
+          completedAt: new Date().toISOString(),
+        })
+      }
       return updated
     },
   }
@@ -474,6 +599,47 @@ function createMockTournaments(): TournamentRepository {
     const updated = { ...tournament, status }
     tournaments.set(tournamentId, updated)
     return updated
+  }
+
+  function createRoundRobinSchedule(
+    tournamentId: string,
+    entries: readonly TournamentRegistration[],
+    legs: number,
+  ): TournamentMatch[] {
+    const rotation: Array<TournamentRegistration | undefined> = [...entries]
+    if (rotation.length % 2 !== 0) rotation.push(undefined)
+
+    const matches: TournamentMatch[] = []
+    const roundsPerLeg = rotation.length - 1
+    for (let leg = 0; leg < legs; leg += 1) {
+      for (let round = 0; round < roundsPerLeg; round += 1) {
+        for (let slot = 0; slot < rotation.length / 2; slot += 1) {
+          const first = rotation[slot]
+          const second = rotation[rotation.length - slot - 1]
+          if (!first || !second) continue
+
+          const [red, blue] = (round + slot + leg) % 2 === 0
+            ? [first, second]
+            : [second, first]
+          matches.push({
+            id: createUuidV7(),
+            tournamentId,
+            round: leg * roundsPerLeg + round + 1,
+            slot,
+            status: 'READY',
+            sides: [
+              { side: 'RED', participantId: red.participantId, displayName: red.displayName },
+              { side: 'BLUE', participantId: blue.participantId, displayName: blue.displayName },
+            ],
+          })
+        }
+
+        const tail = rotation.slice(1)
+        const last = tail.pop()
+        rotation.splice(0, rotation.length, rotation[0], last, ...tail)
+      }
+    }
+    return matches
   }
 }
 

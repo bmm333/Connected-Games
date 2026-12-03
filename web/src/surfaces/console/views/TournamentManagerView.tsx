@@ -329,6 +329,7 @@ export function TournamentManagerView() {
                     tournamentMatchQuery={tournamentMatchQuery}
                     tournamentId={activeTournamentId}
                     tournamentStatus={tournamentQuery.data.status}
+                    allowDraws={tournamentQuery.data.format.type === 'ROUND_ROBIN'}
                     participantKind={tournamentQuery.data.participantKind}
                     squadSize={tournamentQuery.data.squadSize}
                     registrationName={registrationName}
@@ -369,7 +370,7 @@ export function TournamentManagerView() {
         </div>
       )}
       <p className="text-xs text-[var(--cg-color-label-secondary)]">
-        Il servizio corrente supporta tornei a eliminazione singola; i formati Round Robin e Swiss definiti dal contratto non sono ancora supportati dal backend.
+        Il servizio supporta eliminazione singola e Round Robin. Swiss è definito dal contratto ma non è ancora supportato dal backend.
       </p>
     </AdminSectionShell>
   )
@@ -385,6 +386,7 @@ function TournamentPanelContent({
   tournamentMatchQuery,
   tournamentId,
   tournamentStatus,
+  allowDraws,
   participantKind,
   squadSize,
   registrationName,
@@ -410,6 +412,7 @@ function TournamentPanelContent({
   tournamentMatchQuery: UseQueryResult<TournamentMatch | undefined, Error>
   tournamentId: string
   tournamentStatus: Tournament['status']
+  allowDraws: boolean
   participantKind: Tournament['participantKind']
   squadSize: number
   registrationName: string
@@ -627,7 +630,25 @@ function TournamentPanelContent({
                       })}
                       required
                     />
-                    <Button type="submit" disabled={pending}>Registra risultato manuale</Button>
+                    <Button
+                      type="submit"
+                      disabled={pending || (
+                        !allowDraws &&
+                        manualResult.redScore !== '' &&
+                        manualResult.blueScore !== '' &&
+                        Number(manualResult.redScore) === Number(manualResult.blueScore)
+                      )}
+                    >
+                      Registra risultato manuale
+                    </Button>
+                    {!allowDraws &&
+                      manualResult.redScore !== '' &&
+                      manualResult.blueScore !== '' &&
+                      Number(manualResult.redScore) === Number(manualResult.blueScore) && (
+                        <p role="status" className="text-sm text-[var(--cg-color-label-secondary)] sm:col-span-2">
+                          Un torneo a eliminazione singola non ammette pareggi.
+                        </p>
+                      )}
                   </form>
                 )}
               </>
@@ -643,7 +664,17 @@ function TournamentPanelContent({
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="text-xs text-[var(--cg-color-label-secondary)]">
-          <tr><th className="p-2">Pos.</th><th className="p-2">Partecipante</th><th className="p-2">Pt.</th><th className="p-2">G</th><th className="p-2">V</th></tr>
+          <tr>
+            <th className="p-2">Pos.</th>
+            <th className="p-2">Partecipante</th>
+            <th className="p-2">Pt.</th>
+            <th className="p-2">G</th>
+            <th className="p-2">V</th>
+            <th className="p-2">N</th>
+            <th className="p-2">P</th>
+            <th className="p-2">GF</th>
+            <th className="p-2">GS</th>
+          </tr>
         </thead>
         <tbody>
           {standings.map((standing) => (
@@ -653,6 +684,10 @@ function TournamentPanelContent({
               <td className="p-2">{standing.points}</td>
               <td className="p-2">{standing.played}</td>
               <td className="p-2">{standing.wins}</td>
+              <td className="p-2">{standing.draws}</td>
+              <td className="p-2">{standing.losses}</td>
+              <td className="p-2">{standing.scoreFor}</td>
+              <td className="p-2">{standing.scoreAgainst}</td>
             </tr>
           ))}
         </tbody>

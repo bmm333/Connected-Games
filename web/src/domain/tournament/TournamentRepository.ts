@@ -23,6 +23,11 @@ export type TournamentFormat =
   | { readonly type: 'ROUND_ROBIN'; readonly legs: number }
   | { readonly type: 'SWISS'; readonly rounds: number }
 
+export type TournamentSupportedFormat = Extract<
+  TournamentFormat,
+  { readonly type: 'SINGLE_ELIMINATION' | 'ROUND_ROBIN' }
+>
+
 export interface Tournament {
   readonly id: string
   readonly organizationId: string
@@ -121,7 +126,7 @@ export interface TournamentCreateRequest {
   readonly gameTypeId: string
   readonly name: string
   readonly description?: string
-  readonly format: Extract<TournamentFormat, { type: 'SINGLE_ELIMINATION' }>
+  readonly format: TournamentSupportedFormat
   readonly minParticipants: number
   readonly maxParticipants?: number
   readonly startsAt?: string
@@ -133,7 +138,7 @@ export interface TournamentUpdateRequest {
   readonly gameTypeId?: string
   readonly name?: string
   readonly description?: string | null
-  readonly format?: TournamentFormat
+  readonly format?: TournamentSupportedFormat
   readonly minParticipants?: number
   readonly maxParticipants?: number | null
   readonly startsAt?: string | null

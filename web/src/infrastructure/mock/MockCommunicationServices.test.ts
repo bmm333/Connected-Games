@@ -6,6 +6,7 @@ import { createMockCommunicationServices } from './MockCommunicationServices'
 
 const UUID = '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f10'
 const COMPLETED_EVENT_ID = '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f23'
+const THIRD_PLAYER_ID = '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f24'
 
 describe('communication service implementations', () => {
   it('exposes the same service interfaces in mock and real mode', () => {
@@ -34,6 +35,42 @@ describe('communication service implementations', () => {
       useMocks: false,
       apiBaseUrl: '',
     })).toThrow('authenticated fetch')
+  })
+
+  it('creates a Round Robin schedule and counts draws in mock standings', async () => {
+    const services = createMockCommunicationServices()
+    const tournament = await services.tournaments.createTournament({
+      organizationId: UUID,
+      gameTypeId: UUID,
+      name: 'Mock Round Robin',
+      minParticipants: 2,
+      format: { type: 'ROUND_ROBIN', legs: 2 },
+    })
+    await services.tournaments.publishTournament(tournament.id)
+    for (const [index, playerId] of [UUID, COMPLETED_EVENT_ID, THIRD_PLAYER_ID].entries()) {
+      await services.tournaments.registerParticipant(tournament.id, {
+        displayName: `Player ${index + 1}`,
+        members: [{ playerId, displayName: `Player ${index + 1}` }],
+      })
+    }
+
+    await services.tournaments.startTournament(tournament.id)
+    const matches = await services.tournaments.listMatches(tournament.id)
+    const distinctPairings = new Set(matches.map((match) =>
+      match.sides.map((side) => side.participantId).sort().join(':'),
+    ))
+
+    expect(matches).toHaveLength(6)
+    expect(distinctPairings).toHaveLength(3)
+
+    await services.tournaments.setMatchResult(tournament.id, matches[0].id, {
+      redScore: 2,
+      blueScore: 2,
+    })
+    const standings = await services.tournaments.getStandings(tournament.id)
+    expect(standings).toHaveLength(3)
+    expect(standings.reduce((total, standing) => total + standing.draws, 0)).toBe(2)
+    expect(standings.reduce((total, standing) => total + standing.played, 0)).toBe(2)
   })
 
   it('shares mock MQTT match events with the mock Match stream and completion subscribers', async () => {

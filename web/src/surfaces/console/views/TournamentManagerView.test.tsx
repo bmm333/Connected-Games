@@ -14,6 +14,10 @@ function renderView(tournaments: TournamentRepository) {
   })
   const dependencies = {
     tournaments,
+    catalog: {
+      listGameTypes: vi.fn().mockResolvedValue([{ id: 'game-type-1', name: 'Calcio balilla' }]),
+      listVenues: vi.fn().mockResolvedValue([]),
+    },
     consoleAuth: { getCurrentSession: vi.fn().mockResolvedValue(undefined) },
   } as unknown as ConsoleDependencies
 
@@ -210,6 +214,118 @@ describe('TournamentManagerView', () => {
           { playerId: 'player-2', displayName: 'Giocatore Due' },
         ],
       },
+    ))
+  })
+
+  it('creates a Round Robin tournament with the selected number of legs', async () => {
+    const tournaments: TournamentRepository = {
+      listTournaments: vi.fn().mockResolvedValue([]),
+      getTournament: vi.fn(),
+      listRegistrations: vi.fn(),
+      listMatches: vi.fn(),
+      getMatch: vi.fn(),
+      getStandings: vi.fn(),
+      createTournament: vi.fn().mockResolvedValue({ id: 'round-robin-cup' }),
+      updateTournament: vi.fn(),
+      deleteTournament: vi.fn(),
+      publishTournament: vi.fn(),
+      startTournament: vi.fn(),
+      cancelTournament: vi.fn(),
+      registerParticipant: vi.fn(),
+      updateRegistrationSeed: vi.fn(),
+      withdrawRegistration: vi.fn(),
+      setMatchResult: vi.fn(),
+    }
+
+    renderView(tournaments)
+    fireEvent.click(await screen.findByRole('button', { name: 'Crea torneo' }))
+
+    fireEvent.change(await screen.findByLabelText('Organization ID'), {
+      target: { value: 'organization-1' },
+    })
+    fireEvent.change(screen.getByLabelText('Tipologia di gioco'), {
+      target: { value: 'game-type-1' },
+    })
+    fireEvent.change(screen.getByLabelText('Nome torneo'), {
+      target: { value: 'Campionato' },
+    })
+    fireEvent.change(screen.getByLabelText('Formato'), {
+      target: { value: 'ROUND_ROBIN' },
+    })
+    fireEvent.change(screen.getByLabelText('Incontri per coppia'), {
+      target: { value: '2' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Crea bozza' }))
+
+    await waitFor(() => expect(tournaments.createTournament).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizationId: 'organization-1',
+        gameTypeId: 'game-type-1',
+        name: 'Campionato',
+        format: { type: 'ROUND_ROBIN', legs: 2 },
+      }),
+    ))
+  })
+
+  it('allows a draw result for a Round Robin match', async () => {
+    const tournament = {
+      id: 'round-robin-cup',
+      organizationId: 'organization-1',
+      gameTypeId: 'game-type-1',
+      name: 'Campionato',
+      status: 'IN_PROGRESS' as const,
+      format: { type: 'ROUND_ROBIN' as const, legs: 1 },
+      scoring: { win: 3, draw: 1, loss: 0, tiebreakers: [] },
+      participantKind: 'PLAYER' as const,
+      squadSize: 1,
+      minParticipants: 2,
+      registeredCount: 2,
+      createdAt: '2026-12-01T10:00:00.000Z',
+    }
+    const match = {
+      id: 'round-robin-match',
+      tournamentId: 'round-robin-cup',
+      round: 1,
+      slot: 0,
+      status: 'READY' as const,
+      sides: [
+        { side: 'RED' as const, participantId: 'player-1', displayName: 'Rosso' },
+        { side: 'BLUE' as const, participantId: 'player-2', displayName: 'Blu' },
+      ],
+    }
+    const tournaments: TournamentRepository = {
+      listTournaments: vi.fn().mockResolvedValue([tournament]),
+      getTournament: vi.fn().mockResolvedValue(tournament),
+      listRegistrations: vi.fn().mockResolvedValue([]),
+      listMatches: vi.fn().mockResolvedValue([match]),
+      getMatch: vi.fn().mockResolvedValue(match),
+      getStandings: vi.fn().mockResolvedValue([]),
+      createTournament: vi.fn(),
+      updateTournament: vi.fn(),
+      deleteTournament: vi.fn(),
+      publishTournament: vi.fn(),
+      startTournament: vi.fn(),
+      cancelTournament: vi.fn(),
+      registerParticipant: vi.fn(),
+      updateRegistrationSeed: vi.fn(),
+      withdrawRegistration: vi.fn(),
+      setMatchResult: vi.fn().mockResolvedValue(match),
+    }
+
+    renderView(tournaments)
+    fireEvent.click(await screen.findByRole('button', { name: /Turno 1 · READY/ }))
+    fireEvent.change(await screen.findByLabelText('Punteggio rosso'), {
+      target: { value: '2' },
+    })
+    fireEvent.change(screen.getByLabelText('Punteggio blu'), {
+      target: { value: '2' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Registra risultato manuale' }))
+
+    await waitFor(() => expect(tournaments.setMatchResult).toHaveBeenCalledWith(
+      'round-robin-cup',
+      'round-robin-match',
+      { redScore: 2, blueScore: 2 },
     ))
   })
 })

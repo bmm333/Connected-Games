@@ -121,8 +121,9 @@ avvio/annullamento, iscrizioni, seed/ritiro e risultato manuale. Questi comandi
 richiedono un ruolo autorizzato; l'iscrizione manuale invia i dati dei membri
 richiesti dal tipo di partecipante. Il Profilo Player
 usa `users/me` per le sessioni utente e `sessions/current` per uscire. Tournament
-supporta al momento la creazione di tornei a eliminazione singola; Round Robin e
-Swiss sono descritti dal contratto ma non accettati dal controller corrente.
+supporta la creazione di tornei a eliminazione singola e Round Robin (da una o
+due partite per ogni coppia); il Round Robin è limitato a 32 partecipanti. Swiss
+è descritto dal contratto ma non è ancora supportato dal controller corrente.
 
 Le letture REST Catalog, Match e Stats hanno timeout e un retry limitato per
 errori di rete, HTTP 5xx e 429. Gli endpoint protetti usano il fetch autenticato

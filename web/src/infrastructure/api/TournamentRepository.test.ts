@@ -150,6 +150,45 @@ describe('createTournamentRepository', () => {
     }
   })
 
+  it('sends Round Robin format and legs in a create request', async () => {
+    const tournament = {
+      id: 'round-robin-id',
+      organizationId: 'organization-id',
+      gameTypeId: 'game-type-id',
+      name: 'Campionato',
+      status: 'DRAFT',
+      format: { type: 'ROUND_ROBIN', legs: 2 },
+      scoring: { win: 3, draw: 1, loss: 0, tiebreakers: [] },
+      participantKind: 'PLAYER',
+      squadSize: 1,
+      minParticipants: 2,
+      registeredCount: 0,
+      createdAt: '2026-12-03T10:00:00.000Z',
+    }
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify(tournament), { status: 201 }),
+    )
+    const repository = createTournamentRepository(
+      'https://api.example.test/api/tournament',
+      fetcher,
+    )
+
+    await repository.createTournament({
+      organizationId: 'organization-id',
+      gameTypeId: 'game-type-id',
+      name: 'Campionato',
+      minParticipants: 2,
+      format: { type: 'ROUND_ROBIN', legs: 2 },
+    })
+
+    const request = fetcher.mock.calls[0][0]
+    expect(request).toBeInstanceOf(Request)
+    if (!(request instanceof Request)) throw new Error('Expected a Tournament API Request')
+    await expect(request.clone().json()).resolves.toMatchObject({
+      format: { type: 'ROUND_ROBIN', legs: 2 },
+    })
+  })
+
   it('uses the contract methods and paths for tournament lifecycle and result commands', async () => {
     const tournament = {
       id: 'tournament-id',
