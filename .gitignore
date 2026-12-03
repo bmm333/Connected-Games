@@ -4,3 +4,6 @@ build/
 .vscode/
 hs_err_pid*.log
 services/*/bin/
+.settings/
+.classpath
+.project
