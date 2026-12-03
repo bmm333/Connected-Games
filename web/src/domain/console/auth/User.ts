@@ -3,5 +3,7 @@ export interface User {
   name: string
   email: string
   playerId?: string
+  organizationId?: string
+  venueId?: string
   avatar?: string
 }

@@ -27,11 +27,21 @@ const permissionsByRole: Record<Role, Permission[]> = {
 }
 
 function mapUser(user: IdentityUser) {
+  const organizationRole = user.roles.find((assignment) =>
+    assignment.organizationId !== undefined,
+  )
+  const venueRole = user.roles.find((assignment) =>
+    assignment.venueId !== undefined,
+  )
   return {
     id: user.id,
     name: user.displayName,
     email: user.email,
     playerId: user.playerId,
+    ...(organizationRole?.organizationId
+      ? { organizationId: organizationRole.organizationId }
+      : {}),
+    ...(venueRole?.venueId ? { venueId: venueRole.venueId } : {}),
   }
 }
 

@@ -91,6 +91,16 @@ describe('SimulatorView tournament match wiring', () => {
       listMatches: vi.fn().mockResolvedValue([tournamentMatch]),
       getMatch: vi.fn(),
       getStandings: vi.fn(),
+      createTournament: vi.fn(),
+      updateTournament: vi.fn(),
+      deleteTournament: vi.fn(),
+      publishTournament: vi.fn(),
+      startTournament: vi.fn(),
+      cancelTournament: vi.fn(),
+      registerParticipant: vi.fn(),
+      updateRegistrationSeed: vi.fn(),
+      withdrawRegistration: vi.fn(),
+      setMatchResult: vi.fn(),
     }
     const dependencies = { simulator, tournaments } as unknown as ConsoleDependencies
     const queryClient = new QueryClient({

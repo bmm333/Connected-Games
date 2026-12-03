@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '@ui'
@@ -12,7 +12,10 @@ function renderView(tournaments: TournamentRepository) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
-  const dependencies = { tournaments } as ConsoleDependencies
+  const dependencies = {
+    tournaments,
+    consoleAuth: { getCurrentSession: vi.fn().mockResolvedValue(undefined) },
+  } as unknown as ConsoleDependencies
 
   return render(
     <QueryClientProvider client={queryClient}>
@@ -36,6 +39,16 @@ describe('TournamentManagerView', () => {
       listMatches: vi.fn(),
       getMatch: vi.fn(),
       getStandings: vi.fn(),
+      createTournament: vi.fn(),
+      updateTournament: vi.fn(),
+      deleteTournament: vi.fn(),
+      publishTournament: vi.fn(),
+      startTournament: vi.fn(),
+      cancelTournament: vi.fn(),
+      registerParticipant: vi.fn(),
+      updateRegistrationSeed: vi.fn(),
+      withdrawRegistration: vi.fn(),
+      setMatchResult: vi.fn(),
     }
 
     renderView(tournaments)
@@ -98,6 +111,16 @@ describe('TournamentManagerView', () => {
         scoreFor: 5,
         scoreAgainst: 2,
       }]),
+      createTournament: vi.fn(),
+      updateTournament: vi.fn(),
+      deleteTournament: vi.fn(),
+      publishTournament: vi.fn(),
+      startTournament: vi.fn(),
+      cancelTournament: vi.fn(),
+      registerParticipant: vi.fn(),
+      updateRegistrationSeed: vi.fn(),
+      withdrawRegistration: vi.fn(),
+      setMatchResult: vi.fn(),
     }
 
     renderView(tournaments)
@@ -117,5 +140,76 @@ describe('TournamentManagerView', () => {
       .toBeInTheDocument()
     expect(tournaments.getMatch)
       .toHaveBeenCalledWith('tournament-1', 'bracket-match-1')
+  })
+
+  it('registers exactly the required members for a squad tournament', async () => {
+    const tournament = {
+      id: 'squad-cup',
+      organizationId: 'organization-1',
+      gameTypeId: 'game-type-1',
+      name: 'Coppa Squadre',
+      status: 'REGISTRATION_OPEN' as const,
+      format: {
+        type: 'SINGLE_ELIMINATION' as const,
+        seeding: 'RANDOM' as const,
+        thirdPlaceMatch: false,
+      },
+      scoring: { win: 3, draw: 1, loss: 0, tiebreakers: [] },
+      participantKind: 'SQUAD' as const,
+      squadSize: 2,
+      minParticipants: 2,
+      registeredCount: 0,
+      createdAt: '2026-12-01T10:00:00.000Z',
+    }
+    const tournaments: TournamentRepository = {
+      listTournaments: vi.fn().mockResolvedValue([tournament]),
+      getTournament: vi.fn().mockResolvedValue(tournament),
+      listRegistrations: vi.fn().mockResolvedValue([]),
+      listMatches: vi.fn().mockResolvedValue([]),
+      getMatch: vi.fn(),
+      getStandings: vi.fn().mockResolvedValue([]),
+      createTournament: vi.fn(),
+      updateTournament: vi.fn(),
+      deleteTournament: vi.fn(),
+      publishTournament: vi.fn(),
+      startTournament: vi.fn(),
+      cancelTournament: vi.fn(),
+      registerParticipant: vi.fn().mockResolvedValue({}),
+      updateRegistrationSeed: vi.fn(),
+      withdrawRegistration: vi.fn(),
+      setMatchResult: vi.fn(),
+    }
+
+    renderView(tournaments)
+    await screen.findByRole('heading', { name: 'Coppa Squadre' })
+    fireEvent.click(screen.getByRole('button', { name: 'Iscrizioni' }))
+
+    fireEvent.change(await screen.findByLabelText('Nome squadra'), {
+      target: { value: 'Le Tigri' },
+    })
+    fireEvent.change(screen.getByLabelText('Player ID membro 1'), {
+      target: { value: 'player-1' },
+    })
+    fireEvent.change(screen.getByLabelText('Nome membro 1'), {
+      target: { value: 'Giocatore Uno' },
+    })
+    fireEvent.change(screen.getByLabelText('Player ID membro 2'), {
+      target: { value: 'player-2' },
+    })
+    fireEvent.change(screen.getByLabelText('Nome membro 2'), {
+      target: { value: 'Giocatore Due' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Iscrivi partecipante' }))
+
+    await waitFor(() => expect(tournaments.registerParticipant).toHaveBeenCalledWith(
+      'squad-cup',
+      {
+        displayName: 'Le Tigri',
+        members: [
+          { playerId: 'player-1', displayName: 'Giocatore Uno' },
+          { playerId: 'player-2', displayName: 'Giocatore Due' },
+        ],
+      },
+    ))
   })
 })

@@ -88,4 +88,129 @@ describe('createTournamentRepository', () => {
       'Unable to load tournaments (HTTP 401)',
     )
   })
+
+  it('sends create and registration commands with idempotency keys', async () => {
+    const tournament = {
+      id: 'tournament-id',
+      organizationId: 'organization-id',
+      gameTypeId: 'game-type-id',
+      name: 'Coppa',
+      status: 'DRAFT',
+      format: { type: 'SINGLE_ELIMINATION', seeding: 'RANDOM', thirdPlaceMatch: false },
+      scoring: { win: 3, draw: 1, loss: 0, tiebreakers: [] },
+      participantKind: 'PLAYER',
+      squadSize: 1,
+      minParticipants: 2,
+      registeredCount: 0,
+      createdAt: '2026-12-03T10:00:00.000Z',
+    }
+    const registration = {
+      id: 'registration-id',
+      tournamentId: 'tournament-id',
+      participantId: 'player-id',
+      displayName: 'Player',
+      members: [{ playerId: 'player-id', displayName: 'Player' }],
+      registeredAt: '2026-12-03T10:00:00.000Z',
+    }
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify(tournament), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(registration), { status: 201 }))
+    const repository = createTournamentRepository(
+      'https://api.example.test/api/tournament',
+      fetcher,
+    )
+
+    await expect(repository.createTournament({
+      organizationId: 'organization-id',
+      gameTypeId: 'game-type-id',
+      name: 'Coppa',
+      minParticipants: 2,
+      format: {
+        type: 'SINGLE_ELIMINATION',
+        seeding: 'RANDOM',
+        thirdPlaceMatch: false,
+      },
+    })).resolves.toMatchObject({ id: 'tournament-id' })
+    await repository.registerParticipant('tournament-id', {
+      displayName: 'Player',
+      members: [{ playerId: 'player-id', displayName: 'Player' }],
+    })
+
+    for (const [index, path] of [
+      '/api/tournament/tournaments',
+      '/api/tournament/tournaments/tournament-id/registrations',
+    ].entries()) {
+      const request = fetcher.mock.calls[index][0]
+      expect(request).toBeInstanceOf(Request)
+      if (!(request instanceof Request)) throw new Error('Expected a Tournament API Request')
+      expect(request.url).toBe(`https://api.example.test${path}`)
+      expect(request.headers.get('Idempotency-Key')).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      )
+    }
+  })
+
+  it('uses the contract methods and paths for tournament lifecycle and result commands', async () => {
+    const tournament = {
+      id: 'tournament-id',
+      organizationId: 'organization-id',
+      gameTypeId: 'game-type-id',
+      name: 'Coppa',
+      status: 'DRAFT',
+      format: { type: 'SINGLE_ELIMINATION', seeding: 'RANDOM', thirdPlaceMatch: false },
+      scoring: { win: 3, draw: 1, loss: 0, tiebreakers: [] },
+      participantKind: 'PLAYER',
+      squadSize: 1,
+      minParticipants: 2,
+      registeredCount: 0,
+      createdAt: '2026-12-03T10:00:00.000Z',
+    }
+    const match = {
+      id: 'tournament-match-id',
+      tournamentId: 'tournament-id',
+      round: 1,
+      slot: 0,
+      status: 'COMPLETED',
+      sides: [],
+    }
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify(tournament), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(tournament), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(tournament), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(tournament), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(tournament), { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(match), { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    const repository = createTournamentRepository(
+      'https://api.example.test/api/tournament',
+      fetcher,
+    )
+
+    await repository.updateTournament('tournament-id', { name: 'Updated Cup' })
+    await repository.publishTournament('tournament-id')
+    await repository.startTournament('tournament-id')
+    await repository.cancelTournament('tournament-id')
+    await repository.updateRegistrationSeed('tournament-id', 'registration-id', 3)
+    await repository.withdrawRegistration('tournament-id', 'registration-id')
+    await repository.setMatchResult('tournament-id', 'tournament-match-id', {
+      redScore: 5,
+      blueScore: 2,
+      winnerSide: 'RED',
+    })
+    await repository.deleteTournament('tournament-id')
+
+    const requests = fetcher.mock.calls.map(([input]) => input as Request)
+    expect(requests.map((request) => [request.method, new URL(request.url).pathname]))
+      .toEqual([
+        ['PATCH', '/api/tournament/tournaments/tournament-id'],
+        ['POST', '/api/tournament/tournaments/tournament-id/publish'],
+        ['POST', '/api/tournament/tournaments/tournament-id/start'],
+        ['POST', '/api/tournament/tournaments/tournament-id/cancel'],
+        ['PATCH', '/api/tournament/tournaments/tournament-id/registrations/registration-id'],
+        ['DELETE', '/api/tournament/tournaments/tournament-id/registrations/registration-id'],
+        ['PUT', '/api/tournament/tournaments/tournament-id/matches/tournament-match-id/result'],
+        ['DELETE', '/api/tournament/tournaments/tournament-id'],
+      ])
+  })
 })

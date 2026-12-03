@@ -8,9 +8,10 @@ i mock.
 ## Avvio in modalità mock
 
 La modalità mock è attiva per default (`VITE_USE_MOCKS=true`) e usa fixture
-locali per Catalog e Match, adapter vuoti per Stats e Tournament, uno stream SSE
-simulato e un publisher MQTT in memoria. Identity e autenticazione restano servizi
-reali. Per renderla esplicita, crea `web/.env.local` partendo da `.env.example`:
+locali per Catalog e Match, adapter Stats e Tournament con dati inizialmente vuoti
+(le modifiche Tournament restano in memoria), uno stream SSE simulato e un
+publisher MQTT in memoria. Identity e autenticazione restano servizi reali. Per
+renderla esplicita, crea `web/.env.local` partendo da `.env.example`:
 
 ```dotenv
 VITE_USE_MOCKS=true
@@ -114,11 +115,14 @@ Il servizio Match non pre-semina partite attive.
   servizio locale ascolta sulla porta `8104`.
 
 Player e Console usano i GET disponibili di Catalog, Match, Stats e Tournament;
-la Console consulta tornei, iscrizioni, partite e classifiche. Il Profilo Player
+la Console consulta tornei, iscrizioni, partite e classifiche e supporta i comandi
+Tournament esposti dal backend: creazione e modifica bozze, pubblicazione,
+avvio/annullamento, iscrizioni, seed/ritiro e risultato manuale. Questi comandi
+richiedono un ruolo autorizzato; l'iscrizione manuale invia i dati dei membri
+richiesti dal tipo di partecipante. Il Profilo Player
 usa `users/me` per le sessioni utente e `sessions/current` per uscire. Tournament
-espone attualmente solo GET: creazione, modifica, pubblicazione, iscrizioni e
-registrazione manuale dei risultati non sono implementabili finché il backend
-non espone le relative operazioni.
+supporta al momento la creazione di tornei a eliminazione singola; Round Robin e
+Swiss sono descritti dal contratto ma non accettati dal controller corrente.
 
 Le letture REST Catalog, Match e Stats hanno timeout e un retry limitato per
 errori di rete, HTTP 5xx e 429. Gli endpoint protetti usano il fetch autenticato

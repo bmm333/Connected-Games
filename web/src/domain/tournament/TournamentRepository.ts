@@ -115,6 +115,45 @@ export interface TournamentMatchFilters {
   readonly offset?: number
 }
 
+export interface TournamentCreateRequest {
+  readonly organizationId: string
+  readonly venueId?: string
+  readonly gameTypeId: string
+  readonly name: string
+  readonly description?: string
+  readonly format: Extract<TournamentFormat, { type: 'SINGLE_ELIMINATION' }>
+  readonly minParticipants: number
+  readonly maxParticipants?: number
+  readonly startsAt?: string
+  readonly registrationClosesAt?: string
+}
+
+export interface TournamentUpdateRequest {
+  readonly venueId?: string | null
+  readonly gameTypeId?: string
+  readonly name?: string
+  readonly description?: string | null
+  readonly format?: TournamentFormat
+  readonly minParticipants?: number
+  readonly maxParticipants?: number | null
+  readonly startsAt?: string | null
+  readonly registrationClosesAt?: string | null
+}
+
+export interface TournamentRegistrationRequest {
+  readonly displayName: string
+  readonly members?: readonly {
+    readonly playerId: string
+    readonly displayName: string
+  }[]
+}
+
+export interface TournamentManualResult {
+  readonly redScore: number
+  readonly blueScore: number
+  readonly winnerSide?: TournamentSide
+}
+
 export interface TournamentRepository {
   listTournaments(filters?: TournamentFilters): Promise<readonly Tournament[]>
   getTournament(tournamentId: string): Promise<Tournament | undefined>
@@ -131,4 +170,28 @@ export interface TournamentRepository {
     tournamentMatchId: string,
   ): Promise<TournamentMatch | undefined>
   getStandings(tournamentId: string): Promise<readonly TournamentStanding[]>
+  createTournament(request: TournamentCreateRequest): Promise<Tournament>
+  updateTournament(
+    tournamentId: string,
+    changes: TournamentUpdateRequest,
+  ): Promise<Tournament>
+  deleteTournament(tournamentId: string): Promise<void>
+  publishTournament(tournamentId: string): Promise<Tournament>
+  startTournament(tournamentId: string): Promise<Tournament>
+  cancelTournament(tournamentId: string): Promise<Tournament>
+  registerParticipant(
+    tournamentId: string,
+    request: TournamentRegistrationRequest,
+  ): Promise<TournamentRegistration>
+  updateRegistrationSeed(
+    tournamentId: string,
+    registrationId: string,
+    seed: number | null,
+  ): Promise<TournamentRegistration>
+  withdrawRegistration(tournamentId: string, registrationId: string): Promise<void>
+  setMatchResult(
+    tournamentId: string,
+    tournamentMatchId: string,
+    result: TournamentManualResult,
+  ): Promise<TournamentMatch>
 }

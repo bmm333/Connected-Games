@@ -1,7 +1,14 @@
 import type { SimulatorCatalogRepository } from '@domain/catalog/CatalogRepository'
 import type { GameType, Table, TableLookup, Venue, VenueSummary } from '@domain/catalog/TableLookup'
 import type { StatsRepository } from '@domain/stats/StatsRepository'
-import type { TournamentRepository } from '@domain/tournament/TournamentRepository'
+import type {
+  Tournament,
+  TournamentMatch,
+  TournamentManualResult,
+  TournamentRegistration,
+  TournamentRepository,
+} from '@domain/tournament/TournamentRepository'
+import { createUuidV7 } from '@domain/simulator'
 import type {
   Match,
   MatchCompleted,
@@ -300,25 +307,173 @@ function createMockStats(): StatsRepository {
 }
 
 function createMockTournaments(): TournamentRepository {
+  const tournaments = new Map<string, Tournament>()
+  const registrations = new Map<string, TournamentRegistration[]>()
+  const matches = new Map<string, TournamentMatch[]>()
+
   return {
-    async listTournaments() {
-      return []
+    async listTournaments(filters = {}) {
+      return [...tournaments.values()].filter((tournament) =>
+        (!filters.status || tournament.status === filters.status) &&
+        (!filters.gameTypeId || tournament.gameTypeId === filters.gameTypeId) &&
+        (!filters.venueId || tournament.venueId === filters.venueId) &&
+        (!filters.organizationId || tournament.organizationId === filters.organizationId),
+      ).slice(filters.offset ?? 0, (filters.offset ?? 0) + (filters.limit ?? 20))
     },
-    async getTournament() {
-      return undefined
+    async getTournament(tournamentId) {
+      return tournaments.get(tournamentId)
     },
-    async listRegistrations() {
-      return []
+    async listRegistrations(tournamentId, pagination = {}) {
+      const items = registrations.get(tournamentId) ?? []
+      return items.slice(pagination.offset ?? 0, (pagination.offset ?? 0) + (pagination.limit ?? 20))
     },
-    async listMatches() {
-      return []
+    async listMatches(tournamentId, filters = {}) {
+      const items = matches.get(tournamentId) ?? []
+      return items.filter((match) =>
+        (!filters.round || match.round === filters.round) &&
+        (!filters.status || match.status === filters.status) &&
+        (!filters.participantId || match.sides.some((side) =>
+          side.participantId === filters.participantId)),
+      ).slice(filters.offset ?? 0, (filters.offset ?? 0) + (filters.limit ?? 100))
     },
-    async getMatch() {
-      return undefined
+    async getMatch(tournamentId, matchId) {
+      return matches.get(tournamentId)?.find((match) => match.id === matchId)
     },
     async getStandings() {
       return []
     },
+    async createTournament(request) {
+      const tournament: Tournament = {
+        id: createUuidV7(),
+        organizationId: request.organizationId,
+        ...(request.venueId ? { venueId: request.venueId } : {}),
+        gameTypeId: request.gameTypeId,
+        name: request.name,
+        ...(request.description ? { description: request.description } : {}),
+        status: 'DRAFT',
+        format: request.format,
+        scoring: { win: 3, draw: 1, loss: 0, tiebreakers: ['WINS', 'SCORE_DIFFERENCE', 'SCORE_FOR'] },
+        participantKind: 'PLAYER',
+        squadSize: 1,
+        minParticipants: request.minParticipants,
+        ...(request.maxParticipants ? { maxParticipants: request.maxParticipants } : {}),
+        registeredCount: 0,
+        ...(request.startsAt ? { startsAt: request.startsAt } : {}),
+        ...(request.registrationClosesAt ? { registrationClosesAt: request.registrationClosesAt } : {}),
+        createdAt: new Date().toISOString(),
+      }
+      tournaments.set(tournament.id, tournament)
+      registrations.set(tournament.id, [])
+      matches.set(tournament.id, [])
+      return tournament
+    },
+    async updateTournament(tournamentId, changes) {
+      const tournament = tournaments.get(tournamentId)
+      if (!tournament) throw new Error('Mock tournament was not found')
+      const { venueId, description, maxParticipants, startsAt, registrationClosesAt, ...fields } = changes
+      const updated: Tournament = {
+        ...tournament,
+        ...fields,
+        ...(venueId === undefined
+          ? {}
+          : venueId === null ? { venueId: undefined } : { venueId }),
+        ...(description === undefined
+          ? {}
+          : description === null ? { description: undefined } : { description }),
+        ...(maxParticipants === undefined
+          ? {}
+          : maxParticipants === null ? { maxParticipants: undefined } : { maxParticipants }),
+        ...(startsAt === undefined
+          ? {}
+          : startsAt === null ? { startsAt: undefined } : { startsAt }),
+        ...(registrationClosesAt === undefined
+          ? {}
+          : registrationClosesAt === null
+            ? { registrationClosesAt: undefined }
+            : { registrationClosesAt }),
+      }
+      tournaments.set(tournamentId, updated)
+      return updated
+    },
+    async deleteTournament(tournamentId) {
+      tournaments.delete(tournamentId)
+      registrations.delete(tournamentId)
+      matches.delete(tournamentId)
+    },
+    async publishTournament(tournamentId) {
+      return updateStatus(tournamentId, 'REGISTRATION_OPEN')
+    },
+    async startTournament(tournamentId) {
+      return updateStatus(tournamentId, 'IN_PROGRESS')
+    },
+    async cancelTournament(tournamentId) {
+      return updateStatus(tournamentId, 'CANCELLED')
+    },
+    async registerParticipant(tournamentId, request) {
+      const tournament = tournaments.get(tournamentId)
+      if (!tournament) throw new Error('Mock tournament was not found')
+      const members = request.members ?? []
+      const registration: TournamentRegistration = {
+        id: createUuidV7(),
+        tournamentId,
+        participantId: members[0]?.playerId ?? createUuidV7(),
+        displayName: request.displayName,
+        members,
+        registeredAt: new Date().toISOString(),
+      }
+      registrations.set(tournamentId, [...(registrations.get(tournamentId) ?? []), registration])
+      tournaments.set(tournamentId, {
+        ...tournament,
+        registeredCount: tournament.registeredCount + 1,
+      })
+      return registration
+    },
+    async updateRegistrationSeed(tournamentId, registrationId, seed) {
+      const current = registrations.get(tournamentId) ?? []
+      const existing = current.find((registration) => registration.id === registrationId)
+      if (!existing) throw new Error('Mock registration was not found')
+      const updated = { ...existing, ...(seed === null ? { seed: undefined } : { seed }) }
+      registrations.set(tournamentId, current.map((registration) =>
+        registration.id === registrationId ? updated : registration,
+      ))
+      return updated
+    },
+    async withdrawRegistration(tournamentId, registrationId) {
+      const current = registrations.get(tournamentId) ?? []
+      const updated = current.filter((registration) => registration.id !== registrationId)
+      registrations.set(tournamentId, updated)
+      const tournament = tournaments.get(tournamentId)
+      if (tournament && updated.length !== current.length) {
+        tournaments.set(tournamentId, {
+          ...tournament,
+          registeredCount: Math.max(0, tournament.registeredCount - 1),
+        })
+      }
+    },
+    async setMatchResult(tournamentId, matchId, result: TournamentManualResult) {
+      const current = matches.get(tournamentId) ?? []
+      const match = current.find((item) => item.id === matchId)
+      if (!match) throw new Error('Mock tournament match was not found')
+      const updated = {
+        ...match,
+        status: 'COMPLETED' as const,
+        result: {
+          source: 'MANUAL' as const,
+          ...result,
+          completedAt: new Date().toISOString(),
+        },
+      }
+      matches.set(tournamentId, current.map((item) => item.id === matchId ? updated : item))
+      return updated
+    },
+  }
+
+  function updateStatus(tournamentId: string, status: Tournament['status']) {
+    const tournament = tournaments.get(tournamentId)
+    if (!tournament) throw new Error('Mock tournament was not found')
+    const updated = { ...tournament, status }
+    tournaments.set(tournamentId, updated)
+    return updated
   }
 }
 
