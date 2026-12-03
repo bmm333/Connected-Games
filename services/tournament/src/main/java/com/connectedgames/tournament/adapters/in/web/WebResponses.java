@@ -22,6 +22,7 @@ import com.connectedgames.tournament.domain.standing.Tiebreaker;
 import com.connectedgames.tournament.domain.tournament.FormatSpec;
 import com.connectedgames.tournament.domain.tournament.ParticipantKind;
 import com.connectedgames.tournament.domain.tournament.Seeding;
+import com.connectedgames.tournament.domain.tournament.RoundRobinSpec;
 import com.connectedgames.tournament.domain.tournament.SingleEliminationSpec;
 import com.connectedgames.tournament.domain.tournament.Tournament;
 import com.connectedgames.tournament.domain.tournament.TournamentDetails;
@@ -34,11 +35,13 @@ final class WebResponses {
     private WebResponses() {
     }
 
-    record FormatResponse(String type, Seeding seeding, boolean thirdPlaceMatch) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record FormatResponse(String type, Seeding seeding, Boolean thirdPlaceMatch, Integer legs) {
         static FormatResponse from(FormatSpec format) {
             return switch (format) {
                 case SingleEliminationSpec spec ->
-                        new FormatResponse("SINGLE_ELIMINATION", spec.seeding(), spec.thirdPlaceMatch());
+                        new FormatResponse("SINGLE_ELIMINATION", spec.seeding(), spec.thirdPlaceMatch(), null);
+                case RoundRobinSpec spec -> new FormatResponse("ROUND_ROBIN", null, null, spec.legs());
             };
         }
     }

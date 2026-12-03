@@ -20,6 +20,7 @@ import com.connectedgames.tournament.domain.registration.Registration;
 import com.connectedgames.tournament.domain.standing.ScoringPolicy;
 import com.connectedgames.tournament.domain.standing.Tiebreaker;
 import com.connectedgames.tournament.domain.tournament.FormatSpec;
+import com.connectedgames.tournament.domain.tournament.RoundRobinSpec;
 import com.connectedgames.tournament.domain.tournament.Seeding;
 import com.connectedgames.tournament.domain.tournament.SingleEliminationSpec;
 import com.connectedgames.tournament.domain.tournament.Tournament;
@@ -46,6 +47,7 @@ import jakarta.persistence.Table;
 class TournamentEntity {
 
     private static final String SINGLE_ELIMINATION = "SINGLE_ELIMINATION";
+    private static final String ROUND_ROBIN = "ROUND_ROBIN";
 
     @Id
     private UUID id;
@@ -61,6 +63,7 @@ class TournamentEntity {
     @Enumerated(EnumType.STRING)
     private Seeding seeding;
     private boolean thirdPlaceMatch;
+    private Integer legs;
     private BigDecimal pointsWin;
     private BigDecimal pointsDraw;
     private BigDecimal pointsLoss;
@@ -114,6 +117,13 @@ class TournamentEntity {
                 format = SINGLE_ELIMINATION;
                 seeding = spec.seeding();
                 thirdPlaceMatch = spec.thirdPlaceMatch();
+                legs = null;
+            }
+            case RoundRobinSpec spec -> {
+                format = ROUND_ROBIN;
+                seeding = spec.seeding();
+                thirdPlaceMatch = false;
+                legs = spec.legs();
             }
         }
         pointsWin = scoring.win();
@@ -175,6 +185,7 @@ class TournamentEntity {
     Tournament toDomain() {
         FormatSpec spec = switch (format) {
             case SINGLE_ELIMINATION -> new SingleEliminationSpec(seeding, thirdPlaceMatch);
+            case ROUND_ROBIN -> new RoundRobinSpec(legs);
             default -> throw new IllegalStateException("Unknown format " + format);
         };
         ScoringPolicy scoring = new ScoringPolicy(pointsWin, pointsDraw, pointsLoss, List.copyOf(tiebreakers));
@@ -183,7 +194,7 @@ class TournamentEntity {
                 maxParticipants);
         TournamentSetup setup = new TournamentSetup(new GameTypeId(gameTypeId), squadSize, spec, scoring);
         Bracket bracket = matches.isEmpty() ? null
-                : new Bracket(matches.stream().map(TournamentMatchEntity::toDomain).toList());
+                : new Bracket(matches.stream().map(TournamentMatchEntity::toDomain).toList(), spec.format().kind());
         return new Tournament(new TournamentId(id), new OrganizationId(organizationId), details, setup, status,
                 registrations.stream().map(RegistrationEntity::toDomain).toList(), bracket, createdAt, startedAt,
                 completedAt);

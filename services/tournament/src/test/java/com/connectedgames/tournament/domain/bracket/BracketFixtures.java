@@ -12,6 +12,7 @@ import com.connectedgames.tournament.domain.ParticipantId;
 import com.connectedgames.tournament.domain.ResultSource;
 import com.connectedgames.tournament.domain.Side;
 import com.connectedgames.tournament.domain.TournamentMatchId;
+import com.connectedgames.tournament.domain.format.RoundRobin;
 import com.connectedgames.tournament.domain.format.SingleElimination;
 import com.connectedgames.tournament.domain.match.Entrant;
 import com.connectedgames.tournament.domain.match.Outcome;
@@ -71,5 +72,40 @@ public final class BracketFixtures {
             int blue = winner == Side.RED ? loserScore : winnerScore;
             current = current.recordResult(ready.id(), fromMatch(winner, red, blue));
         }
+    }
+
+    public static Bracket roundRobin(int count, int legs) {
+        AtomicLong next = new AtomicLong();
+        RoundRobin format = new RoundRobin(legs);
+        return new Bracket(format.createMatches(entrants(count), NOW,
+                () -> new TournamentMatchId(new UUID(0, next.incrementAndGet()))), format.kind());
+    }
+
+    public static TournamentMatch between(Bracket bracket, String first, String second) {
+        return bracket.matches().stream()
+                .filter(match -> match.red().id().value().equals(first) && match.blue().id().value().equals(second)
+                        || match.red().id().value().equals(second) && match.blue().id().value().equals(first))
+                .findFirst().orElseThrow();
+    }
+
+    public static Bracket result(Bracket bracket, String first, String second, int firstScore, int secondScore) {
+        TournamentMatch match = between(bracket, first, second);
+        boolean firstIsRed = match.red().id().value().equals(first);
+        int red = firstIsRed ? firstScore : secondScore;
+        int blue = firstIsRed ? secondScore : firstScore;
+        Side winner = red == blue ? null : red > blue ? Side.RED : Side.BLUE;
+        return bracket.recordResult(match.id(), manual(winner, red, blue));
+    }
+
+    public static Bracket playRoundRobin(Bracket bracket, long seed) {
+        Random random = new Random(seed);
+        Bracket current = bracket;
+        for (TournamentMatch match : bracket.matches()) {
+            int red = random.nextInt(6);
+            int blue = random.nextInt(6);
+            Side winner = red == blue ? null : red > blue ? Side.RED : Side.BLUE;
+            current = current.recordResult(match.id(), fromMatch(winner, red, blue));
+        }
+        return current;
     }
 }

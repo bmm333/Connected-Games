@@ -24,6 +24,7 @@ import com.connectedgames.tournament.domain.registration.Member;
 import com.connectedgames.tournament.domain.standing.ScoringPolicy;
 import com.connectedgames.tournament.domain.standing.Tiebreaker;
 import com.connectedgames.tournament.domain.tournament.FormatSpec;
+import com.connectedgames.tournament.domain.tournament.RoundRobinSpec;
 import com.connectedgames.tournament.domain.tournament.Seeding;
 import com.connectedgames.tournament.domain.tournament.SingleEliminationSpec;
 
@@ -36,7 +37,7 @@ final class TournamentRequests {
     private TournamentRequests() {
     }
 
-    record FormatRequest(String type, Seeding seeding, Boolean thirdPlaceMatch) {
+    record FormatRequest(String type, Seeding seeding, Boolean thirdPlaceMatch, Integer legs) {
         FormatSpec toDomain() {
             if (type == null) {
                 throw new IllegalArgumentException("format.type is required");
@@ -44,6 +45,7 @@ final class TournamentRequests {
             return switch (type) {
                 case "SINGLE_ELIMINATION" -> new SingleEliminationSpec(seeding == null ? Seeding.RANDOM : seeding,
                         Boolean.TRUE.equals(thirdPlaceMatch));
+                case "ROUND_ROBIN" -> new RoundRobinSpec(legs == null ? 1 : legs);
                 default -> throw new IllegalArgumentException("The format " + type + " is not supported");
             };
         }

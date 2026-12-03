@@ -70,6 +70,7 @@ import com.connectedgames.tournament.domain.match.Outcome;
 import com.connectedgames.tournament.domain.match.TournamentMatch;
 import com.connectedgames.tournament.domain.standing.ScoringPolicy;
 import com.connectedgames.tournament.domain.standing.Tiebreaker;
+import com.connectedgames.tournament.domain.tournament.RoundRobinSpec;
 import com.connectedgames.tournament.domain.tournament.Seeding;
 import com.connectedgames.tournament.domain.tournament.SingleEliminationSpec;
 import com.connectedgames.tournament.domain.tournament.Tournament;
@@ -457,5 +458,34 @@ class TournamentCommandControllerTest {
                 List.of(JwtTokens.role("VENUE_MANAGER", ORG_B.value()))))).andReturn();
 
         verify(tournaments).publish(new Caller(Set.of(ORG_B), new PlayerId(PLAYER)), ID);
+    }
+
+    @Test
+    void theFormatCanBecomeARoundRobin() throws Exception {
+        TournamentChanges changes = updated(json(patch(T), "{\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":2}}"));
+
+        assertThat(changes.format()).contains(new RoundRobinSpec(2));
+    }
+
+    @Test
+    void aRoundRobinInAnUpdateHasOneLegByDefault() throws Exception {
+        TournamentChanges changes = updated(json(patch(T), "{\"format\":{\"type\":\"ROUND_ROBIN\"}}"));
+
+        assertThat(changes.format()).contains(new RoundRobinSpec(1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "3", "-1", "1.5", "\"two\""})
+    void theLegsOfAnUpdateAreOneOrTwo(String legs) throws Exception {
+        badRequest(json(patch(T), "{\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":" + legs + "}}"));
+
+        verifyNoInteractions(tournaments);
+    }
+
+    @Test
+    void aFormatThatIsNotSupportedIsABadRequest() throws Exception {
+        badRequest(json(patch(T), "{\"format\":{\"type\":\"SWISS\",\"rounds\":4}}"));
+
+        verifyNoInteractions(tournaments);
     }
 }
