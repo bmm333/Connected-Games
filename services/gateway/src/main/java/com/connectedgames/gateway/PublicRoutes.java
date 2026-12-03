@@ -23,6 +23,13 @@ final class PublicRoutes{
             get("/api/match/matches/*/timeline")
     );
 
+    static final RequestMatcher RATE_LIMITED = new OrRequestMatcher(
+            post("/api/identity/sessions"),
+            post("/api/identity/sessions/guest"),
+            post("/api/identity/sessions/refresh"),
+            post("/api/identity/users"),
+            post("/api/identity/devices/pair"));
+
     private PublicRoutes(){
 
     }
