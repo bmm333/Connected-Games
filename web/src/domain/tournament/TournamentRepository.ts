@@ -175,7 +175,10 @@ export interface TournamentRepository {
     tournamentMatchId: string,
   ): Promise<TournamentMatch | undefined>
   getStandings(tournamentId: string): Promise<readonly TournamentStanding[]>
-  createTournament(request: TournamentCreateRequest): Promise<Tournament>
+  createTournament(
+    request: TournamentCreateRequest,
+    idempotencyKey?: string,
+  ): Promise<Tournament>
   updateTournament(
     tournamentId: string,
     changes: TournamentUpdateRequest,

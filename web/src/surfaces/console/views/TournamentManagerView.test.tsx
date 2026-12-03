@@ -264,7 +264,55 @@ describe('TournamentManagerView', () => {
         name: 'Campionato',
         format: { type: 'ROUND_ROBIN', legs: 2 },
       }),
+      expect.stringMatching(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      ),
     ))
+  })
+
+  it('reuses the tournament idempotency key when retrying after an error', async () => {
+    const createTournament = vi.fn()
+      .mockRejectedValueOnce(new Error('Request timed out'))
+      .mockResolvedValueOnce({ id: 'retried-cup' })
+    const tournaments: TournamentRepository = {
+      listTournaments: vi.fn().mockResolvedValue([]),
+      getTournament: vi.fn(),
+      listRegistrations: vi.fn(),
+      listMatches: vi.fn(),
+      getMatch: vi.fn(),
+      getStandings: vi.fn(),
+      createTournament,
+      updateTournament: vi.fn(),
+      deleteTournament: vi.fn(),
+      publishTournament: vi.fn(),
+      startTournament: vi.fn(),
+      cancelTournament: vi.fn(),
+      registerParticipant: vi.fn(),
+      updateRegistrationSeed: vi.fn(),
+      withdrawRegistration: vi.fn(),
+      setMatchResult: vi.fn(),
+    }
+
+    renderView(tournaments)
+    fireEvent.click(await screen.findByRole('button', { name: 'Crea torneo' }))
+    fireEvent.change(await screen.findByLabelText('Organization ID'), {
+      target: { value: 'organization-1' },
+    })
+    fireEvent.change(screen.getByLabelText('Tipologia di gioco'), {
+      target: { value: 'game-type-1' },
+    })
+    fireEvent.change(screen.getByLabelText('Nome torneo'), {
+      target: { value: 'Coppa' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Crea bozza' }))
+
+    expect(await screen.findByText('Request timed out')).toBeInTheDocument()
+    const firstIdempotencyKey = createTournament.mock.calls[0][1]
+
+    fireEvent.click(screen.getByRole('button', { name: 'Crea bozza' }))
+
+    await waitFor(() => expect(createTournament).toHaveBeenCalledTimes(2))
+    expect(createTournament.mock.calls[1][1]).toBe(firstIdempotencyKey)
   })
 
   it('allows a draw result for a Round Robin match', async () => {

@@ -89,6 +89,63 @@ describe('createTournamentRepository', () => {
     )
   })
 
+  it('includes the backend problem detail in tournament errors', async () => {
+    const repository = createTournamentRepository(
+      'https://api.example.test/api/tournament',
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(JSON.stringify({
+          title: 'Conflict',
+          status: 409,
+          detail: 'The organization does not own this game type.',
+        }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+      ),
+    )
+
+    await expect(repository.createTournament({
+      organizationId: 'organization-id',
+      gameTypeId: 'game-type-id',
+      name: 'Coppa',
+      minParticipants: 2,
+      format: {
+        type: 'SINGLE_ELIMINATION',
+        seeding: 'RANDOM',
+        thirdPlaceMatch: false,
+      },
+    })).rejects.toThrow(
+      'Unable to create tournament (HTTP 409): The organization does not own this game type.',
+    )
+  })
+
+  it('sends a supplied idempotency key when creating a tournament', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ id: 'tournament-id' }), { status: 201 }),
+    )
+    const repository = createTournamentRepository(
+      'https://api.example.test/api/tournament',
+      fetcher,
+    )
+
+    await repository.createTournament({
+      organizationId: 'organization-id',
+      gameTypeId: 'game-type-id',
+      name: 'Coppa',
+      minParticipants: 2,
+      format: {
+        type: 'SINGLE_ELIMINATION',
+        seeding: 'RANDOM',
+        thirdPlaceMatch: false,
+      },
+    }, 'stable-operation-key')
+
+    const request = fetcher.mock.calls[0][0]
+    expect(request).toBeInstanceOf(Request)
+    if (!(request instanceof Request)) throw new Error('Expected a Tournament API Request')
+    expect(request.headers.get('Idempotency-Key')).toBe('stable-operation-key')
+  })
+
   it('sends create and registration commands with idempotency keys', async () => {
     const tournament = {
       id: 'tournament-id',

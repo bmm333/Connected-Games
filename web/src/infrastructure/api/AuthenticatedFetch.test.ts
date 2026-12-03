@@ -133,6 +133,47 @@ describe('AuthenticatedFetch', () => {
     expect(onUnauthorized).toHaveBeenCalledOnce()
   })
 
+  it('does not clear the session when a request returns 403', async () => {
+    const onUnauthorized = vi.fn()
+    const authenticatedFetch = createAuthenticatedFetch({
+      getSession: vi.fn().mockResolvedValue({
+        id: 'session',
+        token: { accessToken: 'valid', refreshToken: 'refresh' },
+      }),
+      onUnauthorized,
+      fetcher: vi.fn<typeof fetch>().mockResolvedValue(
+        new Response('', { status: 403 }),
+      ),
+    })
+
+    const response = await authenticatedFetch('/api/tournaments')
+
+    expect(response.status).toBe(403)
+    expect(onUnauthorized).not.toHaveBeenCalled()
+  })
+
+  it('does not clear the session when a refreshed request returns 403', async () => {
+    const onUnauthorized = vi.fn()
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('', { status: 401 }))
+      .mockResolvedValueOnce(new Response('', { status: 403 }))
+    const authenticatedFetch = createAuthenticatedFetch({
+      getSession: vi.fn().mockResolvedValue({
+        id: 'session',
+        token: { accessToken: 'expired', refreshToken: 'refresh' },
+      }),
+      refreshToken: vi.fn().mockResolvedValue({ accessToken: 'renewed' }),
+      saveSession: vi.fn(),
+      onUnauthorized,
+      fetcher,
+    })
+
+    const response = await authenticatedFetch('/api/tournaments')
+
+    expect(response.status).toBe(403)
+    expect(onUnauthorized).not.toHaveBeenCalled()
+  })
+
   it('preserves headers and request bodies from OpenAPI Request objects across refresh', async () => {
     const sentHeaders: Headers[] = []
     const fetcher = vi.fn<typeof fetch>(async (input, init) => {

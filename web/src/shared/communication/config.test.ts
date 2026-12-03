@@ -2,13 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { apiUrl, communicationRoutes, readCommunicationConfig } from './config'
 
 describe('communication config', () => {
-  it('defaults to mock mode and a relative API base', () => {
+  it('defaults to mock mode in development and a relative API base', () => {
     expect(readCommunicationConfig({})).toEqual({
       useMocks: true,
       apiBaseUrl: '',
       sseUrl: undefined,
       mqttUrl: undefined,
     })
+  })
+
+  it('defaults to real services in production and rejects explicitly enabled mocks', () => {
+    expect(readCommunicationConfig({}, true).useMocks).toBe(false)
+    expect(() => readCommunicationConfig({ VITE_USE_MOCKS: 'true' }, true))
+      .toThrow('VITE_USE_MOCKS must be "false" in production')
   })
 
   it('reads real service URLs and centralizes contract routes', () => {

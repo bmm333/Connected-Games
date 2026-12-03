@@ -50,7 +50,7 @@ export function createAuthenticatedFetch<TSession extends AuthenticatedSession>(
       refreshToken === undefined ||
       saveSession === undefined
     ) {
-      if (response.status === 401 || response.status === 403) options.onUnauthorized()
+      if (response.status === 401) options.onUnauthorized()
       return response
     }
 
@@ -90,7 +90,7 @@ export function createAuthenticatedFetch<TSession extends AuthenticatedSession>(
     const retryHeaders = new Headers(headers)
     retryHeaders.set('Authorization', `Bearer ${refreshed.token.accessToken}`)
     response = await fetcher(retryInput, { ...init, headers: retryHeaders })
-    if (response.status === 401 || response.status === 403) options.onUnauthorized()
+    if (response.status === 401) options.onUnauthorized()
     return response
   }
 }

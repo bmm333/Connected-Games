@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Input } from '@ui'
+import { createUuidV7 } from '@domain/simulator'
 import type { TournamentCreateRequest, TournamentRepository } from '@domain/tournament/TournamentRepository'
 import type { SimulatorCatalogRepository } from '@domain/catalog/CatalogRepository'
 
@@ -17,6 +18,7 @@ export function TournamentCreateForm({
   onCreated(tournamentId: string): void
   onCancel(): void
 }) {
+  const [idempotencyKey] = useState(() => createUuidV7())
   const [organizationOverride, setOrganizationOverride] = useState<string>()
   const organizationId = organizationOverride ?? initialOrganizationId ?? ''
   const [formatType, setFormatType] = useState<'SINGLE_ELIMINATION' | 'ROUND_ROBIN'>(
@@ -57,7 +59,7 @@ export function TournamentCreateForm({
         },
     }
     try {
-      const tournament = await tournaments.createTournament(request)
+      const tournament = await tournaments.createTournament(request, idempotencyKey)
       onCreated(tournament.id)
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : 'Impossibile creare il torneo')

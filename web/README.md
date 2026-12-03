@@ -7,7 +7,7 @@ i mock.
 
 ## Avvio in modalità mock
 
-La modalità mock è attiva per default (`VITE_USE_MOCKS=true`) e usa fixture
+In sviluppo la modalità mock è attiva per default (`VITE_USE_MOCKS=true`) e usa fixture
 locali per Catalog e Match, adapter Stats e Tournament con dati inizialmente vuoti
 (le modifiche Tournament restano in memoria), uno stream SSE simulato e un
 publisher MQTT in memoria. Identity e autenticazione restano servizi reali. Per
@@ -43,6 +43,10 @@ VITE_API_BASE_URL=https://api.example.test
 VITE_SSE_URL=https://api.example.test
 VITE_MQTT_URL=wss://broker.example.test/mqtt
 ```
+
+In produzione, se `VITE_USE_MOCKS` non è impostata vengono usati i servizi reali;
+impostarla esplicitamente a `true` interrompe la configurazione invece di
+distribuire accidentalmente i mock.
 
 ### Servizi locali del repository
 
@@ -107,7 +111,9 @@ Il servizio Match non pre-semina partite attive.
 - `VITE_MQTT_URL`: URL WebSocket del broker, necessario quando si connette il
   simulatore Console in modalità reale.
 - `VITE_USE_MOCKS`: `true` seleziona gli adattatori locali; `false` seleziona i
-  client REST, SSE e MQTT. Valori diversi generano un errore di configurazione.
+  client REST, SSE e MQTT. In sviluppo il valore predefinito è `true`; in
+  produzione è `false` e `true` è rifiutato. Valori diversi generano un errore
+  di configurazione.
 - `CATALOG_PROXY_TARGET`, `MATCH_PROXY_TARGET`, `IDENTITY_PROXY_TARGET`,
   `STATS_PROXY_TARGET` e `TOURNAMENT_PROXY_TARGET`:
   target opzionali per il dev server Vite quando si eseguono i servizi Spring
