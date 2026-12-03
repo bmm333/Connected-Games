@@ -4,10 +4,11 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import path from 'node:path'
+import { loadEnv } from 'vite'
 
 const r = (...parts: string[]) => path.resolve(import.meta.dirname, 'src', ...parts)
-const isApiRequest = ({ url }: { url: URL }) =>
-  /^\/api\/(?:catalog|games|tournaments|stats)(?:\/|$)/i.test(url.pathname)
+export const isApiRequest = ({ url }: { url: URL }) =>
+  /^\/api\/(?:auth|catalog|games|identity|match|stats|tournament|tournaments)(?:\/|$)/i.test(url.pathname)
 
 const MODULES = ['catalog', 'identity', 'match', 'stats', 'tournament'] as const
 const LAYERS  = ['domain', 'application', 'adapters', 'ui'] as const
@@ -29,12 +30,58 @@ export const SHARED_ALIASES = {
   '@ui':             r('ui'),
   '@ui/':            r('ui') + path.sep,
   '@shared/api':      r('shared', 'api'),
+  '@shared/communication': r('shared', 'communication'),
   '@shared/lib':      r('shared', 'lib'),
   '@shared/offline':  r('shared', 'offline'),
   '@shared/realtime': r('shared', 'realtime'),
   '@shared/ui':       r('shared', 'ui'),
   '@app':             r('app'),
   '@surfaces':        r('surfaces'),
+}
+
+export function createLocalApiProxy(env: Record<string, string | undefined>) {
+  return {
+    ...(env.CATALOG_PROXY_TARGET
+      ? {
+        '/api/catalog': {
+          target: env.CATALOG_PROXY_TARGET,
+          changeOrigin: true,
+        },
+      }
+      : {}),
+    ...(env.MATCH_PROXY_TARGET
+      ? {
+        '/api/match': {
+          target: env.MATCH_PROXY_TARGET,
+          changeOrigin: true,
+        },
+      }
+      : {}),
+    ...(env.IDENTITY_PROXY_TARGET
+      ? {
+        '/api/identity': {
+          target: env.IDENTITY_PROXY_TARGET,
+          changeOrigin: true,
+        },
+      }
+      : {}),
+    ...(env.STATS_PROXY_TARGET
+      ? {
+        '/api/stats': {
+          target: env.STATS_PROXY_TARGET,
+          changeOrigin: true,
+        },
+      }
+      : {}),
+    ...(env.TOURNAMENT_PROXY_TARGET
+      ? {
+        '/api/tournament': {
+          target: env.TOURNAMENT_PROXY_TARGET,
+          changeOrigin: true,
+        },
+      }
+      : {}),
+  }
 }
 
 export type SurfaceName = 'player' | 'kiosk' | 'console'
@@ -68,6 +115,7 @@ const SURFACE_METAS: Record<SurfaceName, SurfaceMeta> = {
 }
 
 export function createSurfaceConfig(surface: SurfaceName): UserConfig {
+  const env = loadEnv('development', import.meta.dirname, '')
   const meta = SURFACE_METAS[surface]
   const surfaceRoot = path.resolve(import.meta.dirname, 'src/surfaces', surface)
   const distOutDir = path.resolve(import.meta.dirname, 'dist', surface)
@@ -75,6 +123,7 @@ export function createSurfaceConfig(surface: SurfaceName): UserConfig {
 
   return {
     root: surfaceRoot,
+    envDir: import.meta.dirname,
     publicDir: publicPath,
 
     resolve: {
@@ -83,6 +132,11 @@ export function createSurfaceConfig(surface: SurfaceName): UserConfig {
 
     server: {
       port: meta.port,
+      proxy: createLocalApiProxy(env),
+    },
+
+    preview: {
+      proxy: createLocalApiProxy(env),
     },
 
     build: {

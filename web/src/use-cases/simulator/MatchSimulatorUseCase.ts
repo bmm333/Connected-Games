@@ -5,9 +5,12 @@ import type {
   MatchEventPublisher,
   MatchSide,
   MqttConnectionStatus,
+  SimulatorMatchOptions,
+  SimulatedMatchParticipants,
   SimulatorTable,
 } from '@domain/simulator'
 import { createUuidV7 } from '@domain/simulator'
+import { communicationRoutes } from '@shared/communication/config'
 
 interface MatchState {
   readonly table: SimulatorTable
@@ -21,15 +24,16 @@ export interface MatchSimulatorUseCase {
   connect(): Promise<void>
   listVenues(): ReturnType<SimulatorCatalogRepository['listVenues']>
   listTables(venueId: string): Promise<readonly SimulatorTable[]>
-  startMatch(table: SimulatorTable): Promise<MatchEventEnvelope>
+  startMatch(
+    table: SimulatorTable,
+    participants?: SimulatedMatchParticipants,
+    options?: SimulatorMatchOptions,
+  ): Promise<MatchEventEnvelope>
   scoreGoal(tableId: string, side: MatchSide): Promise<readonly MatchEventEnvelope[]>
   endMatch(tableId: string, reason?: MatchEndReason): Promise<MatchEventEnvelope>
   subscribeAcks(venueId: string, onAck: (payload: unknown) => void): Promise<() => Promise<void>>
   subscribeConnectionState(onState: (status: MqttConnectionStatus) => void): () => void
 }
-
-const topicFor = (table: SimulatorTable, matchId: string) =>
-  `venues/${encodeURIComponent(table.venue.id)}/tables/${encodeURIComponent(table.table.id)}/matches/${encodeURIComponent(matchId)}/events`
 
 export function createMatchSimulatorUseCase(
   catalog: SimulatorCatalogRepository,
@@ -55,7 +59,10 @@ export function createMatchSimulatorUseCase(
   }
 
   async function publish(state: MatchState, event: MatchEventEnvelope) {
-    await publisher.publish(topicFor(state.table, state.matchId), event)
+    await publisher.publish(
+      communicationRoutes.mqttMatchEvents(state.table.venue.id, state.table.table.id, state.matchId),
+      event,
+    )
     return event
   }
 
@@ -74,7 +81,7 @@ export function createMatchSimulatorUseCase(
         return gameType ? [{ table, venue, gameType }] : []
       })
     },
-    async startMatch(table) {
+    async startMatch(table, participants = {}, options = {}) {
       const state: MatchState = {
         table,
         matchId: createUuidV7(),
@@ -85,11 +92,26 @@ export function createMatchSimulatorUseCase(
       matches.set(table.table.id, state)
       return publish(state, createEvent(state, 'MatchStarted', {
         gameTypeId: table.gameType.id,
+        ...(options.tournamentMatchId?.trim()
+          ? { tournamentMatchId: options.tournamentMatchId.trim() }
+          : {}),
         mode: table.gameType.mode,
         pointsToWin: table.gameType.pointsToWin,
         sides: [
-          { side: 'RED', displayName: 'Red' },
-          { side: 'BLUE', displayName: 'Blue' },
+          {
+            side: 'RED',
+            displayName: participants.RED?.displayName ?? 'Red',
+            ...(participants.RED?.participantId?.trim()
+              ? { participantId: participants.RED.participantId.trim() }
+              : {}),
+          },
+          {
+            side: 'BLUE',
+            displayName: participants.BLUE?.displayName ?? 'Blue',
+            ...(participants.BLUE?.participantId?.trim()
+              ? { participantId: participants.BLUE.participantId.trim() }
+              : {}),
+          },
         ],
       }))
     },

@@ -16,8 +16,10 @@ export interface DeviceCredentials {
 export interface Session {
   id: string
   kind: SessionKind
+  playerId?: string
   token: AuthToken
   surface: SurfaceType
   device?: DeviceCredentials
   createdAt: string
+  displayName?: string
 }

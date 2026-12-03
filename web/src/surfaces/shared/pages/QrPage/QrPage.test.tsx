@@ -13,48 +13,63 @@ function createScanner(
   }
 }
 
-function renderPage(scanner: QrScannerRepository) {
+function renderPage(
+  scanner: QrScannerRepository,
+  surface: 'player' | 'kiosk' = 'kiosk',
+) {
   function LocationProbe() {
     return <span data-testid="location">{useLocation().pathname}</span>
   }
 
-  return renderWithProviders(
+  const createGuestSession = vi.fn().mockResolvedValue({
+    id: 'guest-session-id',
+    kind: 'guest',
+    playerId: 'guest-player-id',
+    token: { accessToken: 'token' },
+    surface: 'player',
+    createdAt: '2026-10-25T00:00:00.000Z',
+  })
+  const pairDevice = vi.fn().mockResolvedValue({
+    id: 'device-session-id',
+    kind: 'device',
+    token: { accessToken: 'token' },
+    surface: 'kiosk',
+    createdAt: '2026-10-25T00:00:00.000Z',
+  })
+
+  const result = renderWithProviders(
     <MemoryRouter>
       <>
         <QrPage
-          surface="console"
+          surface={surface}
           scanner={scanner}
-          authenticateWithQrCode={vi.fn().mockResolvedValue({
-            id: 'session-1',
-            kind: 'guest',
-            token: { accessToken: 'token' },
-            surface: 'console',
-            createdAt: '2026-10-25T00:00:00.000Z',
-          })}
-          pairDevice={vi.fn()}
+          createGuestSession={createGuestSession}
+          pairDevice={pairDevice}
           destination="/dashboard"
         />
         <LocationProbe />
       </>
     </MemoryRouter>,
   )
+  return { ...result, createGuestSession, pairDevice }
 }
 
 describe('QrPage', () => {
-  it('logs in with a scanned code and redirects to the destination', async () => {
+  it('pairs a Kiosk with a scanned code and redirects to the destination', async () => {
     const scanner = createScanner(vi.fn().mockResolvedValue('scanned-code'))
-    const { user } = renderPage(scanner)
+    const { user, pairDevice } = renderPage(scanner)
 
     await user.click(await screen.findByRole('button', { name: /inquadra/i }))
 
     await waitFor(() => {
       expect(screen.getByDisplayValue('scanned-code')).toBeInTheDocument()
     })
-    await user.click(screen.getByRole('button', { name: 'Continua' }))
+    await user.click(screen.getByRole('button', { name: 'Associa dispositivo' }))
 
     await waitFor(() => {
       expect(screen.getByTestId('location')).toHaveTextContent('/dashboard')
     })
+    expect(pairDevice).toHaveBeenCalledWith('scanned-code')
   })
 
   it('shows a scanner error and keeps the manual fallback available', async () => {
@@ -69,5 +84,26 @@ describe('QrPage', () => {
       'Camera permission denied',
     )
     expect(screen.getByPlaceholderText('Inserisci il codice')).toBeInTheDocument()
+  })
+
+  it('creates a guest session from a nickname instead of pairing Player as a device', async () => {
+    const scanner = createScanner(vi.fn())
+    const { user, createGuestSession, pairDevice } = renderPage(scanner, 'player')
+
+    await user.type(screen.getByLabelText('Nickname'), 'Guest Player')
+    await user.click(screen.getByRole('button', { name: 'Continua come guest' }))
+
+    await waitFor(() => {
+      expect(createGuestSession).toHaveBeenCalledWith('Guest Player')
+      expect(screen.getByTestId('location')).toHaveTextContent('/dashboard')
+    })
+    expect(pairDevice).not.toHaveBeenCalled()
+  })
+
+  it('links the Player guest page to the separate account login page', () => {
+    renderPage(createScanner(vi.fn()), 'player')
+
+    expect(screen.getByRole('link', { name: 'Accedi' }))
+      .toHaveAttribute('href', '/login')
   })
 })

@@ -1,7 +1,9 @@
 import createClient from 'openapi-fetch'
 import type { SimulatorCatalogRepository } from '@domain/catalog/CatalogRepository'
 import type { TableLookup } from '@domain/catalog/TableLookup'
-import type { paths } from './generated/catalog'
+import type { paths } from '@shared/api/generated/catalog'
+import { createRetryingFetch } from '@shared/communication/retryingFetch'
+import { communicationConfig, communicationRoutes, apiUrl } from '@shared/communication/config'
 
 type TableLookupDto = paths['/tables/by-code/{code}']['get']['responses'][200]['content']['application/json']
 
@@ -14,13 +16,18 @@ function mapTableLookup(dto: TableLookupDto): TableLookup {
 }
 
 export function createCatalogRepository(
-  baseUrl = import.meta.env.VITE_API_URL ?? '/api/catalog',
+  baseUrl = apiUrl(communicationConfig.apiBaseUrl, communicationRoutes.catalog),
+  fetcher: typeof fetch = createRetryingFetch(),
+  publicFetcher: typeof fetch = fetcher,
 ): SimulatorCatalogRepository {
-  const client = createClient<paths>({ baseUrl })
+  const client = createClient<paths>({ baseUrl, fetch: fetcher })
+  const publicClient = publicFetcher === fetcher
+    ? client
+    : createClient<paths>({ baseUrl, fetch: publicFetcher })
 
   return {
     async resolveTableByCode(code) {
-      const result = await client.GET('/tables/by-code/{code}', {
+      const result = await publicClient.GET('/tables/by-code/{code}', {
         params: { path: { code } },
       })
 

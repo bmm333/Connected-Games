@@ -24,6 +24,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tables/{tableId}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live score of the match at a table
+         * @description Public, like the current match. Server-sent events: the current Match is sent as soon as the
+         *     stream opens, then again at every change. When a match ends the last event carries the final
+         *     score, and the next match at the table is sent as soon as it starts. The stream also opens
+         *     when the table has no match yet and stays silent until one starts: match does not know the
+         *     tables (catalog does), so it cannot tell an empty table from one that does not exist.
+         */
+        get: operations["streamTableMatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/matches/{matchId}": {
         parameters: {
             query?: never;
@@ -158,6 +182,28 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    streamTableMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stream of Match, one per event, as JSON in the data field */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["Match"];
+                };
+            };
         };
     };
     getMatch: {

@@ -1,0 +1,85 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Match } from '@domain/simulator'
+import { ThemeProvider } from '@ui'
+import { MatchView } from './MatchView'
+
+const mocks = vi.hoisted(() => ({
+  getCurrentMatch: vi.fn(),
+  getMatch: vi.fn(),
+  getMatchTimeline: vi.fn(),
+  subscribe: vi.fn(),
+}))
+
+vi.mock('../composition-root', () => ({
+  getPlayerDependencies: () => ({
+    matches: {
+      getCurrentMatch: mocks.getCurrentMatch,
+      getMatch: mocks.getMatch,
+      getMatchTimeline: mocks.getMatchTimeline,
+      subscribe: mocks.subscribe,
+    },
+  }),
+}))
+
+const match: Match = {
+  id: 'match-id',
+  tableId: 'table-id',
+  venueId: 'venue-id',
+  gameTypeId: 'game-type-id',
+  status: 'COMPLETED',
+  mode: 'INDIVIDUAL',
+  pointsToWin: 5,
+  sides: [
+    { side: 'RED', displayName: 'Rosso', score: 5 },
+    { side: 'BLUE', displayName: 'Blu', score: 3 },
+  ],
+  startedAt: '2026-12-02T10:00:00.000Z',
+  endedAt: '2026-12-02T10:03:00.000Z',
+}
+
+describe('MatchView', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.getCurrentMatch.mockResolvedValue(match)
+    mocks.getMatch.mockResolvedValue(match)
+    mocks.getMatchTimeline.mockResolvedValue([
+      { seq: 1, type: 'MatchStarted', occurredAt: '2026-12-02T10:00:00.000Z' },
+      { seq: 2, type: 'GoalScored', occurredAt: '2026-12-02T10:01:00.000Z', side: 'RED' },
+      { seq: 3, type: 'MatchEnded', occurredAt: '2026-12-02T10:03:00.000Z' },
+    ])
+    mocks.subscribe.mockImplementation((
+      _tableId: string,
+      onMatch: (current: Match) => void,
+      onStatus: (status: 'connecting' | 'connected' | 'disconnected' | 'retrying' | 'error') => void,
+    ) => {
+      onStatus('connected')
+      onMatch(match)
+      return vi.fn()
+    })
+  })
+
+  it('loads the match detail and timeline for a completed match', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <MemoryRouter initialEntries={['/match/table-id']}>
+            <Routes>
+              <Route path="/match/:id" element={<MatchView />} />
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Partita conclusa')).toBeInTheDocument()
+    expect(screen.getByText('Rosso ha segnato')).toBeInTheDocument()
+    expect(mocks.getMatch).toHaveBeenCalledWith('match-id')
+    expect(mocks.getMatchTimeline).toHaveBeenCalledWith('match-id')
+  })
+})

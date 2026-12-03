@@ -54,6 +54,7 @@ function createSimulator() {
       published.push(event)
     }),
     subscribeAck: vi.fn(),
+    subscribeMatchCompleted: vi.fn(),
     subscribeConnectionState: vi.fn(() => () => undefined),
   }
   return {
@@ -91,6 +92,39 @@ describe('MatchSimulatorUseCase', () => {
       payload: { gameTypeId: 'game-1', mode: 'INDIVIDUAL', pointsToWin: 2 },
     })
     expect(started.payload).not.toHaveProperty('tournamentMatchId')
+  })
+
+  it('publishes player IDs as participant IDs without substituting session IDs', async () => {
+    const { simulator } = createSimulator()
+
+    const started = await simulator.startMatch(table, {
+      RED: { participantId: 'player-uuid-red' },
+      BLUE: { participantId: 'guest-player-uuid-blue' },
+    })
+
+    expect(started.payload.sides).toEqual([
+      { side: 'RED', displayName: 'Red', participantId: 'player-uuid-red' },
+      { side: 'BLUE', displayName: 'Blue', participantId: 'guest-player-uuid-blue' },
+    ])
+  })
+
+  it('publishes the selected tournament match ID in MatchStarted', async () => {
+    const { simulator } = createSimulator()
+
+    const started = await simulator.startMatch(table, {
+      RED: { participantId: 'player-red', displayName: 'Rosso' },
+      BLUE: { participantId: 'player-blue', displayName: 'Blu' },
+    }, {
+      tournamentMatchId: 'tournament-match-1',
+    })
+
+    expect(started.payload).toMatchObject({
+      tournamentMatchId: 'tournament-match-1',
+      sides: [
+        { side: 'RED', participantId: 'player-red', displayName: 'Rosso' },
+        { side: 'BLUE', participantId: 'player-blue', displayName: 'Blu' },
+      ],
+    })
   })
 
   it('models tournamentMatchId as optional on MatchStarted', () => {

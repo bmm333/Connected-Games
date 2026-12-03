@@ -16,8 +16,11 @@ export function createHttpConsoleAuthApiClient(
       }
       return result.data
     },
-    async logout(accessToken) {
-      const result = await client.DELETE('/sessions/current', {
+    async logout(accessToken, fetcher) {
+      const requestClient = fetcher
+        ? createClient<paths>({ baseUrl, credentials: 'include', fetch: fetcher })
+        : client
+      const result = await requestClient.DELETE('/sessions/current', {
         headers: accessToken
           ? { Authorization: `Bearer ${accessToken}` }
           : undefined,
@@ -26,8 +29,11 @@ export function createHttpConsoleAuthApiClient(
         throw new Error(`Identity logout failed (HTTP ${result.response.status})`)
       }
     },
-    async getCurrentUser(accessToken) {
-      const result = await client.GET('/users/me', {
+    async getCurrentUser(accessToken, fetcher) {
+      const requestClient = fetcher
+        ? createClient<paths>({ baseUrl, credentials: 'include', fetch: fetcher })
+        : client
+      const result = await requestClient.GET('/users/me', {
         headers: { Authorization: `Bearer ${accessToken}` },
       })
       if (result.error !== undefined) {
