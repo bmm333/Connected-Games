@@ -10,6 +10,7 @@ import java.util.function.Supplier;
 import com.connectedgames.tournament.domain.ResultSource;
 import com.connectedgames.tournament.domain.Side;
 import com.connectedgames.tournament.domain.TournamentMatchId;
+import com.connectedgames.tournament.domain.bracket.BracketKind;
 import com.connectedgames.tournament.domain.match.Advance;
 import com.connectedgames.tournament.domain.match.Entrant;
 import com.connectedgames.tournament.domain.match.Outcome;
@@ -18,6 +19,11 @@ import com.connectedgames.tournament.domain.match.TournamentMatch;
 public record SingleElimination(boolean thirdPlaceMatch) implements TournamentFormat {
 
     public static final int MAX_ENTRANTS = 128;
+
+    @Override
+    public BracketKind kind() {
+        return BracketKind.ELIMINATION;
+    }
 
     @Override
     public List<TournamentMatch> createMatches(List<Entrant> inSeedOrder, Instant now,

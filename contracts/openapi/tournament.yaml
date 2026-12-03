@@ -713,7 +713,11 @@ components:
 
     ScoringPolicy:
       type: object
-      description: Points for a result, and how ties are broken. A single elimination ranks by round and ignores it.
+      description: >-
+        Points for a result, and how ties are broken. A single elimination ranks by round and ignores it.
+        A round robin ranks by points and then by `tiebreakers` in the order listed, and who is still tied
+        shares the rank. `HEAD_TO_HEAD` counts only the matches between the tied participants,
+        `BUCHHOLZ` the points of the opponents faced.
       required: [win, draw, loss, tiebreakers]
       properties:
         win:
@@ -754,6 +758,9 @@ components:
 
     RoundRobin:
       type: object
+      description: >-
+        Everybody plays everybody, `legs` times. A round has no match for the participant that rests when
+        their number is odd. At most 32 participants, whatever `maxParticipants` says.
       required: [type]
       properties:
         type:
@@ -768,6 +775,7 @@ components:
 
     Swiss:
       type: object
+      description: Not supported yet, a request with it gets 400
       required: [type, rounds]
       properties:
         type:
@@ -1094,6 +1102,7 @@ components:
 
     ManualResult:
       type: object
+      description: Without `winnerSide` the match is a draw, which only a round robin accepts
       required: [redScore, blueScore]
       properties:
         winnerSide:

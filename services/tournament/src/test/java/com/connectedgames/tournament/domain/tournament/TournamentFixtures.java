@@ -69,6 +69,10 @@ final class TournamentFixtures {
                 ScoringPolicy.DEFAULT);
     }
 
+    static TournamentSetup roundRobinSetup(int legs) {
+        return new TournamentSetup(GAME, 1, new RoundRobinSpec(legs), ScoringPolicy.DEFAULT);
+    }
+
     static Tournament draft() {
         return Tournament.draft(TOURNAMENT, ORGANIZATION, details(), setup(), NOW);
     }

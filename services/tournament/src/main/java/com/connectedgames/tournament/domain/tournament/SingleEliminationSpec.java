@@ -15,4 +15,9 @@ public record SingleEliminationSpec(Seeding seeding, boolean thirdPlaceMatch) im
     public TournamentFormat format() {
         return new SingleElimination(thirdPlaceMatch);
     }
+
+    @Override
+    public int maxParticipants() {
+        return SingleElimination.MAX_ENTRANTS;
+    }
 }

@@ -19,7 +19,14 @@ import com.connectedgames.tournament.domain.RegistrationId;
 import com.connectedgames.tournament.domain.TournamentId;
 import com.connectedgames.tournament.domain.TournamentMatchId;
 import com.connectedgames.tournament.domain.VenueId;
+import com.connectedgames.tournament.domain.ResultSource;
+import com.connectedgames.tournament.domain.Side;
+import com.connectedgames.tournament.domain.MatchId;
+import com.connectedgames.tournament.domain.bracket.BracketKind;
+import com.connectedgames.tournament.domain.match.Outcome;
+import com.connectedgames.tournament.domain.match.TournamentMatch;
 import com.connectedgames.tournament.domain.registration.Registration;
+import com.connectedgames.tournament.domain.tournament.RoundRobinSpec;
 import com.connectedgames.tournament.domain.tournament.Tournament;
 import com.connectedgames.tournament.domain.tournament.TournamentDetails;
 import com.connectedgames.tournament.domain.tournament.TournamentStatus;
@@ -31,7 +38,9 @@ import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_B;
 import static com.connectedgames.tournament.application.AppFixtures.draft;
 import static com.connectedgames.tournament.application.AppFixtures.open;
+import static com.connectedgames.tournament.application.AppFixtures.roundRobin;
 import static com.connectedgames.tournament.application.AppFixtures.player;
+import static com.connectedgames.tournament.application.AppFixtures.setup;
 import static com.connectedgames.tournament.application.AppFixtures.started;
 import static com.connectedgames.tournament.application.AppFixtures.withPlayers;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -302,5 +311,63 @@ public abstract class TournamentRepositoryContract {
                 Set.of(), ALL);
 
         assertThat(repository.search(search)).isEmpty();
+    }
+
+    @Test
+    void aRoundRobinComesBackWithItsLegs() {
+        Tournament tournament = roundRobin(1, ORG_A, CHESS, 2);
+
+        repository.save(tournament);
+
+        Tournament found = repository.findById(tournament.id()).orElseThrow();
+        assertThat(found).isEqualTo(tournament);
+        assertThat(found.setup().format()).isEqualTo(new RoundRobinSpec(2));
+    }
+
+    @Test
+    void aStartedRoundRobinComesBackWithItsDraws() {
+        Tournament running = started(withPlayers(roundRobin(1, ORG_A, CHESS, 2).publish(), 1, 2, 3, 4), 100);
+        List<TournamentMatch> matches = running.bracket().matches();
+        Tournament played = running
+                .recordResult(matches.get(0).id(),
+                        new Outcome(null, 2, 2, ResultSource.MANUAL, null, NOW.plusSeconds(5)), NOW.plusSeconds(5))
+                .recordResult(matches.get(1).id(),
+                        new Outcome(Side.BLUE, 0, 1, ResultSource.MATCH, new MatchId(new UUID(30, 1)),
+                                NOW.plusSeconds(6)), NOW.plusSeconds(6));
+
+        repository.save(played);
+
+        Tournament found = repository.findById(played.id()).orElseThrow();
+        assertThat(found).isEqualTo(played);
+        assertThat(found.bracket().kind()).isEqualTo(BracketKind.ROUND_ROBIN);
+        assertThat(found.bracket().matches()).hasSize(12);
+        assertThat(found.bracket().matches().get(0).outcome().isDraw()).isTrue();
+        assertThat(found.standings()).isEqualTo(played.standings());
+    }
+
+    @Test
+    void aCompletedRoundRobinComesBack() {
+        Tournament current = started(withPlayers(roundRobin(1, ORG_A, CHESS, 1).publish(), 1, 2, 3), 100);
+        for (TournamentMatch match : current.bracket().matches()) {
+            current = current.recordResult(match.id(),
+                    new Outcome(null, 1, 1, ResultSource.MANUAL, null, NOW.plusSeconds(9)), NOW.plusSeconds(9));
+        }
+
+        repository.save(current);
+
+        Tournament found = repository.findById(current.id()).orElseThrow();
+        assertThat(found).isEqualTo(current);
+        assertThat(found.status()).isEqualTo(TournamentStatus.COMPLETED);
+    }
+
+    @Test
+    void aRoundRobinCanBeRewrittenAsASingleElimination() {
+        Tournament draft = roundRobin(1, ORG_A, CHESS, 2);
+        repository.save(draft);
+        Tournament changed = draft.reconfigure(setup(CHESS));
+
+        repository.save(changed);
+
+        assertThat(repository.findById(draft.id())).contains(changed);
     }
 }

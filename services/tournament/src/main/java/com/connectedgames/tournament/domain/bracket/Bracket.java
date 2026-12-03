@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+import com.connectedgames.tournament.domain.ParticipantId;
 import com.connectedgames.tournament.domain.ResultSource;
 import com.connectedgames.tournament.domain.TournamentMatchId;
 import com.connectedgames.tournament.domain.match.Advance;
@@ -17,25 +18,40 @@ import com.connectedgames.tournament.domain.match.Outcome;
 import com.connectedgames.tournament.domain.match.TournamentMatch;
 import com.connectedgames.tournament.domain.match.TournamentMatchStatus;
 
-public record Bracket(List<TournamentMatch> matches) {
-    public Bracket{
-        Objects.requireNonNull(matches,"matches");
-        matches=List.copyOf(matches);
-        if(matches.isEmpty()){
+public record Bracket(List<TournamentMatch> matches, BracketKind kind) {
+
+    public Bracket(List<TournamentMatch> matches) {
+        this(matches, BracketKind.ELIMINATION);
+    }
+
+    public Bracket {
+        Objects.requireNonNull(matches, "matches");
+        Objects.requireNonNull(kind, "kind");
+        matches = List.copyOf(matches);
+        if (matches.isEmpty()) {
             throw new IllegalArgumentException("A bracket has at least one match");
         }
-        Set<TournamentMatchId> ids=new HashSet<>();
-        for(TournamentMatch match : matches){
-            if(!ids.add(match.id())){
+        Set<TournamentMatchId> ids = new HashSet<>();
+        for (TournamentMatch match : matches) {
+            if (!ids.add(match.id())) {
                 throw new IllegalArgumentException("A match is in the bracket twice");
             }
-            if(match.outcome()!=null && match.outcome().isDraw()){
+        }
+        switch (kind) {
+            case ELIMINATION -> checkElimination(matches, ids);
+            case ROUND_ROBIN -> checkRoundRobin(matches);
+        }
+    }
+
+    private static void checkElimination(List<TournamentMatch> matches, Set<TournamentMatchId> ids) {
+        for (TournamentMatch match : matches) {
+            if (match.outcome() != null && match.outcome().isDraw()) {
                 throw new IllegalArgumentException("A single elimination has no draws");
             }
         }
-        Set<Advance> targets=new HashSet<>();
-        for(TournamentMatch match : matches){
-            for(Advance advance:advancesOf(match)){
+        Set<Advance> targets = new HashSet<>();
+        for (TournamentMatch match : matches) {
+            for (Advance advance : advancesOf(match)) {
                 if (!ids.contains(advance.matchId())) {
                     throw new IllegalArgumentException("A match advances to a match that is not in the bracket");
                 }
@@ -48,21 +64,40 @@ public record Bracket(List<TournamentMatch> matches) {
             }
         }
         int last = matches.stream().mapToInt(TournamentMatch::round).max().getAsInt();
-        if(matches.stream().filter(match -> match.round() == last && !match.thirdPlace()).count()!=1){
+        if (matches.stream().filter(match -> match.round() == last && !match.thirdPlace()).count() != 1) {
             throw new IllegalArgumentException("A bracket has exactly one final");
         }
-        if(matches.stream().filter(TournamentMatch::thirdPlace).count() > 1){
+        if (matches.stream().filter(TournamentMatch::thirdPlace).count() > 1) {
             throw new IllegalArgumentException("A bracket has at most one match for the third place");
         }
     }
-    public Optional<TournamentMatch> find(TournamentMatchId id){
+
+    private static void checkRoundRobin(List<TournamentMatch> matches) {
+        Map<Integer, Set<ParticipantId>> playing = new HashMap<>();
+        for (TournamentMatch match : matches) {
+            if (match.red() == null || match.blue() == null) {
+                throw new IllegalArgumentException("A round robin match has both participants");
+            }
+            if (match.thirdPlace() || match.winnerGoesTo() != null || match.loserGoesTo() != null) {
+                throw new IllegalArgumentException("A round robin has no advances and no third place");
+            }
+            Set<ParticipantId> inRound = playing.computeIfAbsent(match.round(), round -> new HashSet<>());
+            if (!inRound.add(match.red().id()) || !inRound.add(match.blue().id())) {
+                throw new IllegalArgumentException("A participant plays twice in the same round");
+            }
+        }
+    }
+
+    public Optional<TournamentMatch> find(TournamentMatchId id) {
         return matches.stream().filter(match -> match.id().equals(id)).findFirst();
     }
+
     public int rounds() {
         return matches.stream().mapToInt(TournamentMatch::round).max().getAsInt();
     }
 
     public TournamentMatch finalMatch() {
+        requireElimination();
         return matches.stream()
                 .filter(match -> match.round() == rounds() && !match.thirdPlace())
                 .findFirst()
@@ -78,18 +113,21 @@ public record Bracket(List<TournamentMatch> matches) {
     }
 
     public boolean isComplete() {
+        if (kind == BracketKind.ROUND_ROBIN) {
+            return matches.stream().allMatch(match -> match.status() == TournamentMatchStatus.COMPLETED);
+        }
         return finalMatch().status() == TournamentMatchStatus.COMPLETED
                 && thirdPlaceMatch().map(match -> match.status() == TournamentMatchStatus.COMPLETED).orElse(true);
     }
 
-    public Bracket recordResult(TournamentMatchId id, Outcome outcome){
-        Objects.requireNonNull(id,"id");
-        Objects.requireNonNull(outcome,"outcome");
-        TournamentMatch match=find(id).orElseThrow(() -> new UnknownTournamentMatchException(id));
-        if(outcome.source()==ResultSource.BYE){
+    public Bracket recordResult(TournamentMatchId id, Outcome outcome) {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(outcome, "outcome");
+        TournamentMatch match = find(id).orElseThrow(() -> new UnknownTournamentMatchException(id));
+        if (outcome.source() == ResultSource.BYE) {
             throw new IllegalArgumentException("A bye is given by the bracket, it cannot be recorded");
         }
-        if(outcome.isDraw()){
+        if (kind == BracketKind.ELIMINATION && outcome.isDraw()) {
             throw new IllegalArgumentException("A single elimination does not accept a draw");
         }
         Outcome current = match.outcome();
@@ -110,19 +148,29 @@ public record Bracket(List<TournamentMatch> matches) {
         }
         return apply(match, outcome);
     }
-    private Bracket apply(TournamentMatch match,Outcome outcome){
-        Entrant winner=match.entrantOn(outcome.winnerSide());
-        Entrant loser=match.entrantOn(outcome.winnerSide().opposite());
-        Map<TournamentMatchId,TournamentMatch> updated=new HashMap<>();
+
+    private void requireElimination() {
+        if (kind != BracketKind.ELIMINATION) {
+            throw new IllegalStateException("Only a single elimination has a final");
+        }
+    }
+
+    private Bracket apply(TournamentMatch match, Outcome outcome) {
+        Map<TournamentMatchId, TournamentMatch> updated = new HashMap<>();
         updated.put(match.id(), match.withOutcome(outcome));
-        move(updated, match.winnerGoesTo(), winner);
-        move(updated, match.loserGoesTo(), loser);
+        if (kind == BracketKind.ELIMINATION) {
+            Entrant winner = match.entrantOn(outcome.winnerSide());
+            Entrant loser = match.entrantOn(outcome.winnerSide().opposite());
+            move(updated, match.winnerGoesTo(), winner);
+            move(updated, match.loserGoesTo(), loser);
+        }
         List<TournamentMatch> result = new ArrayList<>();
         for (TournamentMatch each : matches) {
             result.add(updated.getOrDefault(each.id(), each));
         }
-        return new Bracket(result);
+        return new Bracket(result, kind);
     }
+
     private void move(Map<TournamentMatchId, TournamentMatch> updated, Advance advance, Entrant entrant) {
         if (advance == null) {
             return;
@@ -156,14 +204,3 @@ public record Bracket(List<TournamentMatch> matches) {
         return advances;
     }
 }
-
-
-
-
-
-
-
-
-
-
-
