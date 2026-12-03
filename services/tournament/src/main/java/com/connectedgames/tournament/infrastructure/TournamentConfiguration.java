@@ -7,9 +7,11 @@ import java.util.random.RandomGenerator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.client.RestClient;
 
+import java.time.Duration;
 import com.connectedgames.tournament.adapters.out.catalog.CatalogGameTypes;
 import com.connectedgames.tournament.application.ApplyMatchCompletedService;
 import com.connectedgames.tournament.application.ManageRegistrationsService;
@@ -22,14 +24,16 @@ import com.connectedgames.tournament.application.port.in.ManageTournamentUseCase
 import com.connectedgames.tournament.application.port.in.QueryTournamentsUseCase;
 import com.connectedgames.tournament.application.port.in.RecordResultUseCase;
 import com.connectedgames.tournament.application.port.out.GameTypeCatalog;
+import com.connectedgames.tournament.application.port.out.IdempotencyRecords;
 import com.connectedgames.tournament.application.port.out.TournamentRepository;
 
 @Configuration
+@EnableScheduling
 class TournamentConfiguration {
 
     @Bean
     Clock clock() {
-        return Clock.systemUTC();
+        return Clock.tick(Clock.systemUTC(),Duration.ofNanos(1_000));
     }
 
     @Bean
@@ -39,18 +43,25 @@ class TournamentConfiguration {
 
     @Bean
     ManageTournamentUseCase manageTournament(TournamentRepository tournaments, GameTypeCatalog gameTypes,
-                                             Clock clock, PlatformTransactionManager transactions) {
+                                             Clock clock, IdempotencyRecords records,
+                                             PlatformTransactionManager transactions) {
         return TransactionalUseCases.write(ManageTournamentUseCase.class,
                 new ManageTournamentService(tournaments, gameTypes, clock, UUID::randomUUID,
-                        RandomGenerator.getDefault()),
+                        RandomGenerator.getDefault(), records),
                 transactions);
     }
 
     @Bean
     ManageRegistrationsUseCase manageRegistrations(TournamentRepository tournaments, Clock clock,
+                                                   IdempotencyRecords records,
                                                    PlatformTransactionManager transactions) {
         return TransactionalUseCases.write(ManageRegistrationsUseCase.class,
-                new ManageRegistrationsService(tournaments, clock, UUID::randomUUID), transactions);
+                new ManageRegistrationsService(tournaments, clock, UUID::randomUUID, records), transactions);
+    }
+
+    @Bean
+    IdempotencyPurge idempotencyPurge(IdempotencyRecords records, Clock clock) {
+        return new IdempotencyPurge(records, clock);
     }
 
     @Bean

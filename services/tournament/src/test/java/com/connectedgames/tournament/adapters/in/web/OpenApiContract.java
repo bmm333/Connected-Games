@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -35,6 +36,30 @@ final class OpenApiContract {
         } catch (IOException e) {
             throw new IllegalStateException("The contract is not readable from " + Path.of("").toAbsolutePath(), e);
         }
+    }
+
+    boolean declares(String method, String path, int status) {
+        return map(map(map(map(root.get("paths")).get(path)).get(method)).get("responses"))
+                .containsKey(String.valueOf(status));
+    }
+
+    Optional<Boolean> headerRequired(String method, String path, String name) {
+        Object parameters = map(map(map(root.get("paths")).get(path)).get(method)).get("parameters");
+        if (!(parameters instanceof List<?> list)) {
+            return Optional.empty();
+        }
+        return list.stream()
+                .map(parameter -> resolve(map(parameter)))
+                .filter(parameter -> "header".equals(parameter.get("in")) && name.equals(parameter.get("name")))
+                .findFirst()
+                .map(parameter -> Boolean.TRUE.equals(parameter.get("required")));
+    }
+
+    boolean declaresResponseHeader(String method, String path, int status, String name) {
+        Object response = map(map(map(map(root.get("paths")).get(path)).get(method)).get("responses"))
+                .get(String.valueOf(status));
+        Object headers = map(response).get("headers");
+        return headers != null && map(headers).containsKey(name);
     }
 
     List<String> validateResponse(String method, String path, int status, String body) {

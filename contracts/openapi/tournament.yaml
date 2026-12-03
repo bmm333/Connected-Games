@@ -115,6 +115,9 @@ paths:
       description: >-
         Manager of `organizationId`. The game type must exist in the catalog: `participantKind` and
         `squadSize` come from it. Nothing is visible to players until the tournament is published.
+
+        With the same `Idempotency-Key` a repeated call returns the tournament of the first one, as it is
+        now. If that tournament was deleted in the meantime the answer is 404.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -139,8 +142,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/IdempotencyKeyReused'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /tournaments/{tournamentId}:
     parameters:
@@ -191,6 +198,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
     delete:
       tags: [Tournaments]
       operationId: deleteTournament
@@ -330,10 +339,11 @@ paths:
         one of them; a manager can register any squad. A player is in at most one registration of a
         tournament.
 
-        With the same `Idempotency-Key` a repeated call returns the registration of the first one.
-        Without it, a player already registered gets 409.
+        With the same `Idempotency-Key` a repeated call returns the registration of the first one, as it
+        is now. If that registration was withdrawn in the meantime the answer is 404. Without the header,
+        a player already registered gets 409.
       parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -601,7 +611,17 @@ components:
       description: >-
         A UUID the client makes up for each action and sends again if it does not know whether the call
         arrived. The same key with the same body, within 24 hours, gets the response of the first call.
-        The same key with another body gets 422.
+        The same key with another body gets 422. A call that fails does not use the key.
+      schema:
+        type: string
+        format: uuid
+    OptionalIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: >-
+        Same as the required one. Without it the call is not repeatable: a second call registers again, or
+        gets 409 when the player is already registered.
       schema:
         type: string
         format: uuid
@@ -643,6 +663,12 @@ components:
             $ref: '#/components/schemas/Problem'
     IdempotencyKeyReused:
       description: The Idempotency-Key was already used with a different body
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ServiceUnavailable:
+      description: The catalog did not answer, so the game type cannot be checked. Try again later
       content:
         application/problem+json:
           schema:
