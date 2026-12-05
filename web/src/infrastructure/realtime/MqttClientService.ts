@@ -52,11 +52,9 @@ function encodePayload(payload: MqttPayload): string {
 export function createMqttClientService(): MqttClientService {
   let client: MqttClient | null = null
   let connectionAttempt: Promise<void> | null = null
-  let connectionStatus: MqttConnectionStatus = 'offline'
   const handlers = new Map<string, Set<MessageHandler>>()
   const connectionStateHandlers = new Set<(status: MqttConnectionStatus) => void>()
   const emitConnectionState = (status: MqttConnectionStatus) => {
-    connectionStatus = status
     connectionStateHandlers.forEach((handler) => handler(status))
   }
   const pendingPublishes: Array<{
@@ -105,13 +103,13 @@ export function createMqttClientService(): MqttClientService {
         flushPending()
       })
       mqttClient.on('reconnect', () => {
-        if (client === mqttClient && connectionStatus !== 'error') emitConnectionState('reconnecting')
+        if (client === mqttClient) emitConnectionState('reconnecting')
       })
       mqttClient.on('offline', () => {
-        if (client === mqttClient && connectionStatus !== 'error') emitConnectionState('offline')
+        if (client === mqttClient) emitConnectionState('offline')
       })
       mqttClient.on('close', () => {
-        if (client === mqttClient && connectionStatus !== 'error') emitConnectionState('offline')
+        if (client === mqttClient) emitConnectionState('offline')
       })
       mqttClient.on('error', () => {
         if (client === mqttClient) emitConnectionState('error')
@@ -193,8 +191,13 @@ export function createMqttClientService(): MqttClientService {
       handlers.set(topic, topicHandlers)
       await new Promise<void>((resolve, reject) => {
         client?.subscribe(topic, { qos: 1 }, (error) => {
-          if (error) reject(error)
-          else resolve()
+          if (!error) {
+            resolve()
+            return
+          }
+          topicHandlers.delete(handler)
+          if (topicHandlers.size === 0) handlers.delete(topic)
+          reject(error)
         })
       })
       return {

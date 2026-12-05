@@ -1,13 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import type { Match, MatchRestClient, MatchSseClient, MatchStreamStatus } from '@domain/simulator'
+import type { Match, MatchMqttClient, MatchRestClient, MatchStreamStatus } from '@domain/simulator'
 import { Badge, Card, ThemeToggle } from '@ui'
+import { useNetworkStatus } from '@shared/offline/useNetworkStatus'
 
-type MatchService = MatchRestClient & MatchSseClient
-
-export function LiveDisplayView({ matches }: { matches: MatchService }) {
+export function LiveDisplayView({
+  matches,
+  matchDisplay,
+}: {
+  matches: MatchRestClient
+  matchDisplay: MatchMqttClient
+}) {
   const [searchParams] = useSearchParams()
   const tableId = searchParams.get('tableId') ?? ''
+  const networkOnline = useNetworkStatus()
   const [snapshot, setSnapshot] = useState<{
     tableId: string
     match?: Match
@@ -21,81 +27,103 @@ export function LiveDisplayView({ matches }: { matches: MatchService }) {
 
   useEffect(() => {
     let cancelled = false
-    let streamUpdated = false
-    if (!tableId) return
-
     let unsubscribe: (() => void) | undefined
-    void Promise.resolve()
-      .then(() => matches.subscribe(
-        tableId,
+    let subscribedMatchId: string | undefined
+    let lastConnectionStatus: MatchStreamStatus | undefined
+    let hasConnected = false
+    let eventRevision = 0
+
+    function stopDisplaySubscription() {
+      unsubscribe?.()
+      unsubscribe = undefined
+      subscribedMatchId = undefined
+    }
+
+    function subscribeToMatch(currentMatch: Match) {
+      if (subscribedMatchId === currentMatch.id) return
+      stopDisplaySubscription()
+      subscribedMatchId = currentMatch.id
+      unsubscribe = matchDisplay.subscribe(
+        currentMatch,
         (nextMatch) => {
-          streamUpdated = true
-          if (!cancelled) {
-            setSnapshot((current) => ({
-              tableId,
-              match: nextMatch,
-              loading: current.tableId !== tableId || current.loading,
-            }))
-          }
+          eventRevision += 1
+          if (!cancelled) setSnapshot({ tableId, match: nextMatch, loading: false })
         },
         (status) => {
-          if (!cancelled) setStreamStatus({ tableId, status })
+          if (cancelled) return
+          setStreamStatus({ tableId, status })
+          if (status === 'connected' && hasConnected && lastConnectionStatus !== 'connected') {
+            const revisionAtRefresh = eventRevision
+            void matches.getCurrentMatch(tableId)
+              .then((latestMatch) => {
+                if (cancelled || revisionAtRefresh !== eventRevision) return
+                if (latestMatch) {
+                  setSnapshot({ tableId, match: latestMatch, loading: false })
+                  subscribeToMatch(latestMatch)
+                } else {
+                  setSnapshot({ tableId, loading: false })
+                  stopDisplaySubscription()
+                }
+              })
+              .catch((reason: unknown) => {
+                if (!cancelled) {
+                  setSnapshot((current) => ({
+                    ...current,
+                    error: reason instanceof Error
+                      ? reason.message
+                      : 'Impossibile aggiornare la partita dopo la riconnessione',
+                  }))
+                }
+              })
+          }
+          if (status === 'connected') hasConnected = true
+          lastConnectionStatus = status
         },
-      ))
-      .then((dispose) => {
-        if (cancelled) dispose()
-        else unsubscribe = dispose
+      )
+    }
+
+    if (!tableId) return
+
+    void matches.getCurrentMatch(tableId)
+      .then((currentMatch) => {
+        if (cancelled) return
+        setSnapshot({ tableId, match: currentMatch, loading: false })
+        if (!currentMatch) {
+          setStreamStatus({ tableId, status: 'disconnected' })
+          return
+        }
+        subscribeToMatch(currentMatch)
       })
       .catch((reason: unknown) => {
         if (!cancelled) {
           setSnapshot({
             tableId,
             loading: false,
-            error: reason instanceof Error ? reason.message : 'Connessione live non riuscita',
-          })
-        }
-      })
-
-    void matches.getCurrentMatch(tableId)
-      .then((currentMatch) => {
-        if (!cancelled) {
-          setSnapshot((current) => ({
-            tableId,
-            match: streamUpdated && current.tableId === tableId
-              ? current.match
-              : currentMatch,
-            loading: false,
-            ...(current.error ? { error: current.error } : {}),
-          }))
-        }
-      })
-      .catch((reason: unknown) => {
-        if (!cancelled) {
-          setSnapshot((current) => ({
-            tableId,
-            match: current.tableId === tableId ? current.match : undefined,
-            loading: false,
             error: reason instanceof Error ? reason.message : 'Impossibile caricare la partita',
-          }))
+          })
+          setStreamStatus({ tableId, status: 'error' })
         }
       })
 
     return () => {
       cancelled = true
-      unsubscribe?.()
+      stopDisplaySubscription()
     }
-  }, [matches, tableId])
+  }, [matchDisplay, matches, tableId])
 
   const loading = Boolean(tableId) && (
     snapshot.tableId !== tableId || snapshot.loading
   )
   const match = snapshot.tableId === tableId ? snapshot.match : undefined
   const error = snapshot.tableId === tableId ? snapshot.error : undefined
-  const connection = streamStatus.tableId === tableId
-    ? streamStatus.status
-    : tableId ? 'connecting' : 'disconnected'
+  const connection = !networkOnline
+    ? 'disconnected'
+    : streamStatus.tableId === tableId
+      ? streamStatus.status
+      : tableId ? 'connecting' : 'disconnected'
   const final = match?.status === 'COMPLETED' || match?.status === 'CANCELLED'
-  const offline = connection !== 'connected'
+  const offline = !networkOnline || connection === 'error' ||
+    Boolean(match && connection !== 'connected')
   const red = match?.sides.find((side) => side.side === 'RED')
   const blue = match?.sides.find((side) => side.side === 'BLUE')
 
@@ -110,7 +138,21 @@ export function LiveDisplayView({ matches }: { matches: MatchService }) {
         </div>
         <div className="flex items-center gap-3">
           <Badge tone={offline ? 'warning' : final ? 'neutral' : 'success'}>
-            {connection === 'connecting' ? 'Connessione…' : connection === 'retrying' ? 'Riconnessione…' : connection === 'error' ? 'Errore stream' : connection === 'disconnected' ? 'Disconnesso' : final ? 'Terminata' : 'LIVE'}
+            {!networkOnline
+              ? 'Offline'
+              : error
+                ? 'Errore snapshot'
+              : !match && !loading && !error
+                ? 'In attesa'
+                : connection === 'connecting'
+                  ? 'Connessione…'
+                  : connection === 'retrying'
+                    ? 'Riconnessione…'
+                    : connection === 'error'
+                      ? 'Errore MQTT'
+                      : connection === 'disconnected'
+                        ? 'Disconnesso'
+                        : final ? 'Terminata' : 'LIVE'}
           </Badge>
           <ThemeToggle />
         </div>

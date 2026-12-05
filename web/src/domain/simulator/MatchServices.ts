@@ -19,9 +19,18 @@ export interface MatchSseClient {
   ): () => void
 }
 
+export interface MatchMqttClient {
+  subscribe(
+    match: Match,
+    onMatch: (match: Match) => void,
+    onStatus: (status: MatchStreamStatus) => void,
+  ): () => void
+}
+
 export interface CommunicationServices {
   readonly catalog: SimulatorCatalogRepository
   readonly matches: MatchRestClient & MatchSseClient
+  readonly matchDisplay: MatchMqttClient
   readonly matchEvents: MatchEventPublisher
   readonly stats: StatsRepository
   readonly tournaments: TournamentRepository

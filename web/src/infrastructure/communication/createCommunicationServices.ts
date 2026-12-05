@@ -6,6 +6,7 @@ import { createTournamentRepository } from '@infrastructure/api/TournamentReposi
 import { createMockCommunicationServices } from '@infrastructure/mock/MockCommunicationServices'
 import { createMqttClientService } from '@infrastructure/realtime/MqttClientService'
 import { createMqttMatchEventPublisher } from '@infrastructure/realtime/MqttMatchEventPublisher'
+import { createMqttMatchDisplayClient } from '@infrastructure/realtime/MqttMatchDisplayClient'
 import { createMatchSseClient } from '@infrastructure/realtime/MatchSseClient'
 import {
   apiUrl,
@@ -28,10 +29,14 @@ export function createCommunicationServices(
 
   const mqttUrl = config.mqttUrl
   const mqttClient = createMqttClientService()
-  const matchEvents = createMqttMatchEventPublisher(mqttClient, {
+  const mqttConnection = {
     url: mqttUrl ?? '',
     clientId: `connected-games-${createUuidV7()}`,
+  }
+  const matchEvents = createMqttMatchEventPublisher(mqttClient, {
+    ...mqttConnection,
   })
+  const matchDisplay = createMqttMatchDisplayClient(mqttClient, mqttConnection)
   const retryingFetch = createRetryingFetch({ fetcher: authenticatedFetch })
 
   return {
@@ -44,6 +49,7 @@ export function createCommunicationServices(
       ...createMatchRestClient(config.apiBaseUrl, retryingFetch),
       ...createMatchSseClient(config.sseUrl ?? config.apiBaseUrl, authenticatedFetch),
     },
+    matchDisplay,
     stats: createStatsRepository(
       apiUrl(config.apiBaseUrl, communicationRoutes.stats),
       retryingFetch,
