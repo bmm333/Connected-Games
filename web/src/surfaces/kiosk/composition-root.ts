@@ -7,16 +7,15 @@ import {
 import { createAuthDependencies } from '@surfaces/shared/auth-dependencies'
 import { createCommunicationServices } from '@infrastructure/communication/createCommunicationServices'
 import { createSessionAuthenticatedFetch } from '@infrastructure/communication/createSessionAuthenticatedFetch'
-import type { MatchRestClient, MatchSseClient } from '@domain/simulator'
+import type { MatchMqttClient, MatchRestClient } from '@domain/simulator'
 import type { StatsRepository } from '@domain/stats/StatsRepository'
-
-type KioskMatchService = MatchRestClient & MatchSseClient
 
 export interface KioskDependencies {
   storage: KeyValueStoreUseCases
   queryPersister: ReturnType<typeof createPlatformQueryPersister>
   auth: ReturnType<typeof createAuthDependencies>
-  matches: KioskMatchService
+  matches: MatchRestClient
+  matchDisplay: MatchMqttClient
   stats: StatsRepository
 }
 
@@ -35,6 +34,7 @@ export function createKioskDependencies(): KioskDependencies {
     ),
     auth: createAuthDependencies(platformStore),
     matches: communication.matches,
+    matchDisplay: communication.matchDisplay,
     stats: communication.stats,
   }
 }

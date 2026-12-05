@@ -1,5 +1,32 @@
 import type { Match, MatchCompleted, MatchStarted } from '@domain/simulator'
 
+export type MatchDisplayEvent =
+  | (MatchDisplayEventEnvelope & {
+    readonly type: 'MatchStarted'
+    readonly payload: MatchStarted
+  })
+  | (MatchDisplayEventEnvelope & {
+    readonly type: 'GoalScored'
+    readonly payload: { readonly side: 'RED' | 'BLUE' }
+  })
+  | (MatchDisplayEventEnvelope & {
+    readonly type: 'MatchEnded'
+    readonly payload: {
+      readonly reason: 'SCORE_REACHED' | 'TIME_EXPIRED' | 'CANCELLED'
+      readonly finalScore: readonly { readonly side: 'RED' | 'BLUE'; readonly score: number }[]
+      readonly winnerSide?: 'RED' | 'BLUE'
+    }
+  })
+
+interface MatchDisplayEventEnvelope {
+  readonly eventId: string
+  readonly venueId: string
+  readonly tableId: string
+  readonly matchId: string
+  readonly seq: number
+  readonly occurredAt: string
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
@@ -20,6 +47,101 @@ function isDateTime(value: unknown): value is string {
 function parseStringField(value: unknown, field: string): string {
   if (!isString(value)) throw new Error(`Invalid MQTT payload: ${field} must be a string`)
   return value
+}
+
+function parseUuidField(value: unknown, field: string): string {
+  if (!isUuid(value)) throw new Error(`Invalid match event payload: ${field} must be a UUID`)
+  return value
+}
+
+function parseMatchDisplayEnvelope(value: Record<string, unknown>): MatchDisplayEventEnvelope {
+  if (!isString(value.tenantId) ||
+    !Number.isInteger(value.seq) || (value.seq as number) < 1 ||
+    !isDateTime(value.occurredAt) ||
+    !['CAMERA', 'IR', 'BUTTON', 'EMULATED'].includes(String(value.source))) {
+    throw new Error('Invalid match event payload: invalid event envelope')
+  }
+  return {
+    eventId: parseUuidField(value.eventId, 'eventId'),
+    venueId: parseUuidField(value.venueId, 'venueId'),
+    tableId: parseUuidField(value.tableId, 'tableId'),
+    matchId: parseUuidField(value.matchId, 'matchId'),
+    seq: value.seq as number,
+    occurredAt: value.occurredAt,
+  }
+}
+
+export function parseMatchDisplayEvent(payload: unknown): MatchDisplayEvent {
+  const value = parseJsonObject(payload)
+  const envelope = parseMatchDisplayEnvelope(value)
+
+  if (value.type === 'MatchStarted') {
+    return {
+      ...envelope,
+      type: 'MatchStarted',
+      payload: parseMatchStarted(value),
+    }
+  }
+
+  const eventPayload = parseJsonObject(value.payload)
+  if (value.type === 'GoalScored') {
+    if (eventPayload.side !== 'RED' && eventPayload.side !== 'BLUE') {
+      throw new Error('Invalid GoalScored payload: side must be RED or BLUE')
+    }
+    if (Object.keys(eventPayload).length !== 1) {
+      throw new Error('Invalid GoalScored payload: unexpected fields')
+    }
+    return {
+      ...envelope,
+      type: 'GoalScored',
+      payload: { side: eventPayload.side },
+    }
+  }
+
+  if (value.type === 'MatchEnded') {
+    const reason = eventPayload.reason
+    const finalScore = eventPayload.finalScore
+    if (reason !== 'SCORE_REACHED' && reason !== 'TIME_EXPIRED' && reason !== 'CANCELLED') {
+      throw new Error('Invalid MatchEnded payload: invalid reason')
+    }
+    if (!Array.isArray(finalScore) || finalScore.length !== 2 ||
+      !finalScore.every((side) =>
+        isRecord(side) &&
+        (side.side === 'RED' || side.side === 'BLUE') &&
+        Number.isInteger(side.score) &&
+        (side.score as number) >= 0 &&
+        Object.keys(side).length === 2,
+      ) ||
+      finalScore[0].side === finalScore[1].side) {
+      throw new Error('Invalid MatchEnded payload: invalid finalScore')
+    }
+    if (eventPayload.winnerSide !== undefined &&
+      eventPayload.winnerSide !== 'RED' &&
+      eventPayload.winnerSide !== 'BLUE') {
+      throw new Error('Invalid MatchEnded payload: invalid winnerSide')
+    }
+    if (Object.keys(eventPayload).some((field) =>
+      field !== 'reason' && field !== 'finalScore' && field !== 'winnerSide',
+    )) {
+      throw new Error('Invalid MatchEnded payload: unexpected fields')
+    }
+    return {
+      ...envelope,
+      type: 'MatchEnded',
+      payload: {
+        reason,
+        finalScore: finalScore.map((side) => ({
+          side: side.side as 'RED' | 'BLUE',
+          score: side.score as number,
+        })),
+        ...(eventPayload.winnerSide === 'RED' || eventPayload.winnerSide === 'BLUE'
+          ? { winnerSide: eventPayload.winnerSide }
+          : {}),
+      },
+    }
+  }
+
+  throw new Error('Invalid match event payload: unknown event type')
 }
 
 export function parseJsonObject(payload: unknown): Record<string, unknown> {
