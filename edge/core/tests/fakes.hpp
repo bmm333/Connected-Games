@@ -1,0 +1,61 @@
+#pragma once
+
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "cg/core/match.hpp"
+#include "cg/core/ports.hpp"
+
+namespace cg::test {
+
+inline Instant at(long long millis) {
+    return Instant{std::chrono::milliseconds{millis}};
+}
+
+inline TableRef tableRef(const std::string& table = "table-1") {
+    return TableRef{TenantId{"tenant-1"}, VenueId{"venue-1"}, TableId{table}};
+}
+
+inline Game game(int pointsToWin = 3) {
+    return Game{GameTypeId{"foosball"}, GameMode::Team, pointsToWin,
+                Player{"squad-r", "Rossi"}, Player{std::nullopt, "Blu"},
+                TournamentMatchId{"tm-7"}};
+}
+
+struct Stamps {
+    int count = 0;
+
+    Stamper stamper() {
+        return [this] {
+            ++count;
+            return Stamp{EventId{"event-" + std::to_string(count)}, at(1000 * count)};
+        };
+    }
+};
+
+struct FakeClock : Clock {
+    Instant time = at(5000);
+
+    Instant now() override { return time; }
+};
+
+struct SequenceIds : IdGenerator {
+    int count = 0;
+
+    std::string next() override { return "id-" + std::to_string(++count); }
+};
+
+struct FakeOutbox : Outbox {
+    std::vector<std::vector<Event>> batches;
+    bool broken = false;
+
+    void append(const std::vector<Event>& events) override {
+        if (broken) {
+            throw std::runtime_error("disk full");
+        }
+        batches.push_back(events);
+    }
+};
+
+}

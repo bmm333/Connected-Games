@@ -1,0 +1,54 @@
+#include "cg/core/match_service.hpp"
+
+namespace cg{
+MatchService::MatchService(Outbox& outbox,Clock& clock,IdGenerator& ids) : outbox_(outbox), clock_(clock), ids_(ids) {}
+
+MatchId MatchService::start(const TableRef& table,const Game& game,Source source){
+    if(matches_.contains(table.table)){
+        throw TableBusy();
+    }
+    MatchId id{ids_.next()};
+    auto [match,started] = Match::start(id,table,game,source,stamper());
+    outbox_.append({started});
+    matches_.emplace(table.table,std::move(match));
+    return id;
+}
+
+Score MatchService::goal(const TableId& table,Side side,Source source){
+    Match next= active(table);
+    const auto events = next.goal(side,source,stamper());
+    return commit(table,std::move(next),events);
+}
+Score MatchService::end(const TableId& table, EndReason reason, Source source) {
+    Match next = active(table);
+    const std::vector<Event> events{next.end(reason, source, stamper())};
+    return commit(table, std::move(next), events);
+}
+
+const Match* MatchService::current(const TableId& table) const {
+    const auto found = matches_.find(table);
+    return found == matches_.end() ? nullptr : &found->second;
+}
+
+const Match& MatchService::active(const TableId& table) const {
+    const Match* match = current(table);
+    if(match==nullptr){
+        throw NoActiveMatch();
+    }
+    return *match;
+}
+Score MatchService::commit(const TableId& table, Match next, const std::vector<Event>& events) {
+    outbox_.append(events);
+    const Score score = next.score();
+    if (next.closed()) {
+        matches_.erase(table);
+    } else {
+        matches_.at(table) = std::move(next);
+    }
+    return score;
+}
+Stamper MatchService::stamper() {
+    return [this] { return Stamp{EventId{ids_.next()}, clock_.now()}; };
+}
+
+}

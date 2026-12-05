@@ -1,0 +1,53 @@
+name: Edge CI
+
+on:
+  pull_request:
+    paths:
+      - "edge/**"
+      - ".github/workflows/edge-ci.yml"
+  push:
+    branches: [develop, main]
+    paths:
+      - "edge/**"
+      - ".github/workflows/edge-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and Test Edge (${{ matrix.preset }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [dev,asan]
+    defaults:
+      run:
+        working-directory: edge
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Ninja and vcpkg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          git clone https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
+          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
