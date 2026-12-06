@@ -1,0 +1,6 @@
+find_package(GTest CONFIG REQUIRED)
+include(GoogleTest)
+
+add_executable(hub_statistics_tests statistics_screen_test.cpp)
+target_link_libraries(hub_statistics_tests PRIVATE hub_statistics GTest::gtest_main)
+gtest_discover_tests(hub_statistics_tests)
