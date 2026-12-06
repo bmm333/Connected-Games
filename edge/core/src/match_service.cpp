@@ -1,7 +1,12 @@
 #include "cg/core/match_service.hpp"
 
 namespace cg{
-MatchService::MatchService(Outbox& outbox,Clock& clock,IdGenerator& ids) : outbox_(outbox), clock_(clock), ids_(ids) {}
+MatchService::MatchService(Outbox& outbox,Clock& clock,IdGenerator& ids) : outbox_(outbox), clock_(clock), ids_(ids) {
+    for(const auto& history : outbox_.openMatches()){
+        Match match= Match::replay(history);
+        matches_.insert_or_assign(history.front().table.table,std::move(match));
+    }
+}
 
 MatchId MatchService::start(const TableRef& table,const Game& game,Source source){
     if(matches_.contains(table.table)){
