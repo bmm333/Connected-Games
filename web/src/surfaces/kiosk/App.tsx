@@ -15,7 +15,6 @@ export function App() {
       <ThemeProvider>
         <KioskRouter
           matches={dependencies.matches}
-          matchDisplay={dependencies.matchDisplay}
           stats={dependencies.stats}
         />
       </ThemeProvider>

@@ -1,12 +1,7 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import type {
-  Match,
-  MatchMqttClient,
-  MatchRestClient,
-  MatchStreamStatus,
-} from '@domain/simulator'
+import type { Match, MatchSseClient, MatchStreamStatus } from '@domain/simulator'
 import { ThemeProvider } from '@ui'
 import { LiveDisplayView } from './LiveDisplayView'
 
@@ -26,16 +21,41 @@ const match: Match = {
   startedAt: '2026-11-25T18:00:00.000Z',
 }
 
+function createStream() {
+  let updateMatch: ((value: Match) => void) | undefined
+  let updateStatus: ((status: MatchStreamStatus) => void) | undefined
+  const matches: MatchSseClient = {
+    subscribe: vi.fn((
+      _tableId: string,
+      onMatch: (value: Match) => void,
+      onStatus: (status: MatchStreamStatus) => void,
+    ) => {
+      updateMatch = onMatch
+      updateStatus = onStatus
+      onStatus('connecting')
+      return vi.fn()
+    }),
+  }
+  return {
+    matches,
+    emitMatch(value: Match) {
+      act(() => updateMatch?.(value))
+    },
+    emitStatus(status: MatchStreamStatus) {
+      act(() => updateStatus?.(status))
+    },
+  }
+}
+
 function renderLiveDisplay(
-  matches: MatchRestClient,
-  matchDisplay: MatchMqttClient,
+  matches: MatchSseClient,
   initialEntry = `/?tableId=${tableId}`,
 ) {
   return render(
     <ThemeProvider>
       <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
-          <Route path="/" element={<LiveDisplayView matches={matches} matchDisplay={matchDisplay} />} />
+          <Route path="/" element={<LiveDisplayView matches={matches} />} />
         </Routes>
       </MemoryRouter>
     </ThemeProvider>,
@@ -43,144 +63,103 @@ function renderLiveDisplay(
 }
 
 describe('LiveDisplayView', () => {
-  it('shows loading while it requests the current-match snapshot', async () => {
-    let resolveSnapshot: ((value: Match | undefined) => void) | undefined
-    const snapshot = new Promise<Match | undefined>((resolve) => {
-      resolveSnapshot = resolve
-    })
-    const matches: MatchRestClient = {
-      getCurrentMatch: vi.fn(() => snapshot),
-      getMatch: vi.fn(),
-      getMatchTimeline: vi.fn(),
-    }
-    const matchDisplay: MatchMqttClient = {
-      subscribe: vi.fn(() => vi.fn()),
-    }
+  it('subscribes to the table stream and displays the full match state', () => {
+    const stream = createStream()
 
-    renderLiveDisplay(matches, matchDisplay)
+    renderLiveDisplay(stream.matches)
 
     expect(screen.getByRole('status')).toHaveTextContent('Caricamento partita')
-    act(() => resolveSnapshot?.(match))
-    expect(await screen.findByText('Rossi')).toBeInTheDocument()
-  })
+    expect(stream.matches.subscribe).toHaveBeenCalledWith(
+      tableId,
+      expect.any(Function),
+      expect.any(Function),
+    )
+    stream.emitStatus('connected')
+    stream.emitMatch(match)
 
-  it('loads the table snapshot and updates the score from the stream', async () => {
-    let updateMatch: ((value: Match) => void) | undefined
-    const matches: MatchRestClient = {
-      getCurrentMatch: vi.fn().mockResolvedValue(match),
-      getMatch: vi.fn().mockResolvedValue(match),
-      getMatchTimeline: vi.fn().mockResolvedValue([]),
-    }
-    const matchDisplay: MatchMqttClient = {
-      subscribe: vi.fn((
-        _match: Match,
-        onMatch: (value: Match) => void,
-        onStatus: (status: MatchStreamStatus) => void,
-      ) => {
-        updateMatch = onMatch
-        onStatus('connected')
-        return vi.fn()
-      }),
-    }
-
-    renderLiveDisplay(matches, matchDisplay)
-
-    expect(await screen.findByText('Rossi')).toBeInTheDocument()
+    expect(screen.getByText('Rossi')).toBeInTheDocument()
     expect(screen.getByText('2')).toBeInTheDocument()
     expect(screen.getByText('LIVE')).toBeInTheDocument()
-    act(() => {
-      updateMatch?.({ ...match, sides: [{ ...match.sides[0], score: 3 }, match.sides[1]] })
+  })
+
+  it('shows a match that starts after the board is open', () => {
+    const stream = createStream()
+
+    renderLiveDisplay(stream.matches)
+    stream.emitStatus('connected')
+
+    expect(screen.getByText('Nessuna partita attiva per questo tavolo.')).toBeInTheDocument()
+    expect(screen.getByText('In attesa')).toBeInTheDocument()
+
+    stream.emitMatch(match)
+
+    expect(screen.getByText('Rossi')).toBeInTheDocument()
+    expect(screen.getByText('2')).toBeInTheDocument()
+  })
+
+  it('shows the next match on the same table without resubscribing', () => {
+    const stream = createStream()
+    const nextMatch: Match = {
+      ...match,
+      id: `${tableId}-next`,
+      status: 'IN_PROGRESS',
+      sides: [
+        { side: 'RED', displayName: 'Verdi', score: 0 },
+        { side: 'BLUE', displayName: 'Neri', score: 0 },
+      ],
+    }
+
+    renderLiveDisplay(stream.matches)
+    stream.emitStatus('connected')
+    stream.emitMatch({
+      ...match,
+      status: 'COMPLETED',
     })
-    await waitFor(() => expect(screen.getByText('3')).toBeInTheDocument())
-    expect(matches.getCurrentMatch).toHaveBeenCalledWith(tableId)
+    stream.emitMatch(nextMatch)
+
+    expect(screen.getByText('Verdi')).toBeInTheDocument()
+    expect(screen.getByText('Neri')).toBeInTheDocument()
+    expect(screen.getByText('In diretta')).toBeInTheDocument()
+    expect(stream.matches.subscribe).toHaveBeenCalledTimes(1)
   })
 
-  it('shows an explicit disconnection and error state without crashing', async () => {
-    const matches: MatchRestClient = {
-      getCurrentMatch: vi.fn().mockRejectedValue(new Error('API unavailable')),
-      getMatch: vi.fn(),
-      getMatchTimeline: vi.fn(),
-    }
-    const matchDisplay: MatchMqttClient = {
-      subscribe: vi.fn((
-        _match: Match,
-        _onMatch: (value: Match) => void,
-        _onStatus: (status: MatchStreamStatus) => void,
-      ) => vi.fn()),
-    }
-
-    renderLiveDisplay(matches, matchDisplay)
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('API unavailable')
-    expect(screen.getByText('Errore snapshot')).toBeInTheDocument()
-  })
-
-  it('shows a reconnecting state while preserving the last snapshot', async () => {
-    let updateStatus: ((status: MatchStreamStatus) => void) | undefined
+  it('preserves the last state while reconnecting and accepts the refreshed full state', () => {
+    const stream = createStream()
     const refreshedMatch: Match = {
       ...match,
       sides: [{ ...match.sides[0], score: 4 }, match.sides[1]],
     }
-    const matches: MatchRestClient = {
-      getCurrentMatch: vi.fn()
-        .mockResolvedValueOnce(match)
-        .mockResolvedValueOnce(refreshedMatch),
-      getMatch: vi.fn(),
-      getMatchTimeline: vi.fn(),
-    }
-    const matchDisplay: MatchMqttClient = {
-      subscribe: vi.fn((
-        _match: Match,
-        _onMatch: (value: Match) => void,
-        onStatus: (status: MatchStreamStatus) => void,
-      ) => {
-        updateStatus = onStatus
-        onStatus('connected')
-        return vi.fn()
-      }),
-    }
 
-    renderLiveDisplay(matches, matchDisplay)
+    renderLiveDisplay(stream.matches)
+    stream.emitStatus('connected')
+    stream.emitMatch(match)
+    stream.emitStatus('retrying')
 
-    expect(await screen.findByText('Rossi')).toBeInTheDocument()
-    act(() => updateStatus?.('retrying'))
     expect(screen.getByText('Riconnessione…')).toBeInTheDocument()
     expect(screen.getByText('2')).toBeInTheDocument()
-    act(() => updateStatus?.('connected'))
-    expect(await screen.findByText('4')).toBeInTheDocument()
-    expect(matches.getCurrentMatch).toHaveBeenCalledTimes(2)
+
+    stream.emitStatus('connected')
+    stream.emitMatch(refreshedMatch)
+
+    expect(screen.getByText('4')).toBeInTheDocument()
+  })
+
+  it('shows an explicit stream error without crashing', () => {
+    const stream = createStream()
+
+    renderLiveDisplay(stream.matches)
+    stream.emitStatus('error')
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Impossibile connettersi al flusso live')
+    expect(screen.getByText('Errore live')).toBeInTheDocument()
   })
 
   it('shows an empty state when no table is selected', () => {
-    const matches: MatchRestClient = {
-      getCurrentMatch: vi.fn(),
-      getMatch: vi.fn(),
-      getMatchTimeline: vi.fn(),
-    }
-    const matchDisplay: MatchMqttClient = {
-      subscribe: vi.fn(),
-    }
+    const stream = createStream()
 
-    renderLiveDisplay(matches, matchDisplay, '/')
+    renderLiveDisplay(stream.matches, '/')
 
     expect(screen.getByText(/Nessun tavolo|tableId/)).toBeInTheDocument()
-    expect(matches.getCurrentMatch).not.toHaveBeenCalled()
-  })
-
-  it('shows an empty state and does not subscribe when the table has no current match', async () => {
-    const matches: MatchRestClient = {
-      getCurrentMatch: vi.fn().mockResolvedValue(undefined),
-      getMatch: vi.fn(),
-      getMatchTimeline: vi.fn(),
-    }
-    const matchDisplay: MatchMqttClient = {
-      subscribe: vi.fn(),
-    }
-
-    renderLiveDisplay(matches, matchDisplay)
-
-    expect(await screen.findByText('Nessuna partita attiva per questo tavolo.')).toBeInTheDocument()
-    expect(screen.getByText('In attesa')).toBeInTheDocument()
-    expect(matchDisplay.subscribe).not.toHaveBeenCalled()
+    expect(stream.matches.subscribe).not.toHaveBeenCalled()
   })
 })
