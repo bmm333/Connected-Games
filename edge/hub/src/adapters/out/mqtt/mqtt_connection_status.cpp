@@ -1,9 +1,9 @@
-#include "cg/hub/mqtt_connection_status.hpp"
+#include "cg/hub/adapters/out/mqtt/MqttConnectionStatus.hpp"
 
 #include <iostream>
 #include <utility>
 
-namespace cg::hub {
+namespace cg::hub::adapters::out::mqtt {
 namespace {
 constexpr auto reconnectDelay = std::chrono::seconds(5);
 }
@@ -17,7 +17,7 @@ MqttConnectionStatus::~MqttConnectionStatus() {
     if (client_.is_connected()) {
         try {
             client_.disconnect()->wait();
-        } catch (const mqtt::exception& error) {
+        } catch (const ::mqtt::exception& error) {
             std::cerr << "MQTT disconnect failed: " << error.what() << '\n';
         }
     }
@@ -35,7 +35,7 @@ void MqttConnectionStatus::connectIfDue() {
     }
     nextAttempt_ = now + reconnectDelay;
 
-    mqtt::connect_options options;
+    ::mqtt::connect_options options;
     options.set_clean_session(true);
     options.set_automatic_reconnect(true);
     options.set_connect_timeout(3);
@@ -43,7 +43,7 @@ void MqttConnectionStatus::connectIfDue() {
     try {
         client_.connect(options)->wait();
         online_.store(client_.is_connected());
-    } catch (const mqtt::exception& error) {
+    } catch (const ::mqtt::exception& error) {
         online_.store(false);
         std::cerr << "MQTT connection unavailable: " << error.what() << '\n';
     }
@@ -61,10 +61,10 @@ void MqttConnectionStatus::connection_lost(const std::string&) {
     online_.store(false);
 }
 
-void MqttConnectionStatus::message_arrived(mqtt::const_message_ptr) {
+void MqttConnectionStatus::message_arrived(::mqtt::const_message_ptr) {
 }
 
-void MqttConnectionStatus::delivery_complete(mqtt::delivery_token_ptr) {
+void MqttConnectionStatus::delivery_complete(::mqtt::delivery_token_ptr) {
 }
 
-}  // namespace cg::hub
+}  // namespace cg::hub::adapters::out::mqtt

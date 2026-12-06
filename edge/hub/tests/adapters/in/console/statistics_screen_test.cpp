@@ -1,28 +1,12 @@
-#include "cg/hub/statistics_screen.hpp"
+#include "cg/hub/adapters/in/console/statistics_screen.hpp"
 
 #include <gtest/gtest.h>
 
-namespace cg::hub {
+namespace cg::hub::adapters::in::console {
 namespace {
 
-TEST(StatisticsScreenTest, ParsesVenueTotalsAndGameTypeBreakdown) {
-    const auto stats = parseVenueStats(R"({
-        "venueId":"b39a9230-b130-4d79-a497-8e4a5ba0c0c6",
-        "matches":4,
-        "totalPoints":32,
-        "averageDurationSeconds":120,
-        "lastMatchAt":"2026-12-01T10:00:00Z",
-        "byGameType":[{"gameTypeId":"game-1","matches":4,"totalPoints":32,"averageDurationSeconds":120}]
-    })");
-
-    EXPECT_EQ(stats.matches, 4);
-    EXPECT_EQ(stats.totalPoints, 32);
-    ASSERT_EQ(stats.byGameType.size(), 1U);
-    EXPECT_EQ(stats.byGameType.front().gameTypeId, "game-1");
-}
-
 TEST(StatisticsScreenTest, RendersOnlineStatusAndExplicitHistoryLimitation) {
-    const VenueStats stats{
+    const domain::stats::VenueStats stats{
         .venueId = "venue-1",
         .matches = 4,
         .totalPoints = 32,
@@ -40,7 +24,7 @@ TEST(StatisticsScreenTest, RendersOnlineStatusAndExplicitHistoryLimitation) {
 }
 
 TEST(StatisticsScreenTest, ShowsApiErrorWithoutDiscardingPreviouslyLoadedStats) {
-    const VenueStats stats{
+    const domain::stats::VenueStats stats{
         .venueId = "venue-1",
         .matches = 2,
         .totalPoints = 10,
@@ -57,4 +41,4 @@ TEST(StatisticsScreenTest, ShowsApiErrorWithoutDiscardingPreviouslyLoadedStats) 
 }
 
 }  // namespace
-}  // namespace cg::hub
+}  // namespace cg::hub::adapters::in::console

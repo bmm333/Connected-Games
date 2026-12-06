@@ -1,38 +1,11 @@
-#include "cg/hub/statistics_screen.hpp"
+#include "cg/hub/adapters/in/console/statistics_screen.hpp"
 
 #include <sstream>
 
-#include <nlohmann/json.hpp>
-
-namespace cg::hub {
-
-VenueStats parseVenueStats(std::string_view payload) {
-    const auto json = nlohmann::json::parse(payload);
-    VenueStats stats{
-        .venueId = json.at("venueId").get<std::string>(),
-        .matches = json.at("matches").get<int>(),
-        .totalPoints = json.at("totalPoints").get<int>(),
-        .averageDurationSeconds = json.at("averageDurationSeconds").get<int>(),
-        .lastMatchAt = json.contains("lastMatchAt")
-            ? std::optional<std::string>(json.at("lastMatchAt").get<std::string>())
-            : std::nullopt,
-        .byGameType = {},
-    };
-
-    for (const auto& game : json.at("byGameType")) {
-        stats.byGameType.push_back({
-            .gameTypeId = game.at("gameTypeId").get<std::string>(),
-            .matches = game.at("matches").get<int>(),
-            .totalPoints = game.at("totalPoints").get<int>(),
-            .averageDurationSeconds = game.at("averageDurationSeconds").get<int>(),
-        });
-    }
-
-    return stats;
-}
+namespace cg::hub::adapters::in::console {
 
 std::string renderStatisticsScreen(
-    const std::optional<VenueStats>& stats,
+    const std::optional<domain::stats::VenueStats>& stats,
     bool statsApiOnline,
     bool mqttOnline,
     std::string_view error) {
@@ -80,4 +53,4 @@ std::string renderStatisticsScreen(
     return screen.str();
 }
 
-}  // namespace cg::hub
+}  // namespace cg::hub::adapters::in::console

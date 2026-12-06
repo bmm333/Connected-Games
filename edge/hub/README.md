@@ -5,6 +5,11 @@ from the Stats REST API and displays the MQTT broker connection state separately
 It does not subscribe to a statistics topic: the current AsyncAPI contract has no
 Stats snapshot/history channel.
 
+The code follows Clean Architecture: `domain/` holds statistics models,
+`application/` holds use-case ports and services, `adapters/in/` renders the
+screen, `adapters/out/` implements Stats HTTP and MQTT connectivity, and `main.cpp`
+composes the adapters.
+
 Build and test from `edge/` with the repository's CMake preset:
 
 ```sh

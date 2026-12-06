@@ -1,6 +1,7 @@
-#include "cg/hub/mqtt_connection_status.hpp"
-#include "cg/hub/stats_api_client.hpp"
-#include "cg/hub/statistics_screen.hpp"
+#include "cg/hub/adapters/in/console/statistics_screen.hpp"
+#include "cg/hub/adapters/out/http/StatsApiRepository.hpp"
+#include "cg/hub/adapters/out/mqtt/MqttConnectionStatus.hpp"
+#include "cg/hub/application/service/LoadVenueStatsService.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -13,6 +14,8 @@
 #include <string>
 #include <thread>
 #include <utility>
+
+namespace hub = cg::hub;
 
 namespace {
 std::atomic<bool> running{true};
@@ -44,11 +47,12 @@ int main() {
         const auto brokerUrl = environmentOr("CG_MQTT_URL", "tcp://127.0.0.1:1883");
         const auto mqttClientId = requiredEnvironment("CG_MQTT_CLIENT_ID");
 
-        cg::hub::StatsApiClient statsApi(statsBaseUrl, venueId, token);
+        hub::adapters::out::http::StatsApiRepository statsRepository(statsBaseUrl, token);
+        hub::application::service::LoadVenueStatsService loadVenueStats(statsRepository);
         // The current MQTT contract has no Stats snapshot/history channel; MQTT is
         // monitored for availability only until that contract and publisher exist.
-        cg::hub::MqttConnectionStatus mqttStatus(brokerUrl, mqttClientId);
-        std::optional<cg::hub::VenueStats> stats;
+        hub::adapters::out::mqtt::MqttConnectionStatus mqttStatus(brokerUrl, mqttClientId);
+        std::optional<hub::domain::stats::VenueStats> stats;
         std::string statsError;
         bool statsApiOnline = false;
         auto nextStatsRefresh = std::chrono::steady_clock::time_point::min();
@@ -62,17 +66,17 @@ int main() {
             if (std::chrono::steady_clock::now() >= nextStatsRefresh) {
                 nextStatsRefresh = std::chrono::steady_clock::now() + statsRefreshDelay;
                 try {
-                    stats = statsApi.getVenueSummary();
+                    stats = loadVenueStats.execute(venueId);
                     statsApiOnline = true;
                     statsError.clear();
-                } catch (const cg::hub::StatsApiError& error) {
+                } catch (const hub::adapters::out::http::StatsApiError& error) {
                     statsApiOnline = false;
                     statsError = error.what();
                     std::cerr << statsError << '\n';
                 }
             }
 
-            std::cout << cg::hub::renderStatisticsScreen(
+            std::cout << hub::adapters::in::console::renderStatisticsScreen(
                 stats, statsApiOnline, mqttStatus.online(), statsError) << std::flush;
             std::this_thread::sleep_for(std::chrono::seconds(1));
         }

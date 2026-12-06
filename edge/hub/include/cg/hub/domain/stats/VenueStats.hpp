@@ -2,10 +2,9 @@
 
 #include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
-namespace cg::hub {
+namespace cg::hub::domain::stats {
 
 struct GameTypeStats {
     std::string gameTypeId;
@@ -23,12 +22,4 @@ struct VenueStats {
     std::vector<GameTypeStats> byGameType;
 };
 
-VenueStats parseVenueStats(std::string_view payload);
-
-std::string renderStatisticsScreen(
-    const std::optional<VenueStats>& stats,
-    bool statsApiOnline,
-    bool mqttOnline,
-    std::string_view error = {});
-
-}  // namespace cg::hub
+}  // namespace cg::hub::domain::stats

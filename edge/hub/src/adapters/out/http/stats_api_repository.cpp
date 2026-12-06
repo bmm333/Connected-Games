@@ -1,4 +1,4 @@
-#include "cg/hub/stats_api_client.hpp"
+#include "cg/hub/adapters/out/http/StatsApiRepository.hpp"
 
 #include <curl/curl.h>
 
@@ -10,7 +10,7 @@
 
 #include <nlohmann/json.hpp>
 
-namespace cg::hub {
+namespace cg::hub::adapters::out::http {
 namespace {
 
 struct CurlDeleter {
@@ -57,11 +57,34 @@ void requireUuid(std::string_view value) {
 
 }  // namespace
 
-StatsApiClient::StatsApiClient(std::string baseUrl, std::string venueId, std::string bearerToken)
+domain::stats::VenueStats parseVenueStatsResponse(std::string_view payload) {
+    const auto json = nlohmann::json::parse(payload);
+    domain::stats::VenueStats stats{
+        .venueId = json.at("venueId").get<std::string>(),
+        .matches = json.at("matches").get<int>(),
+        .totalPoints = json.at("totalPoints").get<int>(),
+        .averageDurationSeconds = json.at("averageDurationSeconds").get<int>(),
+        .lastMatchAt = json.contains("lastMatchAt")
+            ? std::optional<std::string>(json.at("lastMatchAt").get<std::string>())
+            : std::nullopt,
+        .byGameType = {},
+    };
+
+    for (const auto& game : json.at("byGameType")) {
+        stats.byGameType.push_back({
+            .gameTypeId = game.at("gameTypeId").get<std::string>(),
+            .matches = game.at("matches").get<int>(),
+            .totalPoints = game.at("totalPoints").get<int>(),
+            .averageDurationSeconds = game.at("averageDurationSeconds").get<int>(),
+        });
+    }
+
+    return stats;
+}
+
+StatsApiRepository::StatsApiRepository(std::string baseUrl, std::string bearerToken)
     : baseUrl_(std::move(baseUrl)),
-      venueId_(std::move(venueId)),
       bearerToken_(std::move(bearerToken)) {
-    requireUuid(venueId_);
     if (baseUrl_.empty() || bearerToken_.empty()) {
         throw std::invalid_argument("CG_STATS_BASE_URL and CG_STATS_TOKEN are required");
     }
@@ -73,7 +96,8 @@ StatsApiClient::StatsApiClient(std::string baseUrl, std::string venueId, std::st
     }
 }
 
-VenueStats StatsApiClient::getVenueSummary() const {
+domain::stats::VenueStats StatsApiRepository::getVenueSummary(const std::string& venueId) const {
+    requireUuid(venueId);
     static const int curlInitialized = [] {
         if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) {
             throw StatsApiError("Unable to initialize the HTTP client");
@@ -88,7 +112,7 @@ VenueStats StatsApiClient::getVenueSummary() const {
     }
 
     std::string response;
-    const std::string url = baseUrl_ + "/venues/" + venueId_ + "/summary";
+    const std::string url = baseUrl_ + "/venues/" + venueId + "/summary";
     const std::string authorization = "Authorization: Bearer " + bearerToken_;
     std::unique_ptr<curl_slist, HeaderListDeleter> headers(
         curl_slist_append(nullptr, "Accept: application/json"));
@@ -123,10 +147,10 @@ VenueStats StatsApiClient::getVenueSummary() const {
     }
 
     try {
-        return parseVenueStats(response);
+        return parseVenueStatsResponse(response);
     } catch (const nlohmann::json::exception& error) {
         throw StatsApiError(std::string("Stats API returned an invalid response: ") + error.what());
     }
 }
 
-}  // namespace cg::hub
+}  // namespace cg::hub::adapters::out::http
