@@ -4,11 +4,13 @@ on:
   pull_request:
     paths:
       - "edge/**"
+      - "contracts/schemas/**"
       - ".github/workflows/edge-ci.yml"
   push:
     branches: [develop, main]
     paths:
       - "edge/**"
+      - "contracts/schemas/**"
       - ".github/workflows/edge-ci.yml"
 
 permissions:

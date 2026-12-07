@@ -34,6 +34,20 @@ struct Stamps {
     }
 };
 
+inline std::vector<Event> history(const std::string& match, const std::string& table, int redGoals, int blueGoals,
+                                  int pointsToWin = 5) {
+    Stamps stamps;
+    auto [played, started] = Match::start(MatchId{match}, tableRef(table), game(pointsToWin), Source::Button,
+                                          stamps.stamper());
+    std::vector<Event> events{started};
+    for (int i = 0; i < redGoals + blueGoals; ++i) {
+        for (Event& event : played.goal(i < redGoals ? Side::Red : Side::Blue, Source::Button, stamps.stamper())) {
+            events.push_back(std::move(event));
+        }
+    }
+    return events;
+}
+
 struct FakeClock : Clock {
     Instant time = at(5000);
 
@@ -49,12 +63,21 @@ struct SequenceIds : IdGenerator {
 struct FakeOutbox : Outbox {
     std::vector<std::vector<Event>> batches;
     bool broken = false;
+    std::vector<std::vector<Event>> stored;
+    bool unreadable = false;
 
     void append(const std::vector<Event>& events) override {
         if (broken) {
             throw std::runtime_error("disk full");
         }
         batches.push_back(events);
+    }
+
+    std::vector<std::vector<Event>> openMatches() override {
+        if (unreadable) {
+            throw std::runtime_error("corrupt");
+        }
+        return stored;
     }
 };
 

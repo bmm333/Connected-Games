@@ -165,5 +165,43 @@ TEST(MatchClosedState, AcceptsNothingMore) {
     EXPECT_EQ(stamps.count, used);
 }
 
+TEST(MatchReplay, RebuildsTheMatchAndKeepsCounting) {
+    const auto events = history("match-9", "table-4", 2, 1);
+
+    Match match = Match::replay(events);
+
+    EXPECT_EQ(match.id().value, "match-9");
+    EXPECT_EQ(match.score(), (Score{2, 1}));
+    EXPECT_EQ(match.game().pointsToWin, 5);
+    EXPECT_EQ(match.game().red.displayName, "Rossi");
+    EXPECT_FALSE(match.closed());
+    Stamps stamps;
+    const auto next = match.goal(Side::Blue, Source::Button, stamps.stamper());
+    EXPECT_EQ(next.at(0).seq, 5);
+    EXPECT_EQ(next.at(0).table.table.value, "table-4");
+    EXPECT_EQ(next.at(0).table.venue.value, "venue-1");
+    EXPECT_EQ(next.at(0).match.value, "match-9");
+    EXPECT_EQ(stamps.count, 1);
+}
+
+TEST(MatchReplay, AFinishedHistoryGivesAClosedMatch) {
+    const auto events = history("match-9", "table-4", 0, 2, 2);
+
+    Match match = Match::replay(events);
+
+    EXPECT_TRUE(match.closed());
+    EXPECT_EQ(match.score(), (Score{0, 2}));
+    Stamps stamps;
+    EXPECT_THROW(match.goal(Side::Blue, Source::Button, stamps.stamper()), MatchClosed);
+}
+
+TEST(MatchReplay, NeedsAHistoryThatBeginsWithTheStart) {
+    auto events = history("match-9", "table-4", 1, 0);
+    events.erase(events.begin());
+
+    EXPECT_THROW(Match::replay(events), std::invalid_argument);
+    EXPECT_THROW(Match::replay({}), std::invalid_argument);
+}
+
 }
 }

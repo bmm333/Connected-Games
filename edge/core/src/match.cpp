@@ -19,6 +19,25 @@ std::pair<Match,Event> Match::start(MatchId id,TableRef table,Game game,Source s
     return {std::move(match),std::move(started)};
 }
 
+Match Match::replay(const std::vector<Event>& history){
+    if(history.empty()||!std::holds_alternative<MatchStarted> (history.front().payload)){
+        throw std::invalid_argument("A match history begins with MatchStarted");
+    }
+    const Event& first=history.front();
+    Match match(first.match,first.table,std::get<MatchStarted>(first.payload).game);
+    for(const Event& event:history){
+        if(const auto* goal = std::get_if<GoalScored>(&event.payload)){
+            int& points = goal->side == Side::Red ? match.score_.red : match.score_.blue;
+            ++points;
+        }else if(std::holds_alternative<MatchEnded>(event.payload)){
+            match.closed_=true;
+        }
+        match.seq_=event.seq;
+    }
+    return match;
+}
+
+
 std::vector<Event> Match::goal(Side side, Source source, const Stamper& stamp){
     requireOpen();
     int& points = side ==Side::Red ? score_.red : score_.blue;

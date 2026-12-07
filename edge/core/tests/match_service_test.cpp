@@ -166,5 +166,27 @@ TEST_F(MatchServiceTest, AnInvalidGameLeavesTheTableFree) {
     EXPECT_TRUE(outbox.batches.empty());
 }
 
+TEST_F(MatchServiceTest, ANewServiceTakesBackTheOpenMatches) {
+    outbox.stored = {history("match-a", "table-1", 2, 0), history("match-b", "table-2", 0, 1)};
+
+    MatchService restored{outbox, clock, ids};
+
+    ASSERT_NE(restored.current(table), nullptr);
+    ASSERT_NE(restored.current(TableId{"table-2"}), nullptr);
+    EXPECT_EQ(restored.current(table)->id().value, "match-a");
+    EXPECT_EQ(restored.current(table)->score(), (Score{2, 0}));
+    EXPECT_EQ(restored.current(TableId{"table-2"})->score(), (Score{0, 1}));
+    EXPECT_THROW(restored.start(tableRef("table-1"), game(), Source::Button), TableBusy);
+    EXPECT_TRUE(outbox.batches.empty());
+    restored.goal(table, Side::Red, Source::Button);
+    EXPECT_EQ(outbox.batches.back().at(0).seq, 4);
+}
+
+TEST_F(MatchServiceTest, AServiceThatCannotReadTheOutboxDoesNotStart) {
+    outbox.unreadable = true;
+
+    EXPECT_THROW((MatchService{outbox, clock, ids}), std::runtime_error);
+}
+
 }
 }

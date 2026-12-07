@@ -23,6 +23,7 @@ class Outbox {
 public:
     virtual ~Outbox() = default;
     virtual void append(const std::vector<Event>& events) = 0;
+    virtual std::vector<std::vector<Event>> openMatches()=0;
 };
 
 }
