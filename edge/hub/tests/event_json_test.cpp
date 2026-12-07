@@ -215,5 +215,37 @@ TEST(EventTopic, FollowsTheAsyncApiAddress) {
     EXPECT_EQ(hub::typeOf(ended(1, 3)), "MatchEnded");
 }
 
+TEST(AnswerJson, ReadsWhatTheCloudSends) {
+    const std::string document = json{{"venueId", REF.venue.value},
+                                      {"acknowledged", json::array({uuid(1), uuid(2)})},
+                                      {"rejected", json::array({json{{"eventId", uuid(3)}, {"reason", "bad side"}}})},
+                                      {"processedAt", "2026-12-07T10:00:00Z"}}
+                                     .dump();
+    validate("events-acknowledged.schema.json", document);
+
+    const Answer answer = hub::answerFromJson(document);
+
+    ASSERT_EQ(answer.accepted.size(), 2u);
+    EXPECT_EQ(answer.accepted[0].value, uuid(1));
+    EXPECT_EQ(answer.accepted[1].value, uuid(2));
+    ASSERT_EQ(answer.rejected.size(), 1u);
+    EXPECT_EQ(answer.rejected[0].id.value, uuid(3));
+    EXPECT_EQ(answer.rejected[0].reason, "bad side");
+}
+
+TEST(AnswerJson, TheRejectedListCanBeMissing) {
+    const Answer answer = hub::answerFromJson(R"({"venueId":"v","acknowledged":[],"processedAt":"x"})");
+
+    EXPECT_TRUE(answer.accepted.empty());
+    EXPECT_TRUE(answer.rejected.empty());
+}
+
+TEST(AnswerJson, RefusesADamagedDocument) {
+    EXPECT_ANY_THROW(hub::answerFromJson("not json"));
+    EXPECT_ANY_THROW(hub::answerFromJson(R"({"venueId":"v"})"));
+    EXPECT_ANY_THROW(hub::answerFromJson(R"({"acknowledged":[1]})"));
+    EXPECT_ANY_THROW(hub::answerFromJson(R"({"acknowledged":[],"rejected":[{"eventId":"a"}]})"));
+}
+
 }
 }
