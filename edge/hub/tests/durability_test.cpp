@@ -51,11 +51,11 @@ TEST(Durability, EveryCommitReachesTheDisk) {
     CountingDisk disk;
     TempDirectory directory;
     hub::SqliteOutbox outbox{directory.database()};
-    outbox.append({started(1)});
+    outbox.append({started(1)}, command());
     walSyncs = 0;
 
     for (int seq = 2; seq <= 11; ++seq) {
-        outbox.append({goal(1, seq)});
+        outbox.append({goal(1, seq)}, command());
     }
 
     EXPECT_EQ(walSyncs, 10);
@@ -65,10 +65,10 @@ TEST(Durability, AWinningGoalAndItsEndCostOneSync) {
     CountingDisk disk;
     TempDirectory directory;
     hub::SqliteOutbox outbox{directory.database()};
-    outbox.append({started(1)});
+    outbox.append({started(1)}, command());
     walSyncs = 0;
 
-    outbox.append({goal(1, 2), ended(1, 3)});
+    outbox.append({goal(1, 2), ended(1, 3)}, command());
 
     EXPECT_EQ(walSyncs, 1);
 }

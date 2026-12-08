@@ -27,8 +27,14 @@ constexpr auto SCHEMA = R"sql(
         UNIQUE (match_id, seq)
     );
     CREATE INDEX IF NOT EXISTS outbox_pending ON outbox (position) WHERE status = 'PENDING';
+    CREATE TABLE IF NOT EXISTS inbox(
+        position INTEGER PRIMARY KEY,
+        command_id TEXT NOT NULL UNIQUE
+    );
     )sql";
 constexpr int BUSY_TIMEOUT_MS=5000;
+//a copy of a command arrives within seconds, the last thousand are far more than enough
+constexpr int INBOX_SIZE=1000;
 
 }
 
@@ -44,9 +50,13 @@ SqliteOutbox::SqliteOutbox(const std::string& path) : db_(path,SQLite::OPEN_READ
     db_.exec(SCHEMA);
 }
 
-void SqliteOutbox::append(const std::vector<Event>& events){
+void SqliteOutbox::append(const std::vector<Event>& events,const CommandId& cause){
     //if commit not reached, desctructor rolls evth back
     SQLite::Transaction transaction(db_);
+    //same transaction as the events. UNIQUE makes a repeated command roll all of them back
+    SQLite::Statement remember(db_, "INSERT INTO inbox (command_id) VALUES (?)");
+    remember.bind(1, cause.value);
+    remember.exec();
     SQLite::Statement insert(
         db_, "INSERT INTO outbox (event_id, match_id, seq, type, topic, payload) VALUES (?, ?, ?, ?, ?, ?)");
     for (const Event& event : events) {
@@ -60,6 +70,12 @@ void SqliteOutbox::append(const std::vector<Event>& events){
         insert.reset();
     }
     transaction.commit();
+}
+
+bool SqliteOutbox::handled(const CommandId& command) {
+    SQLite::Statement select(db_, "SELECT 1 FROM inbox WHERE command_id = ?");
+    select.bind(1, command.value);
+    return select.executeStep();
 }
 
 std::vector<Message> SqliteOutbox::pending(int limit) {
@@ -113,6 +129,10 @@ void SqliteOutbox::settle(const std::vector<EventId>& accepted, const std::vecto
 }
 
 int SqliteOutbox::purge() {
+    //the inbox must not grow forever on an sd card: keep only the newest commands
+    SQLite::Statement trim(db_, "DELETE FROM inbox WHERE position <= (SELECT MAX(position) FROM inbox) - ?");
+    trim.bind(1, INBOX_SIZE);
+    trim.exec();
     return db_.exec(
         "DELETE FROM outbox WHERE match_id IN ("
         "SELECT match_id FROM outbox GROUP BY match_id "

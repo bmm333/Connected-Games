@@ -15,7 +15,8 @@ class SqliteOutbox : public Outbox, public DeliveryQueue {
 public:
     explicit SqliteOutbox(const std::string& path);
 
-    void append(const std::vector<Event>& events) override;
+    void append(const std::vector<Event>& events,const CommandId& cause) override;
+    bool handled(const CommandId& command) override;
     std::vector<std::vector<Event>> openMatches() override;
 
     //to be answered by the cloud, oldest first.

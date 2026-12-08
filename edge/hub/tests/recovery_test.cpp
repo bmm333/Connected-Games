@@ -20,7 +20,8 @@ struct Hub {
     SystemClock clock;
     UuidV7Generator ids{clock};
     SqliteOutbox outbox;
-    MatchService matches{outbox, clock, ids};
+    FakeListener listener;
+    MatchService matches{outbox, clock, ids, listener};
 
     explicit Hub(const std::string& database) : outbox(database) {}
 };
@@ -35,10 +36,10 @@ TEST(Recovery, AMatchGoesOnAfterARestart) {
     MatchId id;
     {
         Hub before(directory.database());
-        id = before.matches.start(REF, table(), Source::Button);
-        before.matches.goal(REF.table, Side::Red, Source::Button);
-        before.matches.goal(REF.table, Side::Blue, Source::Button);
-        before.matches.goal(REF.table, Side::Red, Source::Button);
+        id = before.matches.start(REF, table(), Source::Button, command());
+        before.matches.goal(REF.table, Side::Red, Source::Button, command());
+        before.matches.goal(REF.table, Side::Blue, Source::Button, command());
+        before.matches.goal(REF.table, Side::Red, Source::Button, command());
     }
 
     Hub after(directory.database());
@@ -50,7 +51,7 @@ TEST(Recovery, AMatchGoesOnAfterARestart) {
     EXPECT_EQ(match->game().pointsToWin, 5);
     EXPECT_EQ(match->game().red.displayName, "Rossi");
     EXPECT_EQ(match->game().tournamentMatch->value, uuid(9));
-    after.matches.goal(REF.table, Side::Red, Source::Button);
+    after.matches.goal(REF.table, Side::Red, Source::Button, command());
     const Event last = hub::fromJson(after.outbox.pending(100).back().payload);
     EXPECT_EQ(last.seq, 5);
     EXPECT_EQ(last.match, id);
@@ -62,8 +63,8 @@ TEST(Recovery, AFinishedMatchDoesNotComeBack) {
     TempDirectory directory;
     {
         Hub before(directory.database());
-        before.matches.start(REF, table(1), Source::Button);
-        before.matches.goal(REF.table, Side::Red, Source::Button);
+        before.matches.start(REF, table(1), Source::Button, command());
+        before.matches.goal(REF.table, Side::Red, Source::Button, command());
     }
 
     Hub after(directory.database());
@@ -76,8 +77,8 @@ TEST(Recovery, WorksAlsoWhenTheCloudAlreadyAcceptedEverything) {
     TempDirectory directory;
     {
         Hub before(directory.database());
-        before.matches.start(REF, table(), Source::Button);
-        before.matches.goal(REF.table, Side::Blue, Source::Button);
+        before.matches.start(REF, table(), Source::Button, command());
+        before.matches.goal(REF.table, Side::Blue, Source::Button, command());
         std::vector<EventId> accepted;
         for (const auto& message : before.outbox.pending(100)) {
             accepted.push_back(message.id);
@@ -98,9 +99,9 @@ TEST(Recovery, EveryTableGetsItsOwnMatchBack) {
     second.table = TableId{uuid(8)};
     {
         Hub before(directory.database());
-        before.matches.start(REF, table(), Source::Button);
-        before.matches.start(second, table(), Source::Button);
-        before.matches.goal(second.table, Side::Red, Source::Button);
+        before.matches.start(REF, table(), Source::Button, command());
+        before.matches.start(second, table(), Source::Button, command());
+        before.matches.goal(second.table, Side::Red, Source::Button, command());
     }
 
     Hub after(directory.database());
@@ -115,8 +116,8 @@ TEST(Recovery, NothingIsLostWhenTheProcessDiesWithoutClosing) {
     ASSERT_GE(child, 0);
     if (child == 0) {
         auto* dying = new Hub(directory.database());
-        dying->matches.start(REF, table(), Source::Button);
-        dying->matches.goal(REF.table, Side::Red, Source::Button);
+        dying->matches.start(REF, table(), Source::Button, command());
+        dying->matches.goal(REF.table, Side::Red, Source::Button, command());
         ::_exit(0);
     }
     int status = 1;
