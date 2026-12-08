@@ -18,8 +18,9 @@ export function QueueView() {
       </div>
 
       <Card elevated>
+        <h2 className="font-semibold">Coda non disponibile</h2>
         <p className="text-sm text-[var(--cg-color-label-secondary)]">
-          Nessun giocatore in coda al momento. Scansiona il QR code sul tavolo per iniziare una partita.
+          Il backend non espone API per leggere o modificare la coda. Non è possibile mostrare qui lo stato reale dei giocatori.
         </p>
       </Card>
     </div>

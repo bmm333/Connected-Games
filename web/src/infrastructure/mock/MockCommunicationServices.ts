@@ -648,6 +648,11 @@ export function createMockCommunicationServices(): CommunicationServices {
   return {
     catalog: createMockCatalog(),
     matches,
+    matchDisplay: {
+      subscribe(match, onMatch, onStatus) {
+        return matches.subscribe(match.tableId, onMatch, onStatus)
+      },
+    },
     matchEvents: createMockMatchEvents(matches),
     stats: createMockStats(),
     tournaments: createMockTournaments(),

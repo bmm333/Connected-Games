@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router'
 import { BarChart3, Cpu, Gamepad2, LayoutDashboard, Monitor, Settings, Trophy, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { ThemeToggle } from './ThemeToggle'
+import { useNetworkStatus } from '@shared/offline/useNetworkStatus'
 
 export type AppSurface = 'console' | 'player' | 'kiosk'
 
@@ -42,8 +43,23 @@ interface AppShellProps {
 
 export function AppShell({ surface, children, title, subtitle }: AppShellProps) {
   const location = useLocation()
+  const networkOnline = useNetworkStatus()
   if (location.pathname === '/') {
-    return <>{children}</>
+    return (
+      <>
+        {surface === 'kiosk' && (
+          <span
+            className={`cg-kiosk-network-indicator is-floating${networkOnline ? '' : ' is-offline'}`}
+            role="status"
+            aria-live="polite"
+          >
+            <span className="cg-status-dot" />
+            {networkOnline ? 'Online' : 'Offline'}
+          </span>
+        )}
+        {children}
+      </>
+    )
   }
   const items = navigation[surface]
   const isActive = (to: string) =>
@@ -77,7 +93,18 @@ export function AppShell({ surface, children, title, subtitle }: AppShellProps) 
             {subtitle && <p>{subtitle}</p>}
           </div>
           <div className="cg-topbar-actions">
-            <span className="cg-online-label"><span className="cg-status-dot" /> Online</span>
+            {surface === 'kiosk' ? (
+              <span
+                className={`cg-kiosk-network-indicator${networkOnline ? '' : ' is-offline'}`}
+                role="status"
+                aria-live="polite"
+              >
+                <span className="cg-status-dot" />
+                {networkOnline ? 'Online' : 'Offline'}
+              </span>
+            ) : (
+              <span className="cg-online-label"><span className="cg-status-dot" /> Online</span>
+            )}
             <ThemeToggle />
           </div>
         </header>

@@ -5,10 +5,8 @@ import { LeaderboardView } from './views/LeaderboardView'
 import { KioskQrPage } from './pages/QrPage/QrPage'
 import { LiveDisplayView } from './views/LiveDisplayView'
 import { AppShell } from '@ui'
-import type { MatchRestClient, MatchSseClient } from '@domain/simulator'
+import type { MatchSseClient } from '@domain/simulator'
 import type { StatsRepository } from '@domain/stats/StatsRepository'
-
-type KioskMatchService = MatchRestClient & MatchSseClient
 
 /**
  * Dedicated, lightweight router for the Kiosk/Totem surface.
@@ -17,7 +15,7 @@ export function KioskRouter({
   matches,
   stats,
 }: {
-  matches: KioskMatchService
+  matches: MatchSseClient
   stats: StatsRepository
 }) {
   return (
