@@ -22,7 +22,10 @@ public:
 class Outbox {
 public:
     virtual ~Outbox() = default;
-    virtual void append(const std::vector<Event>& events) = 0;
+    //events and their command are stored together or not at all,
+    //so a command delivered twice is recognised even after a power cut
+    virtual void append(const std::vector<Event>& events,const CommandId& cause) = 0;
+    virtual bool handled(const CommandId& command)=0;
     virtual std::vector<std::vector<Event>> openMatches()=0;
 };
 
@@ -57,5 +60,10 @@ public:
     //true when message handed to net. Only answer can say that cloud has it.
     virtual bool publish(const std::string& topic,const std::string& payload)=0;
 };
-
+//told only afrer events are safley stored, not before.
+class MatchListener{
+public:
+    virtual ~MatchListener()=default;
+    virtual void committed(const std::vector<Event>& events)=0;
+};
 }

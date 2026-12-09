@@ -17,4 +17,5 @@ using TableId = Id<struct TableTag>;
 using TenantId = Id<struct TenantTag>;
 using GameTypeId = Id<struct GameTypeTag>;
 using TournamentMatchId = Id<struct TournamentMatchTag>;
+using CommandId = Id<struct CommandTag>;
 }

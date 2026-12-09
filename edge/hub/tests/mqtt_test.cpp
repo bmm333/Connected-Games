@@ -225,9 +225,9 @@ TEST_F(MqttTest, TheEventsReachTheCloudInOrderAndLeaveTheOutbox) {
     broker.start();
     FakeCloud cloud(broker.port);
     cloud.waitUntilListening();
-    outbox.append({started(1)});
-    outbox.append({goal(1, 2)});
-    outbox.append({ended(1, 3)});
+    outbox.append({started(1)}, command());
+    outbox.append({goal(1, 2)}, command());
+    outbox.append({ended(1, 3)}, command());
     hub::MqttTransport transport(settings());
     Uplink uplink(outbox, transport);
 
@@ -247,7 +247,7 @@ TEST_F(MqttTest, TheEventsReachTheCloudInOrderAndLeaveTheOutbox) {
 }
 
 TEST_F(MqttTest, AHubStartedWithoutABrokerDeliversWhenItAppears) {
-    outbox.append({started(1), goal(1, 2)});
+    outbox.append({started(1), goal(1, 2)}, command());
     hub::MqttTransport transport(settings());
     Uplink uplink(outbox, transport);
     run(transport, uplink, [] { return false; }, 3s);
@@ -267,14 +267,14 @@ TEST_F(MqttTest, NothingIsLostWhenTheBrokerGoesDownInTheMiddle) {
     cloud.waitUntilListening();
     hub::MqttTransport transport(settings());
     Uplink uplink(outbox, transport, UplinkPolicy{20, 2s});
-    outbox.append({started(1)});
+    outbox.append({started(1)}, command());
     ASSERT_TRUE(run(transport, uplink, [&] { return outbox.pending(10).empty(); }));
 
     broker.stop();
     ASSERT_TRUE(run(transport, uplink, [&] { return !transport.connected(); }));
-    outbox.append({goal(1, 2)});
-    outbox.append({goal(1, 3)});
-    outbox.append({ended(1, 4)});
+    outbox.append({goal(1, 2)}, command());
+    outbox.append({goal(1, 3)}, command());
+    outbox.append({ended(1, 4)}, command());
     run(transport, uplink, [] { return false; }, 3s);
     ASSERT_EQ(outbox.pending(10).size(), 3u);
     broker.start();
@@ -288,7 +288,7 @@ TEST_F(MqttTest, AnEventWithoutAnswerIsSentAgain) {
     FakeCloud cloud(broker.port);
     cloud.answers = false;
     cloud.waitUntilListening();
-    outbox.append({started(1)});
+    outbox.append({started(1)}, command());
     hub::MqttTransport transport(settings());
     Uplink uplink(outbox, transport, UplinkPolicy{20, 1s});
 

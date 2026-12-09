@@ -1,5 +1,6 @@
 #pragma once
 
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -60,18 +61,40 @@ struct SequenceIds : IdGenerator {
     std::string next() override { return "id-" + std::to_string(++count); }
 };
 
+inline CommandId command() {
+    static int count = 0;
+    return CommandId{"command-" + std::to_string(++count)};
+}
+
+struct FakeListener : MatchListener {
+    std::vector<std::vector<Event>> batches;
+
+    void committed(const std::vector<Event>& events) override { batches.push_back(events); }
+};
+
 struct FakeOutbox : Outbox {
     std::vector<std::vector<Event>> batches;
     bool broken = false;
     std::vector<std::vector<Event>> stored;
     bool unreadable = false;
 
-    void append(const std::vector<Event>& events) override {
-        if (broken) {
+    std::set<std::string> causes;
+    bool failNext = false;
+
+    void append(const std::vector<Event>& events, const CommandId& cause) override {
+        if (broken || failNext) {
+            failNext = false;
             throw std::runtime_error("disk full");
         }
-        batches.push_back(events);
+        if (!causes.insert(cause.value).second) {
+            throw std::runtime_error("command stored twice");
+        }
+        if (!events.empty()) {
+            batches.push_back(events);
+        }
     }
+
+    bool handled(const CommandId& command) override { return causes.contains(command.value); }
 
     std::vector<std::vector<Event>> openMatches() override {
         if (unreadable) {
