@@ -182,4 +182,22 @@ Event fromJson(const std::string& document) {
     return event;
 }
 
+Answer answerFromJson(const std::string& document){
+    const json in =json::parse(document);
+    Answer answer;
+    for (const json& id : in.at("acknowledged")) {
+        answer.accepted.push_back(EventId{id.get<std::string>()});
+    }
+    // The schema leaves "rejected" optional.
+    if (in.contains("rejected")) {
+        for (const json& item : in.at("rejected")) {
+            Rejection rejection;
+            rejection.id = EventId{text(item, "eventId")};
+            rejection.reason = text(item, "reason");
+            answer.rejected.push_back(std::move(rejection));
+        }
+    }
+    return answer;
+}
+
 }

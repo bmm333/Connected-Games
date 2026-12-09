@@ -12,7 +12,6 @@
 namespace cg::test {
 namespace {
 
-using hub::Rejection;
 using hub::SqliteOutbox;
 
 struct SqliteOutboxTest : ::testing::Test {

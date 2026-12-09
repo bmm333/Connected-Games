@@ -1,7 +1,9 @@
 add_library(edge_core
     src/match.cpp
     src/match_service.cpp
-    src/system.cpp)
+    src/system.cpp
+    src/uplink.cpp    
+)
 target_include_directories(edge_core PUBLIC include)
 
 if(BUILD_TESTING)
