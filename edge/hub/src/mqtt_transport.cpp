@@ -2,12 +2,9 @@
 
 #include <algorithm>
 #include <csignal>
-#include <iostream>
 #include <stdexcept>
 
 #include <mosquitto.h>
-
-#include "cg/hub/event_json.hpp"
 
 namespace cg::hub {
 
@@ -25,13 +22,12 @@ void require(int result, const std::string& what) {
     }
 }
 }
-MqttTransport::MqttTransport(const MqttSettings& settings) : answerTopic_("venues/" + settings.venueId + "/hub/ack"),client_(nullptr,mosquitto_destroy){
+MqttTransport::MqttTransport(const MqttSettings& settings,Bell& bell) : subscription_(settings.subscription),bell_(bell),client_(nullptr,mosquitto_destroy){
     //OpenSSL wr to socket with write(). if broker closes it halfway sgpipe kill hub.
     std::signal(SIGPIPE,SIG_IGN);
     mosquitto_lib_init();
-    //fixe id and a persistent session, broker keeps answers that arrive while hub is offile.
-    const std::string id="hub-"+settings.venueId;
-    client_.reset(mosquitto_new(id.c_str(),false,this));
+    //fixe id and a persistent session, broker keeps what arrives while hub is offile.
+    client_.reset(mosquitto_new(settings.clientId.c_str(),false,this));
     if(!client_){
         throw std::runtime_error("cannot create the mqtt client");
     }
@@ -40,6 +36,9 @@ MqttTransport::MqttTransport(const MqttSettings& settings) : answerTopic_("venue
     mosquitto_message_callback_set(client_.get(),&MqttTransport::onMessage);
     if(settings.tls){
         require(mosquitto_tls_set(client_.get(),settings.tls->ca.c_str(),nullptr,settings.tls->certificate.c_str(),settings.tls->key.c_str(),nullptr),"TLS files");
+    }
+    if(settings.login){
+        require(mosquitto_username_pw_set(client_.get(),settings.login->username.c_str(),settings.login->password.c_str()),"login");
     }
     //hub thread pub while net thread rd. 
     require(mosquitto_threaded_set(client_.get(),true),"threads");
@@ -83,29 +82,28 @@ bool MqttTransport::connected() const {
     return connected_;
 }
 
-bool MqttTransport::publish(const std::string& topic, const std::string& payload) {
-    return mosquitto_publish(client_.get(), nullptr, topic.c_str(), static_cast<int>(payload.size()),
-                             payload.data(), AT_LEAST_ONCE, false) == MOSQ_ERR_SUCCESS;
+int MqttTransport::connections() const {
+    return connections_;
 }
 
-std::vector<Answer> MqttTransport::receive(std::chrono::milliseconds patience) {
-    std::vector<std::string> documents;
-    {
-        std::unique_lock lock(mutex_);
-        news_.wait_for(lock, patience, [this] { return woken_; });
-        woken_ = false;
-        documents.swap(documents_);
-    }
-    std::vector<Answer> answers;
-    for (const std::string& document : documents) {
-        try {
-            answers.push_back(answerFromJson(document));
-        } catch (const std::exception& error) {
-            // The events stay pending and are sent again, so nothing is lost.
-            std::clog << "Unreadable answer: " << error.what() << '\n';
-        }
-    }
-    return answers;
+bool MqttTransport::publish(const std::string& topic, const std::string& payload) {
+    return send(topic, payload, false);
+}
+
+bool MqttTransport::retain(const std::string& topic, const std::string& payload) {
+    return send(topic, payload, true);
+}
+
+bool MqttTransport::send(const std::string& topic, const std::string& payload, bool retained) {
+    return mosquitto_publish(client_.get(), nullptr, topic.c_str(), static_cast<int>(payload.size()),
+                             payload.data(), AT_LEAST_ONCE, retained) == MOSQ_ERR_SUCCESS;
+}
+
+std::vector<Incoming> MqttTransport::take() {
+    std::vector<Incoming> taken;
+    const std::lock_guard lock(mutex_);
+    taken.swap(inbox_);
+    return taken;
 }
 void MqttTransport::onConnect(mosquitto* client, void* self, int result) {
     if (result != 0) {
@@ -113,32 +111,28 @@ void MqttTransport::onConnect(mosquitto* client, void* self, int result) {
     }
     auto& transport = *static_cast<MqttTransport*>(self);
     // At every connection, is  harmless if the broker kept the session, needed if it did not.
-    mosquitto_subscribe(client, nullptr, transport.answerTopic_.c_str(), AT_LEAST_ONCE);
+    mosquitto_subscribe(client, nullptr, transport.subscription_.c_str(), AT_LEAST_ONCE);
     transport.connected_ = true;
-    transport.wake();
+    ++transport.connections_;
+    transport.bell_.ring();
 }
 
 void MqttTransport::onDisconnect(mosquitto*, void* self, int) {
     auto& transport = *static_cast<MqttTransport*>(self);
     transport.connected_ = false;
-    transport.wake();
+    transport.bell_.ring();
 }
 
 void MqttTransport::onMessage(mosquitto*, void* self, const mosquitto_message* message) {
     auto& transport = *static_cast<MqttTransport*>(self);
     {
         const std::lock_guard lock(transport.mutex_);
-        transport.documents_.emplace_back(static_cast<const char*>(message->payload),
-                                          static_cast<std::size_t>(message->payloadlen));
+        transport.inbox_.push_back(
+            Incoming{message->topic,
+                     std::string(static_cast<const char*>(message->payload),
+                                 static_cast<std::size_t>(message->payloadlen)),
+                     message->retain, std::chrono::steady_clock::now()});
     }
-    transport.wake();
-}
-
-void MqttTransport::wake() {
-    {
-        const std::lock_guard lock(mutex_);
-        woken_ = true;
-    }
-    news_.notify_one();
+    transport.bell_.ring();
 }
 }

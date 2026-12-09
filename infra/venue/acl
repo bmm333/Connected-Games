@@ -1,0 +1,13 @@
+user hub
+topic read venues/+/tables/+/commands
+topic write venues/+/tables/+/status
+
+user console
+topic write venues/+/tables/+/commands
+topic read venues/+/tables/+/status
+
+user sensor
+topic write venues/+/tables/+/commands
+
+user kiosk
+topic read venues/+/tables/+/status
