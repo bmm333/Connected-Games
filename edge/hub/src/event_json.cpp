@@ -1,6 +1,7 @@
 #include "cg/hub/event_json.hpp"
 
 #include <array>
+#include <cctype>
 #include <cstdio>
 #include <stdexcept>
 
@@ -18,6 +19,7 @@ constexpr std::array MODES{"INDIVIDUAL","TEAM"};
 constexpr std::array REASONS{"SCORE_REACHED", "TIME_EXPIRED", "CANCELLED"};
 constexpr std::array SOURCES{"CAMERA", "IR", "BUTTON", "EMULATED"};
 constexpr std::array TYPES{"MatchStarted", "GoalScored", "MatchEnded"};
+constexpr std::array STATUSES{"IN_PROGRESS", "COMPLETED", "CANCELLED"};
 
 template <class Names,class E>
 std::string nameOf(const Names& names,E value){
@@ -61,7 +63,7 @@ std::string text(const json& object,const char* key){
 }
 
 std::optional<std::string> optionalText(const json& object,const char* key){
-    if(!object.contains(key)){
+    if(!object.contains(key)||text(object,key).empty()){
         return std::nullopt;
     }
     return text(object,key);
@@ -84,6 +86,53 @@ Player playerFrom(const json& side) {
     player.participantId = optionalText(side, "participantId");
     player.displayName = optionalText(side, "displayName");
     return player;
+}
+
+Player playerOf(const json& sides, Side side) {
+    for (const json& one : sides) {
+        if (text(one, "side") == nameOf(SIDES, side)) {
+            return playerFrom(one);
+        }
+    }
+    throw std::invalid_argument("A side is missing: " + nameOf(SIDES, side));
+}
+
+Game gameFrom(const json& payload) {
+    const json& sides = payload.at("sides");
+    if (sides.size() != 2) {
+        throw std::invalid_argument("A match has two sides");
+    }
+    if (!payload.at("pointsToWin").is_number_integer()) {
+        throw std::invalid_argument("pointsToWin must be a whole number");
+    }
+    Game game{};
+    game.type = GameTypeId{text(payload, "gameTypeId")};
+    game.mode = valueOf<GameMode>(MODES, text(payload, "mode"));
+    game.pointsToWin = payload.at("pointsToWin").get<int>();
+    game.red = playerOf(sides, Side::Red);
+    game.blue = playerOf(sides, Side::Blue);
+    if (const auto id = optionalText(payload, "tournamentMatchId")) {
+        game.tournamentMatch = TournamentMatchId{*id};
+    }
+    return game;
+}
+
+std::string uuidOf(const std::string& value) {
+    if (!isUuid(value)) {
+        throw std::invalid_argument("Not a UUID: " + value);
+    }
+    return value;
+}
+
+std::string tableOf(const std::string& topic) {
+    const std::string before = "/tables/";
+    const std::string after = "/commands";
+    const auto found = topic.find(before);
+    if (found == std::string::npos || !topic.ends_with(after)) {
+        throw std::invalid_argument("Not a command topic: " + topic);
+    }
+    const auto from = found + before.size();
+    return uuidOf(topic.substr(from, topic.size() - after.size() - from));
 }
 
 struct PayloadJson {
@@ -115,17 +164,7 @@ struct PayloadJson {
 };
 Payload payloadFrom(const std::string& type, const json& payload) {
     if (type == "MatchStarted") {
-        MatchStarted started{};
-        Game& game = started.game;
-        game.type = GameTypeId{text(payload, "gameTypeId")};
-        game.mode = valueOf<GameMode>(MODES, text(payload, "mode"));
-        game.pointsToWin = payload.at("pointsToWin").get<int>();
-        game.red = playerFrom(payload.at("sides").at(0));
-        game.blue = playerFrom(payload.at("sides").at(1));
-        if (const auto id = optionalText(payload, "tournamentMatchId")) {
-            game.tournamentMatch = TournamentMatchId{*id};
-        }
-        return started;
+        return MatchStarted{gameFrom(payload)};
     }
     if (type == "GoalScored") {
         return GoalScored{valueOf<Side>(SIDES, text(payload, "side"))};
@@ -198,6 +237,74 @@ Answer answerFromJson(const std::string& document){
         }
     }
     return answer;
+}
+
+bool isUuid(const std::string& value) {
+    if (value.size() != 36) {
+        return false;
+    }
+    for (std::size_t i = 0; i < value.size(); i++) {
+        const bool dash = i == 8 || i == 13 || i == 18 || i == 23;
+        if (dash ? value[i] != '-' : std::isxdigit(static_cast<unsigned char>(value[i])) == 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+Command commandFromJson(const std::string& topic, const std::string& document) {
+    const json in = json::parse(document);
+    const json& payload = in.at("payload");
+    Command command{};
+    command.id = CommandId{uuidOf(text(in, "commandId"))};
+    command.table = TableId{tableOf(topic)};
+    command.source = valueOf<Source>(SOURCES, text(in, "source"));
+    const std::string type = text(in, "type");
+    if (type == "StartMatch") {
+        Game game = gameFrom(payload);
+        uuidOf(game.type.value);
+        if (game.tournamentMatch) {
+            uuidOf(game.tournamentMatch->value);
+        }
+        command.action = StartMatch{std::move(game)};
+    } else if (type == "ScoreGoal") {
+        command.action = ScoreGoal{valueOf<Side>(SIDES, text(payload, "side"))};
+    } else if (type == "EndMatch") {
+        command.action = EndMatch{valueOf<EndReason>(REASONS, text(payload, "reason"))};
+    } else {
+        throw std::invalid_argument("Unknown command: " + type);
+    }
+    return command;
+}
+
+std::string toJson(const TableState& state) {
+    json red = sideJson(Side::Red, state.game.red);
+    red["score"] = state.score.red;
+    json blue = sideJson(Side::Blue, state.game.blue);
+    blue["score"] = state.score.blue;
+    json out{{"id", state.match.value},
+             {"tableId", state.table.table.value},
+             {"venueId", state.table.venue.value},
+             {"gameTypeId", state.game.type.value},
+             {"status", nameOf(STATUSES, state.status)},
+             {"mode", nameOf(MODES, state.game.mode)},
+             {"pointsToWin", state.game.pointsToWin},
+             {"sides", json::array({red, blue})},
+             {"startedAt", formatTime(state.startedAt)}};
+    if (state.game.tournamentMatch) {
+        out["tournamentMatchId"] = state.game.tournamentMatch->value;
+    }
+    if (state.winner) {
+        out["winnerSide"] = nameOf(SIDES, *state.winner);
+    }
+    if (state.endedAt) {
+        out["endedAt"] = formatTime(*state.endedAt);
+    }
+    return out.dump();
+}
+
+std::string statusTopicOf(const TableState& state) {
+    return "venues/" + state.table.venue.value + "/tables/" + state.table.table.value + "/status";
 }
 
 }

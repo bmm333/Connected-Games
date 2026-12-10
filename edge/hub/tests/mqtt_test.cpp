@@ -24,6 +24,7 @@
 #include "cg/hub/event_json.hpp"
 #include "cg/hub/mqtt_transport.hpp"
 #include "cg/hub/sqlite_outbox.hpp"
+#include "broker.hpp"
 #include "hub_fixtures.hpp"
 
 namespace cg::test {
@@ -32,61 +33,6 @@ namespace {
 using namespace std::chrono_literals;
 using nlohmann::json;
 using Steady = std::chrono::steady_clock;
-
-int freePort() {
-    const int handle = ::socket(AF_INET, SOCK_STREAM, 0);
-    sockaddr_in address{};
-    address.sin_family = AF_INET;
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    socklen_t size = sizeof address;
-    if (handle < 0 || ::bind(handle, reinterpret_cast<sockaddr*>(&address), size) != 0 ||
-        ::getsockname(handle, reinterpret_cast<sockaddr*>(&address), &size) != 0) {
-        throw std::runtime_error("no free port");
-    }
-    ::close(handle);
-    return ntohs(address.sin_port);
-}
-
-void docker(const std::string& arguments) {
-    if (std::system(("docker " + arguments + " > /dev/null 2>&1").c_str()) != 0) {
-        throw std::runtime_error("docker " + arguments + " failed");
-    }
-}
-
-class Broker {
-public:
-    int port = freePort();
-    std::string options;
-    std::string config = "/mosquitto-no-auth.conf";
-
-    ~Broker() {
-        if (created_) {
-            docker("rm -f " + name_);
-        }
-    }
-
-    void start() {
-        if (created_) {
-            docker("start " + name_);
-            return;
-        }
-        docker("run -d --name " + name_ + " -p 127.0.0.1:" + std::to_string(port) + ":1883 " + options +
-               " eclipse-mosquitto:2.0.22 mosquitto -c " + config);
-        created_ = true;
-    }
-
-    void stop() { docker("stop -t 0 " + name_); }
-
-private:
-    std::string name_ = "cg-edge-test-" + std::to_string(::getpid()) + "-" + std::to_string(port);
-    bool created_ = false;
-};
-
-struct Received {
-    std::string topic;
-    std::string payload;
-    int qos;
-};
 
 class FakeCloud {
 public:
@@ -181,13 +127,29 @@ struct MqttTest : ::testing::Test {
     Broker broker;
     hub::SqliteOutbox outbox{directory.database()};
 
-    hub::MqttSettings settings() { return {"127.0.0.1", broker.port, REF.venue.value, std::nullopt}; }
+    hub::Bell bell;
 
-    static bool run(hub::MqttTransport& transport, Uplink& uplink, const std::function<bool()>& done,
-                    std::chrono::seconds limit = 40s) {
+    hub::MqttSettings settings() {
+        return {"127.0.0.1", broker.port, "hub-" + REF.venue.value, answerTopic(), std::nullopt, std::nullopt};
+    }
+
+    std::vector<Answer> receive(hub::MqttTransport& transport, std::chrono::milliseconds patience) {
+        bell.wait(patience);
+        std::vector<Answer> answers;
+        for (const hub::Incoming& message : transport.take()) {
+            try {
+                answers.push_back(hub::answerFromJson(message.payload));
+            } catch (const std::exception&) {
+            }
+        }
+        return answers;
+    }
+
+    bool run(hub::MqttTransport& transport, Uplink& uplink, const std::function<bool()>& done,
+             std::chrono::seconds limit = 40s) {
         const auto deadline = Steady::now() + limit;
         while (Steady::now() < deadline) {
-            for (const Answer& answer : transport.receive(50ms)) {
+            for (const Answer& answer : receive(transport, 50ms)) {
                 uplink.answered(answer);
             }
             uplink.tick(Steady::now());
@@ -198,10 +160,10 @@ struct MqttTest : ::testing::Test {
         return false;
     }
 
-    static bool waitConnected(hub::MqttTransport& transport) {
+    bool waitConnected(hub::MqttTransport& transport) {
         const auto deadline = Steady::now() + 30s;
         while (!transport.connected() && Steady::now() < deadline) {
-            transport.receive(50ms);
+            receive(transport, 50ms);
         }
         return transport.connected();
     }
@@ -228,7 +190,7 @@ TEST_F(MqttTest, TheEventsReachTheCloudInOrderAndLeaveTheOutbox) {
     outbox.append({started(1)}, command());
     outbox.append({goal(1, 2)}, command());
     outbox.append({ended(1, 3)}, command());
-    hub::MqttTransport transport(settings());
+    hub::MqttTransport transport(settings(), bell);
     Uplink uplink(outbox, transport);
 
     ASSERT_TRUE(run(transport, uplink, [&] { return rows() == 0; }));
@@ -248,7 +210,7 @@ TEST_F(MqttTest, TheEventsReachTheCloudInOrderAndLeaveTheOutbox) {
 
 TEST_F(MqttTest, AHubStartedWithoutABrokerDeliversWhenItAppears) {
     outbox.append({started(1), goal(1, 2)}, command());
-    hub::MqttTransport transport(settings());
+    hub::MqttTransport transport(settings(), bell);
     Uplink uplink(outbox, transport);
     run(transport, uplink, [] { return false; }, 3s);
     ASSERT_FALSE(transport.connected());
@@ -265,7 +227,7 @@ TEST_F(MqttTest, NothingIsLostWhenTheBrokerGoesDownInTheMiddle) {
     broker.start();
     FakeCloud cloud(broker.port);
     cloud.waitUntilListening();
-    hub::MqttTransport transport(settings());
+    hub::MqttTransport transport(settings(), bell);
     Uplink uplink(outbox, transport, UplinkPolicy{20, 2s});
     outbox.append({started(1)}, command());
     ASSERT_TRUE(run(transport, uplink, [&] { return outbox.pending(10).empty(); }));
@@ -289,7 +251,7 @@ TEST_F(MqttTest, AnEventWithoutAnswerIsSentAgain) {
     cloud.answers = false;
     cloud.waitUntilListening();
     outbox.append({started(1)}, command());
-    hub::MqttTransport transport(settings());
+    hub::MqttTransport transport(settings(), bell);
     Uplink uplink(outbox, transport, UplinkPolicy{20, 1s});
 
     ASSERT_TRUE(run(transport, uplink, [&] { return cloud.received().size() >= 2; }));
@@ -303,64 +265,86 @@ TEST_F(MqttTest, AnswersSentWhileTheHubWasOffAreStillDelivered) {
     FakeCloud cloud(broker.port);
     cloud.waitUntilListening();
     {
-        hub::MqttTransport first(settings());
+        hub::MqttTransport first(settings(), bell);
         ASSERT_TRUE(waitConnected(first));
-        first.receive(500ms);
+        receive(first, 500ms);
     }
     cloud.publish(answerTopic(), accepting(started(1)));
     std::this_thread::sleep_for(500ms);
 
-    hub::MqttTransport second(settings());
+    hub::MqttTransport second(settings(), bell);
     std::vector<Answer> answers;
     const auto deadline = Steady::now() + 20s;
     while (answers.empty() && Steady::now() < deadline) {
-        answers = second.receive(100ms);
+        answers = receive(second, 100ms);
     }
 
     ASSERT_EQ(answers.size(), 1u);
     EXPECT_EQ(answers[0].accepted.at(0), started(1).id);
 }
 
-TEST_F(MqttTest, AnUnreadableAnswerIsDroppedAndTheNextOneWorks) {
+TEST_F(MqttTest, TheBellRingsWhenSomethingArrives) {
     broker.start();
     FakeCloud cloud(broker.port);
     cloud.waitUntilListening();
-    hub::MqttTransport transport(settings());
+    hub::MqttTransport transport(settings(), bell);
     ASSERT_TRUE(waitConnected(transport));
-    transport.receive(500ms);
-
-    cloud.publish(answerTopic(), "garbage");
-    cloud.publish(answerTopic(), accepting(started(1)));
-    std::vector<Answer> answers;
-    const auto deadline = Steady::now() + 20s;
-    while (answers.empty() && Steady::now() < deadline) {
-        answers = transport.receive(100ms);
-    }
-
-    ASSERT_EQ(answers.size(), 1u);
-}
-
-TEST_F(MqttTest, ReceiveSleepsUntilThereIsNews) {
-    broker.start();
-    FakeCloud cloud(broker.port);
-    cloud.waitUntilListening();
-    hub::MqttTransport transport(settings());
-    ASSERT_TRUE(waitConnected(transport));
-    transport.receive(500ms);
-
-    auto before = Steady::now();
-    EXPECT_TRUE(transport.receive(300ms).empty());
-    EXPECT_GE(Steady::now() - before, 300ms);
+    receive(transport, 500ms);
 
     std::thread later([&] {
         std::this_thread::sleep_for(200ms);
         cloud.publish(answerTopic(), accepting(started(1)));
     });
-    before = Steady::now();
-    const auto answers = transport.receive(10s);
+    const auto before = Steady::now();
+    bell.wait(10s);
     later.join();
-    EXPECT_EQ(answers.size(), 1u);
+
     EXPECT_LT(Steady::now() - before, 5s);
+    const auto messages = transport.take();
+    ASSERT_EQ(messages.size(), 1u);
+    EXPECT_EQ(messages[0].topic, answerTopic());
+    EXPECT_EQ(messages[0].payload, accepting(started(1)));
+    EXPECT_FALSE(messages[0].retained);
+    EXPECT_GE(messages[0].at, before);
+    EXPECT_TRUE(transport.take().empty());
+}
+
+TEST_F(MqttTest, ARetainedMessageReachesWhoSubscribesLater) {
+    broker.start();
+    hub::MqttTransport writer({"127.0.0.1", broker.port, "writer", "nothing", std::nullopt, std::nullopt}, bell);
+    ASSERT_TRUE(waitConnected(writer));
+    ASSERT_TRUE(writer.retain("screens/one", "score"));
+    std::this_thread::sleep_for(500ms);
+
+    hub::MqttTransport reader({"127.0.0.1", broker.port, "reader", "screens/+", std::nullopt, std::nullopt}, bell);
+    std::vector<hub::Incoming> messages;
+    const auto deadline = Steady::now() + 20s;
+    while (messages.empty() && Steady::now() < deadline) {
+        bell.wait(100ms);
+        messages = reader.take();
+    }
+
+    ASSERT_EQ(messages.size(), 1u);
+    EXPECT_EQ(messages[0].payload, "score");
+    EXPECT_TRUE(messages[0].retained);
+}
+
+TEST_F(MqttTest, CountsEveryTimeTheBrokerAcceptsIt) {
+    hub::MqttTransport transport(settings(), bell);
+    EXPECT_EQ(transport.connections(), 0);
+    broker.start();
+    ASSERT_TRUE(waitConnected(transport));
+    EXPECT_EQ(transport.connections(), 1);
+
+    broker.stop();
+    const auto deadline = Steady::now() + 20s;
+    while (transport.connected() && Steady::now() < deadline) {
+        bell.wait(100ms);
+    }
+    broker.start();
+
+    ASSERT_TRUE(waitConnected(transport));
+    EXPECT_EQ(transport.connections(), 2);
 }
 
 class Certificates {
@@ -419,10 +403,11 @@ struct TlsTest : ::testing::Test {
     }
 
     bool connects(const std::string& host, const hub::TlsFiles& files, std::chrono::seconds patience) {
-        hub::MqttTransport transport({host, broker.port, "venue", files});
+        hub::Bell bell;
+        hub::MqttTransport transport({host, broker.port, "hub", "venue/ack", files, std::nullopt}, bell);
         const auto deadline = Steady::now() + patience;
         while (!transport.connected() && Steady::now() < deadline) {
-            transport.receive(50ms);
+            bell.wait(50ms);
         }
         return transport.connected();
     }
@@ -444,11 +429,51 @@ TEST_F(TlsTest, TheNameInTheServerCertificateIsChecked) {
     EXPECT_FALSE(connects("localhost", certificates.files(), 5s));
 }
 
+hub::MqttSettings alone(const std::string& host, int port) {
+    return {host, port, "hub", "venue/ack", std::nullopt, std::nullopt};
+}
+
+TEST(Bell, SleepsUntilTheTimeIsUp) {
+    hub::Bell bell;
+    const auto before = Steady::now();
+
+    bell.wait(300ms);
+
+    EXPECT_GE(Steady::now() - before, 300ms);
+}
+
+TEST(Bell, ARingBeforeTheWaitIsNotSleptOver) {
+    hub::Bell bell;
+    bell.ring();
+    const auto before = Steady::now();
+
+    bell.wait(10s);
+
+    EXPECT_LT(Steady::now() - before, 1s);
+    bell.wait(300ms);
+    EXPECT_GE(Steady::now() - before, 300ms);
+}
+
+TEST(Bell, ARingWakesTheSleeper) {
+    hub::Bell bell;
+    std::thread later([&] {
+        std::this_thread::sleep_for(100ms);
+        bell.ring();
+    });
+    const auto before = Steady::now();
+
+    bell.wait(10s);
+    later.join();
+
+    EXPECT_LT(Steady::now() - before, 5s);
+}
+
 TEST(MqttTransportAlone, StartsAndStopsAtOnceWithoutABroker) {
     const int port = freePort();
     const auto before = Steady::now();
     {
-        hub::MqttTransport transport({"127.0.0.1", port, "venue", std::nullopt});
+        hub::Bell bell;
+        hub::MqttTransport transport(alone("127.0.0.1", port), bell);
         EXPECT_FALSE(transport.connected());
         EXPECT_FALSE(transport.publish("a", "b"));
     }
@@ -473,7 +498,8 @@ TEST(MqttTransportAlone, TheAttemptsGetRarerWhileTheBrokerFails) {
         }
     });
     {
-        hub::MqttTransport transport({"127.0.0.1", ntohs(address.sin_port), "venue", std::nullopt});
+        hub::Bell bell;
+        hub::MqttTransport transport(alone("127.0.0.1", ntohs(address.sin_port)), bell);
         std::this_thread::sleep_for(8500ms);
     }
     ::shutdown(listener, SHUT_RDWR);
@@ -486,7 +512,8 @@ TEST(MqttTransportAlone, TheAttemptsGetRarerWhileTheBrokerFails) {
 
 TEST(MqttTransportAlone, ABrokenPipeDoesNotKillTheHub) {
     std::signal(SIGPIPE, SIG_DFL);
-    hub::MqttTransport transport({"127.0.0.1", freePort(), "venue", std::nullopt});
+    hub::Bell bell;
+    hub::MqttTransport transport(alone("127.0.0.1", freePort()), bell);
 
     EXPECT_EQ(std::raise(SIGPIPE), 0);
 }
@@ -494,16 +521,20 @@ TEST(MqttTransportAlone, ABrokenPipeDoesNotKillTheHub) {
 TEST(MqttTransportAlone, ANameThatDoesNotResolveIsNotAnError) {
     const auto before = Steady::now();
     {
-        hub::MqttTransport transport({"broker.invalid", 8883, "venue", std::nullopt});
-        transport.receive(1500ms);
+        hub::Bell bell;
+        hub::MqttTransport transport(alone("broker.invalid", 8883), bell);
+        std::this_thread::sleep_for(1500ms);
         EXPECT_FALSE(transport.connected());
     }
     EXPECT_LT(Steady::now() - before, 10s);
 }
 
 TEST(MqttTransportAlone, RefusesMissingTlsFiles) {
-    EXPECT_THROW(hub::MqttTransport({"127.0.0.1", 1, "venue", hub::TlsFiles{"/no/ca", "/no/crt", "/no/key"}}),
-                 std::runtime_error);
+    hub::Bell bell;
+    hub::MqttSettings settings = alone("127.0.0.1", 1);
+    settings.tls = hub::TlsFiles{"/no/ca", "/no/crt", "/no/key"};
+
+    EXPECT_THROW(hub::MqttTransport(settings, bell), std::runtime_error);
 }
 
 }

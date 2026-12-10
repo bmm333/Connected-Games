@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "TableCommand",
+  "description": "What the console and the sensors ask the hub on the venue broker",
+  "type": "object",
+  "required": ["commandId", "type", "source", "payload"],
+  "properties": {
+    "commandId": { "type": "string", "format": "uuid", "description": "Chosen by the sender and kept on every retry: the hub applies a command once" },
+    "type": { "enum": ["StartMatch", "ScoreGoal", "EndMatch"] },
+    "source": { "enum": ["CAMERA", "IR", "BUTTON", "EMULATED"] },
+    "payload": { "type": "object" }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "type": { "const": "StartMatch" },
+        "payload": { "$ref": "match-started.schema.json#/allOf/1/properties/payload" }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "ScoreGoal" },
+        "payload": {
+          "type": "object",
+          "required": ["side"],
+          "properties": { "side": { "enum": ["RED", "BLUE"] } },
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "EndMatch" },
+        "payload": {
+          "type": "object",
+          "required": ["reason"],
+          "properties": { "reason": { "enum": ["TIME_EXPIRED", "CANCELLED"] } },
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}
