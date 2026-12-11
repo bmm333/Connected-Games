@@ -61,3 +61,80 @@ jobs:
 
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
+  arm64:
+    name: Build and Test Edge (arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      VCPKG_FORCE_SYSTEM_BINARIES: 1
+    defaults:
+      run:
+        working-directory: edge
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Cache vcpkg packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/vcpkg/archives/
+          key: vcpkg-${{runner.os}}-${{runner.arch}}-${{hashFiles('edge/vcpkg.json')}}
+      - name: Setup Ninja and vcpkg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          git clone https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
+          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
+      - name: Configure
+        run: cmake --preset dev
+
+      - name: Build
+        run: cmake --build --preset dev
+
+      - name: Test
+        run: ctest --preset dev
+  pi-binary:
+    name: Build hub for Raspberry Pi (arm64)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: edge
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Cache vcpkg packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/vcpkg/archives/
+          key: vcpkg-cross-${{runner.os}}-${{hashFiles('edge/vcpkg.json','edge/cmake/**')}}
+      - name: Set up cross compiler QEMU Ninja and vcpkg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build g++-aarch64-linux-gnu qemu-user-static
+          git clone https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
+          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
+      - name: Configure
+        run: cmake --preset arm64
+
+      - name: Build
+        run: cmake --build --preset arm64
+
+      - name: Check the binary
+        run: |
+          file build/arm64/hub/cg_hub | grep "ARM aarch64"
+          newest=$(aarch64-linux-gnu-objdump -T build/arm64/hub/cg_hub | grep -o 'GLIBC_[0-9.]*' | sort -V | uniq | tail -1)
+          echo "newest glibc symbol: $newest"
+          test "$(printf '%s\nGLIBC_2.36\n' "$newest" | sort -V | tail -1)" = "GLIBC_2.36"
+          ! aarch64-linux-gnu-objdump -T build/arm64/hub/cg_hub | grep -q GLIBCXX
+          qemu-aarch64-static -L /usr/aarch64-linux-gnu build/arm64/hub/cg_hub 2>&1 | grep "CG_TENANT_ID is not set"
+
+      - name: Keep the binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: cg_hub-aarch64
+          path: edge/build/arm64/hub/cg_hub
+          retention-days: 14
