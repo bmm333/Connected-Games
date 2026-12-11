@@ -1,7 +1,13 @@
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Card, ThemeToggle } from '@ui'
 
 export function AttractView() {
+  const [searchParams] = useSearchParams()
+  const venueId = searchParams.get('venueId')
+  const statisticsPath = venueId
+    ? `/statistics?venueId=${encodeURIComponent(venueId)}`
+    : '/statistics'
+
   return (
     <div className="flex min-h-[78vh] flex-col items-center justify-center space-y-8 p-6 text-center sm:p-8">
       <div className="absolute right-6 top-6"><ThemeToggle /></div>
@@ -29,6 +35,12 @@ export function AttractView() {
           className="cg-button cg-button-secondary inline-flex items-center"
         >
           Classifica Live
+        </Link>
+        <Link
+          to={statisticsPath}
+          className="cg-button cg-button-secondary inline-flex items-center"
+        >
+          Statistiche &amp; storico
         </Link>
       </div>
       <Card className="max-w-md text-sm text-[var(--cg-color-label-secondary)]">
