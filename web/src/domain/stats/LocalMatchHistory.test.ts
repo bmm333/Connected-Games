@@ -35,6 +35,24 @@ function completedMatch(overrides: Partial<MatchCompleted> = {}): MatchCompleted
 }
 
 describe('LocalMatchHistory', () => {
+  it('derives replay metrics from MatchCompleted points when no REST timeline is stored', () => {
+    const replay: StoredMatchReplay = {
+      match: completedMatch({
+        points: [
+          { seq: 1, side: 'BLUE', occurredAt: '2026-12-01T10:01:00Z' },
+          { seq: 2, side: 'RED', occurredAt: '2026-12-01T10:02:00Z' },
+          { seq: 3, side: 'RED', occurredAt: '2026-12-01T10:03:00Z' },
+        ],
+      }),
+    }
+
+    expect(getReplayMetrics(replay)).toEqual({
+      durationSeconds: 300,
+      leadChanges: 1,
+      longestStreak: { side: 'RED', length: 2 },
+    })
+  })
+
   it('derives replay duration, lead changes, and longest scoring streak', () => {
     const replay: StoredMatchReplay = {
       match: completedMatch(),

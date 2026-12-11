@@ -32,7 +32,13 @@ export interface ParticipantHistoryEntry {
 }
 
 export function getReplayMetrics(replay: StoredMatchReplay): ReplayMetrics {
-  const { match, timeline = [] } = replay
+  const { match } = replay
+  const timeline = replay.timeline ?? match.points.map((point) => ({
+    seq: point.seq,
+    type: 'GoalScored' as const,
+    occurredAt: point.occurredAt,
+    side: point.side,
+  }))
   return {
     durationSeconds: Math.max(
       0,

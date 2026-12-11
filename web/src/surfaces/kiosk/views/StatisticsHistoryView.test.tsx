@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
   MatchCompleted,
   MatchEventPublisher,
-  MatchTimelineEntry,
 } from '@domain/simulator'
+import type { MatchTimelineEntry } from '@domain/simulator'
 import type {
   MatchResult,
   ParticipantMatch,
@@ -38,7 +38,11 @@ const completedMatch: MatchCompleted = {
   endedAt: '2026-12-01T10:05:00Z',
   reason: 'SCORE_REACHED',
   winnerSide: 'RED',
-  points: [],
+  points: [
+    { seq: 1, side: 'BLUE', occurredAt: '2026-12-01T10:01:00Z' },
+    { seq: 2, side: 'RED', occurredAt: '2026-12-01T10:02:00Z' },
+    { seq: 3, side: 'RED', occurredAt: '2026-12-01T10:03:00Z' },
+  ],
   sides: [
     { side: 'RED', participantId: 'player-red', displayName: 'Rossi', score: 2 },
     { side: 'BLUE', participantId: 'player-blue', displayName: 'Blu', score: 1 },
@@ -186,14 +190,12 @@ function renderStatistics({
   queryClient = createQueryClient(),
   initialEntry = `/statistics?venueId=${venueId}`,
   matchEvents = createMatchEvents().matchEvents,
-  matches = { getMatchTimeline: vi.fn(async () => timeline) },
 }: {
   stats?: StatsRepository
   storage?: KeyValueStoreUseCases
   queryClient?: QueryClient
   initialEntry?: string
   matchEvents?: MatchEventPublisher
-  matches?: { getMatchTimeline: (matchId: string) => Promise<readonly MatchTimelineEntry[] | undefined> }
 } = {}) {
   return render(
     <QueryClientProvider client={queryClient}>
@@ -201,7 +203,6 @@ function renderStatistics({
         <MemoryRouter initialEntries={[initialEntry]}>
           <StatisticsHistoryView
             matchEvents={matchEvents}
-            matches={matches}
             stats={stats}
             storage={storage}
           />
@@ -307,11 +308,9 @@ describe('StatisticsHistoryView', () => {
     const stats = createStats()
     const { storage, values } = createStorage()
     const stream = createMatchEvents()
-    const fetchReplay = vi.fn(async () => timeline)
 
     renderStatistics({
       matchEvents: stream.matchEvents,
-      matches: { getMatchTimeline: fetchReplay },
       stats,
       storage,
     })
@@ -319,6 +318,10 @@ describe('StatisticsHistoryView', () => {
     await waitFor(() => {
       expect(stream.matchEvents.subscribeMatchCompleted).toHaveBeenCalledOnce()
     })
+    await waitFor(() => {
+      expect(stats.getParticipantMatches).toHaveBeenCalledOnce()
+    })
+    const participantHistoryCallsAfterOpen = vi.mocked(stats.getParticipantMatches).mock.calls.length
     stream.emit(completedMatch)
 
     expect(await screen.findByText('Cambi di vantaggio 1')).toBeInTheDocument()
@@ -327,6 +330,6 @@ describe('StatisticsHistoryView', () => {
       expect(stats.getLeaderboard).toHaveBeenCalledTimes(2)
       expect(stats.getVenueSummary).toHaveBeenCalledTimes(2)
     })
-    expect(fetchReplay).toHaveBeenCalledWith(matchId)
+    expect(stats.getParticipantMatches).toHaveBeenCalledTimes(participantHistoryCallsAfterOpen)
   })
 })

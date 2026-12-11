@@ -36,7 +36,6 @@ export function KioskRouter({
             path="/statistics"
             element={
               <StatisticsHistoryView
-                matches={matches}
                 matchEvents={matchEvents}
                 stats={stats}
                 storage={storage}

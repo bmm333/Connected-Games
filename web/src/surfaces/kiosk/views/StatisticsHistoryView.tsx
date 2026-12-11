@@ -4,16 +4,15 @@ import { Link, useSearchParams } from 'react-router'
 import type {
   MatchCompleted,
   MatchEventPublisher,
-  MatchRestClient,
   MqttConnectionStatus,
 } from '@domain/simulator'
 import type {
   LeaderboardEntry,
+  ParticipantMatch,
   StatsRepository,
   VenueStatsSummary,
 } from '@domain/stats/StatsRepository'
 import {
-  getMatchResultReplayMetrics,
   getLocalLeaderboard,
   getParticipantHistoryLeaderboard,
   getReplayMetrics,
@@ -131,6 +130,66 @@ function replayHistoryRow(replay: StoredMatchReplay): MatchHistoryRow {
   }
 }
 
+function participantMatchesForCompletedMatch(match: MatchCompleted): readonly ParticipantHistoryEntry[] {
+  if (match.reason === 'CANCELLED') return []
+
+  const red = match.sides.find((side) => side.side === 'RED')
+  const blue = match.sides.find((side) => side.side === 'BLUE')
+  if (!red || !blue) return []
+
+  const durationSeconds = Math.max(
+    0,
+    Math.round((Date.parse(match.endedAt) - Date.parse(match.startedAt)) / 1000),
+  )
+  const entries: ParticipantHistoryEntry[] = []
+
+  for (const [side, opponent] of [[red, blue], [blue, red]] as const) {
+    if (!side.participantId) continue
+    const matchEntry: ParticipantMatch = {
+      matchId: match.matchId,
+      venueId: match.venueId,
+      tableId: match.tableId,
+      gameTypeId: match.gameTypeId,
+      ...(match.tournamentMatchId ? { tournamentMatchId: match.tournamentMatchId } : {}),
+      endedAt: match.endedAt,
+      durationSeconds,
+      side: side.side,
+      result: side.score === opponent.score
+        ? 'DRAW'
+        : side.score > opponent.score ? 'WIN' : 'LOSS',
+      pointsFor: side.score,
+      pointsAgainst: opponent.score,
+      ...(opponent.participantId ? { opponentParticipantId: opponent.participantId } : {}),
+      ...(opponent.displayName ? { opponentDisplayName: opponent.displayName } : {}),
+    }
+    entries.push({
+      participantId: side.participantId,
+      ...(side.displayName ? { participantDisplayName: side.displayName } : {}),
+      match: matchEntry,
+    })
+  }
+
+  return entries
+}
+
+function mergeParticipantHistory(
+  current: readonly ParticipantHistoryEntry[],
+  additions: readonly ParticipantHistoryEntry[],
+): readonly ParticipantHistoryEntry[] {
+  const entries = new Map<string, ParticipantHistoryEntry>()
+  for (const entry of [...additions, ...current]) {
+    const key = `${entry.participantId}:${entry.match.matchId}`
+    if (!entries.has(key)) entries.set(key, entry)
+  }
+  const matchIds = [...new Set(
+    [...entries.values()]
+      .sort((left, right) => Date.parse(right.match.endedAt) - Date.parse(left.match.endedAt))
+      .map((entry) => entry.match.matchId),
+  )].slice(0, 100)
+  const kept = new Set(matchIds)
+  return [...entries.values()].filter((entry) => kept.has(entry.match.matchId))
+}
+
 function StatsTile({ label, value, detail }: {
   label: string
   value: string
@@ -149,12 +208,10 @@ function StatsTile({ label, value, detail }: {
 
 export function StatisticsHistoryView({
   stats,
-  matches,
   matchEvents,
   storage,
 }: {
   stats: StatsRepository
-  matches: Pick<MatchRestClient, 'getMatchTimeline'>
   matchEvents: MatchEventPublisher
   storage: KeyValueStoreUseCases
 }) {
@@ -222,13 +279,17 @@ export function StatisticsHistoryView({
       }
     },
     enabled: Boolean(venueId),
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   })
   const matchDetails = useQuery({
     queryKey: ['stats', 'match-result', expandedMatchId],
     queryFn: () => expandedMatchId
       ? stats.getMatchResult(expandedMatchId)
       : Promise.resolve(undefined),
-    enabled: Boolean(expandedMatchId),
+    enabled: Boolean(expandedMatchId) &&
+      !(history.data ?? EMPTY_REPLAYS).some((replay) =>
+        replay.match.matchId === expandedMatchId),
     staleTime: Infinity,
   })
 
@@ -243,22 +304,14 @@ export function StatisticsHistoryView({
       if (match.venueId !== venueId) return
 
       void (async () => {
-        let timeline: Awaited<ReturnType<MatchRestClient['getMatchTimeline']>>
-        try {
-          timeline = await matches.getMatchTimeline(match.matchId)
-          if (timeline === undefined && active) {
-            setRealtimeError(`Replay non trovato per la partita ${match.matchId}.`)
-          }
-        } catch (error) {
-          timeline = undefined
-          if (active) {
-            setRealtimeError(`Replay non disponibile: ${messageFromError(error)}`)
-          }
-        }
-
         const replay: StoredMatchReplay = {
           match,
-          ...(timeline ? { timeline } : {}),
+          timeline: match.points.map((point) => ({
+            seq: point.seq,
+            type: 'GoalScored',
+            occurredAt: point.occurredAt,
+            side: point.side,
+          })),
         }
         const current = queryClient.getQueryData<readonly StoredMatchReplay[]>(
           historyQueryKey(venueId),
@@ -268,16 +321,32 @@ export function StatisticsHistoryView({
           ...current.filter((entry) => entry.match.matchId !== match.matchId),
         ].sort((left, right) =>
           Date.parse(right.match.endedAt) - Date.parse(left.match.endedAt),
-        )
+        ).slice(0, 100)
 
         queryClient.setQueryData(historyQueryKey(venueId), next)
         await storage.save(historyStorageKey(venueId), next)
+
+        const participantKey = participantHistoryStorageKey(venueId)
+        const cached = await storage.load<ParticipantHistorySnapshot>(participantKey)
+        const mergedEntries = mergeParticipantHistory(
+          cached?.entries ?? queryClient
+            .getQueryData<ParticipantHistorySnapshot>(participantHistoryQueryKey(venueId))
+            ?.entries ?? [],
+          participantMatchesForCompletedMatch(match),
+        )
+        const participantSnapshot: ParticipantHistorySnapshot = {
+          entries: mergedEntries,
+          updatedAt: new Date().toISOString(),
+          ...(cached?.warning ? { warning: cached.warning } : {}),
+        }
+        await storage.save(participantKey, participantSnapshot)
+        queryClient.setQueryData(participantHistoryQueryKey(venueId), participantSnapshot)
+
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: leaderboardQueryPrefix(venueId) }),
           queryClient.invalidateQueries({ queryKey: venueSummaryQueryKey(venueId) }),
-          queryClient.invalidateQueries({ queryKey: participantHistoryQueryKey(venueId) }),
         ])
-        if (active && timeline !== undefined) setRealtimeError(undefined)
+        if (active) setRealtimeError(undefined)
       })().catch((error: unknown) => {
         if (active) {
           setRealtimeError(`Impossibile salvare il replay: ${messageFromError(error)}`)
@@ -309,7 +378,7 @@ export function StatisticsHistoryView({
         })
       }
     }
-  }, [history.isSuccess, matchEvents, matches, networkOnline, queryClient, storage, venueId])
+  }, [history.isSuccess, matchEvents, networkOnline, queryClient, storage, venueId])
 
   const replays = history.data ?? EMPTY_REPLAYS
   const participantEntries = participantHistory.data?.entries ?? EMPTY_PARTICIPANT_HISTORY
@@ -348,9 +417,6 @@ export function StatisticsHistoryView({
   const summaryData: VenueStatsSummary | undefined = summary.data
   const totals = summaryData ?? localTotals
   const isLive = networkOnline && mqttStatus === 'connected'
-  const matchResultMetrics = matchDetails.data
-    ? getMatchResultReplayMetrics(matchDetails.data)
-    : undefined
   const participantHistoryWarning = participantHistory.data?.warning
 
   return (
@@ -514,6 +580,7 @@ export function StatisticsHistoryView({
                 ) : historyRows.slice(0, 100).map((row) => {
                   const metrics = row.replay ? getReplayMetrics(row.replay) : undefined
                   const expanded = expandedMatchId === row.matchId
+                  const localReplay = expanded ? row.replay : undefined
                   return (
                     <article
                       key={row.matchId}
@@ -558,7 +625,7 @@ export function StatisticsHistoryView({
                       </div>
                       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-[var(--cg-color-border-subtle)] pt-2 text-xs text-[var(--cg-color-label-secondary)]">
                         <span>Durata {formatDuration(row.durationSeconds)}</span>
-                        {row.replay?.timeline && metrics ? (
+                        {row.replay && metrics ? (
                           <>
                             <span>Cambi di vantaggio {metrics.leadChanges}</span>
                             <span>
@@ -581,7 +648,37 @@ export function StatisticsHistoryView({
                       </button>
                       {expanded && (
                         <div className="mt-3 rounded-lg border border-[var(--cg-color-border-subtle)] p-3 text-sm">
-                          {matchDetails.isFetching ? (
+                          {localReplay ? (
+                            <>
+                              <p className="font-semibold">
+                                Durata {formatDuration(metrics?.durationSeconds ?? 0)}
+                                {' · Cambi di vantaggio '}
+                                {metrics?.leadChanges ?? 0}
+                                {' · Striscia massima '}
+                                {metrics?.longestStreak
+                                  ? `${metrics.longestStreak.side === 'RED' ? row.redName : row.blueName} ×${metrics.longestStreak.length}`
+                                  : '—'}
+                              </p>
+                              {localReplay.match.points.length === 0 ? (
+                                <p className="mt-2 text-[var(--cg-color-label-secondary)]">
+                                  Nessun punto registrato nel replay.
+                                </p>
+                              ) : (
+                                <ol className="mt-2 max-h-40 space-y-1 overflow-auto">
+                                  {localReplay.match.points.map((point) => (
+                                    <li key={point.seq} className="flex justify-between gap-3">
+                                      <span>
+                                        {point.side === 'RED' ? row.redName : row.blueName} segna
+                                      </span>
+                                      <time dateTime={point.occurredAt} className="shrink-0 text-[var(--cg-color-label-secondary)]">
+                                        {new Date(point.occurredAt).toLocaleTimeString()}
+                                      </time>
+                                    </li>
+                                  ))}
+                                </ol>
+                              )}
+                            </>
+                          ) : matchDetails.isFetching ? (
                             <p role="status">Caricamento replay dettagliato…</p>
                           ) : matchDetails.isError ? (
                             <p role="alert" className="text-[var(--cg-color-status-warning)]">
@@ -592,10 +689,10 @@ export function StatisticsHistoryView({
                               <p className="font-semibold">
                                 Durata {formatDuration(matchDetails.data.durationSeconds)}
                                 {' · Cambi di vantaggio '}
-                                {matchResultMetrics?.leadChanges ?? 0}
+                                {matchDetails.data.leadChanges}
                                 {' · Striscia massima '}
-                                {matchResultMetrics?.longestStreak
-                                  ? `${matchResultMetrics.longestStreak.side === 'RED' ? row.redName : row.blueName} ×${matchResultMetrics.longestStreak.length}`
+                                {matchDetails.data.longestStreak
+                                  ? `${matchDetails.data.longestStreak.side === 'RED' ? row.redName : row.blueName} ×${matchDetails.data.longestStreak.length}`
                                   : '—'}
                               </p>
                               {matchDetails.data.points.length === 0 ? (
