@@ -13,7 +13,10 @@ export function App() {
       persistOptions={{ persister: dependencies.queryPersister }}
     >
       <ThemeProvider>
-        <KioskRouter matches={dependencies.matches} stats={dependencies.stats} />
+        <KioskRouter
+          matches={dependencies.matches}
+          stats={dependencies.stats}
+        />
       </ThemeProvider>
     </PersistQueryClientProvider>
   )

@@ -2,5 +2,5 @@
   "name": "connected-games-edge",
   "version-string": "0.1.0",
   "builtin-baseline": "fc480a994707ac103861b3628c9fcd26b1cf8c81",
-  "dependencies": ["gtest"]
+  "dependencies": ["gtest","json-schema-validator","mosquitto" ,"nlohmann-json","sqlitecpp"]
 }

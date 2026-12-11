@@ -24,6 +24,7 @@ public:
 class Match{
 public:
     static std::pair<Match,Event> start(MatchId id,TableRef table,Game game,Source source,const Stamper& stamp);
+    static Match replay(const std::vector<Event>& history);
     std::vector<Event> goal(Side side,Source source,const Stamper& stamp);
     Event end(EndReason reason,Source source,const Stamper& stamp);
     const MatchId& id() const { return id_; }

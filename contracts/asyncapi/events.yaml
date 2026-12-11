@@ -55,8 +55,36 @@ channels:
     messages:
       matchCompleted:
         $ref: '#/components/messages/MatchCompleted'
-  
-
+  tableCommands:
+    address: 'venues/{venueId}/tables/{tableId}/commands'
+    description: |
+      Venue broker only. The console and the sensors ask the hub to start a match, count a goal or
+      end it. The table is the one in the topic. A command must not be retained: the hub ignores it.
+    servers:
+      - $ref: '#/servers/hub'
+    parameters:
+      venueId:
+        description: Locale
+      tableId:
+        description: Table inside the venue
+    messages:
+      tableCommand:
+        $ref: '#/components/messages/TableCommand'
+  tableStatus:
+    address: 'venues/{venueId}/tables/{tableId}/status'
+    description: |
+      Venue broker only. The current or last match of the table, published by the hub at every change
+      and retained, so a screen gets it as soon as it subscribes, also without internet.
+    servers:
+      - $ref: '#/servers/hub'
+    parameters:
+      venueId:
+        description: Locale
+      tableId:
+        description: Table inside the venue
+    messages:
+      tableStatus:
+        $ref: '#/components/messages/TableStatus'
 
 operations:
   sendMatchEvent:
@@ -106,6 +134,29 @@ operations:
         qos: 1
         retain: false
 
+  receiveTableCommand:
+    action: receive
+    summary: Hub receives a command of a table
+    channel:
+      $ref: '#/channels/tableCommands'
+    messages:
+      - $ref: '#/channels/tableCommands/messages/tableCommand'
+    bindings:
+      mqtt:
+        qos: 1
+        retain: false
+  publishTableStatus:
+    action: send
+    summary: Hub publishes the match of a table for the screens
+    channel:
+      $ref: '#/channels/tableStatus'
+    messages:
+      - $ref: '#/channels/tableStatus/messages/tableStatus'
+    bindings:
+      mqtt:
+        qos: 1
+        retain: true
+
 components:
   messages:
     MatchStarted:
@@ -138,4 +189,15 @@ components:
       contentType: application/json
       payload:
         $ref: '../schemas/events-acknowledged.schema.json'
-
+    TableCommand:
+      name: TableCommand
+      title: Table Command
+      contentType: application/json
+      payload:
+        $ref: '../schemas/table-command.schema.json'
+    TableStatus:
+      name: TableStatus
+      title: Table Status
+      contentType: application/json
+      payload:
+        $ref: '../schemas/table-status.schema.json'

@@ -1,0 +1,37 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "TableStatus",
+    "description": "The match of a table as the hub shows it. Same fields as Match in openapi/match.yaml",
+    "type":"object",
+    "required": ["id","tableId","venueId","gameTypeId","status","mode","pointsToWin","sides","startedAt"],
+    "properties": {
+        "id":{"type":"string","format": "uuid"},
+        "tableId":{"type":"string","format":"uuid"},
+        "venueId":{"type":"string","format":"uuid"},
+        "gameTypeId":{"type":"string","format":"uuid"},
+        "tournamentMatchId":{"type":"string","format":"uuid"},
+        "status":{"enum":["IN_PROGRESS","COMPLETED","CANCELLED"]},
+        "mode":{"enum":["INDIVIDUAL","TEAM"]},
+        "pointsToWin":{"type":"integer","minimum": 1},
+        "sides":{
+            "type":"array",
+            "minItems":2,
+            "maxItems": 2,
+            "items": {
+                "type":"object",
+                "required": ["side","score"],
+                "properties": {
+                    "side":{"enum":["RED","BLUE"]},
+                    "participantId":{"type":"string","minLength":1},
+                    "displayName":{"type":"string","minLength":1},
+                    "score":{"type":"integer","minimum": 0}
+                },
+                "additionalProperties": false
+            }
+        },
+        "winnerSide":{"enum":["RED","BLUE"]},
+        "startedAt":{"type":"string","format":"date-time"},
+        "endedAt":{"type":"string","format": "date-time"}
+    },
+    "additionalProperties": false
+}

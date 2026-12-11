@@ -4,11 +4,15 @@ on:
   pull_request:
     paths:
       - "edge/**"
+      - "contracts/schemas/**"
+      - "infra/venue/**"
       - ".github/workflows/edge-ci.yml"
   push:
     branches: [develop, main]
     paths:
       - "edge/**"
+      - "contracts/schemas/**"
+      - "infra/venue/**"
       - ".github/workflows/edge-ci.yml"
 
 permissions:
@@ -35,6 +39,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      #vcpkg build openssl and other libs from source, is kept between runs
+      - name: Cache vcpkg packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/vcpkg/archives
+          key: vcpkg-${{runner.os}}-${{hashFiles('edge/vcpkg.json')}}
       - name: Set up Ninja and vcpkg
         run: |
           sudo apt-get update

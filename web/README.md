@@ -101,6 +101,18 @@ Il profilo `local` del Catalog carica i dati demo persistiti nel database. Quest
 è un backend reale, ma i record sono dati dimostrativi, non dati di produzione.
 Il servizio Match non pre-semina partite attive.
 
+Il Kiosk apre il pairing Identity su `/#/` e, dopo l’associazione, passa ad
+`/#/attract`; da lì sono disponibili `/queue` e `/leaderboard`. `/queue`
+segnala esplicitamente che il backend non espone ancora API per la coda. Il board live è
+raggiungibile con `/#/live?tableId=…`: carica lo snapshot corrente via REST e,
+se esiste una partita, riceve gli eventi MQTT sul topic definito da AsyncAPI.
+In modalità reale il broker WebSocket deve essere raggiungibile e
+`VITE_MQTT_URL` configurato. La shell Kiosk mostra lo stato della rete; il board
+mostra separatamente la connessione MQTT e mantiene visibile l’ultimo snapshot
+durante una disconnessione. Le route `/final` e `/offline` condividono la vista
+board: la conclusione deriva dallo stato della partita, mentre offline/reconnect
+deriva dalle connessioni browser e MQTT.
+
 - `VITE_API_BASE_URL`: origine/prefisso REST per Catalog, Match, Stats e
   Tournament; vuoto usa l’origine della pagina. I path dei servizi derivano
   dai contratti.
@@ -108,8 +120,8 @@ Il servizio Match non pre-semina partite attive.
   `VITE_API_BASE_URL`. Il client compone `/api/match/tables/{tableId}/live`.
 - `VITE_IDENTITY_API_URL`: origine/prefisso Identity; il default è
   `/api/identity`, come nel contratto OpenAPI.
-- `VITE_MQTT_URL`: URL WebSocket del broker, necessario quando si connette il
-  simulatore Console in modalità reale.
+- `VITE_MQTT_URL`: URL WebSocket del broker, necessario per il board Kiosk live
+  e per il simulatore Console in modalità reale.
 - `VITE_USE_MOCKS`: `true` seleziona gli adattatori locali; `false` seleziona i
   client REST, SSE e MQTT. In sviluppo il valore predefinito è `true`; in
   produzione è `false` e `true` è rifiutato. Valori diversi generano un errore
@@ -149,11 +161,12 @@ La risoluzione del codice QR Catalog resta pubblica come da contratto. Le sessio
 vengono persistite; i dati Stats Player usano `user.playerId` o `guest.playerId`,
 mai l'ID della sessione. Il Player crea
 una sessione guest Identity con nickname; il pairing previsto da Identity è usato
-solo dal Kiosk. Lo stream Match usa `fetch` con `Authorization` e riconnessione
-applicativa. Stats implementa leaderboard, riepilogo partecipante, partite del
-partecipante, risultato partita e riepilogo venue. MQTT usa QoS/topic definiti
-dai contratti e segnala errori di connessione. Payload non validi vengono scartati
-e registrati in console.
+solo dal Kiosk. Gli stream Match Player/Console usano `fetch` con `Authorization`
+e riconnessione applicativa; il board Kiosk usa MQTT over WebSocket per i match
+attivi dopo aver caricato lo snapshot REST. Stats implementa leaderboard,
+riepilogo partecipante, partite del partecipante, risultato partita e riepilogo
+venue. MQTT usa QoS/topic definiti dai contratti e segnala errori di connessione.
+Payload non validi vengono scartati e registrati in console.
 
 La panoramica, i tavoli, le partite live e le statistiche Console derivano ora
 da Catalog, Match e Stats, senza chiamare `/api/console/*`. Il backend non espone
@@ -172,16 +185,17 @@ npm run build:surfaces
 
 ## Limiti noti
 
-- I mock configurabili coprono Catalog, Match REST/SSE, Stats, Tournament e il
-  publisher MQTT. Identity/autenticazione restano reali, quindi
+- I mock configurabili coprono Catalog, Match REST/SSE/MQTT display, Stats,
+  Tournament e il publisher MQTT. Identity/autenticazione restano reali, quindi
   `VITE_USE_MOCKS=true` non rende i flussi autenticati completamente offline.
 - La schermata Player `/match/:id` conserva il suo punteggio locale: il route
   fornisce un `id` non qualificato e l’API Match è read-only. Non viene trattato
   come `tableId` né usato per pubblicare comandi non previsti dai contratti.
-- `VITE_SSE_URL` è un’origine/prefisso, non un URL completo con `tableId`.
+- `VITE_SSE_URL` è un’origine/prefisso, non un URL completo con `tableId`; il
+  board Kiosk riceve invece gli eventi via MQTT/WebSocket.
 - Il broker MQTT deve essere accessibile dal browser via WebSocket. Non vengono
   configurate credenziali client nel frontend; l’autenticazione basata su
   certificati per hub/cloud va gestita da un client/broker adatto e non è
   implementata qui.
-- SSE usa uno stream `fetch` autenticabile; la riconnessione applicativa è a
-  intervallo fisso e non offre backoff configurabile.
+- SSE usa uno stream `fetch` autenticabile; la riconnessione applicativa per i
+  consumer SSE è a intervallo fisso e non offre backoff configurabile.

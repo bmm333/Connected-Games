@@ -1,18 +1,21 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import type { Match, MatchRestClient, MatchSseClient, MatchStreamStatus } from '@domain/simulator'
+import type { Match, MatchSseClient, MatchStreamStatus } from '@domain/simulator'
 import { Badge, Card, ThemeToggle } from '@ui'
+import { useNetworkStatus } from '@shared/offline/useNetworkStatus'
 
-type MatchService = MatchRestClient & MatchSseClient
-
-export function LiveDisplayView({ matches }: { matches: MatchService }) {
+export function LiveDisplayView({
+  matches,
+}: {
+  matches: MatchSseClient
+}) {
   const [searchParams] = useSearchParams()
   const tableId = searchParams.get('tableId') ?? ''
+  const networkOnline = useNetworkStatus()
   const [snapshot, setSnapshot] = useState<{
     tableId: string
     match?: Match
     loading: boolean
-    error?: string
   }>({ tableId: '', loading: false })
   const [streamStatus, setStreamStatus] = useState<{
     tableId: string
@@ -21,68 +24,27 @@ export function LiveDisplayView({ matches }: { matches: MatchService }) {
 
   useEffect(() => {
     let cancelled = false
-    let streamUpdated = false
     if (!tableId) return
 
-    let unsubscribe: (() => void) | undefined
-    void Promise.resolve()
-      .then(() => matches.subscribe(
-        tableId,
-        (nextMatch) => {
-          streamUpdated = true
-          if (!cancelled) {
-            setSnapshot((current) => ({
-              tableId,
-              match: nextMatch,
-              loading: current.tableId !== tableId || current.loading,
-            }))
-          }
-        },
-        (status) => {
-          if (!cancelled) setStreamStatus({ tableId, status })
-        },
-      ))
-      .then((dispose) => {
-        if (cancelled) dispose()
-        else unsubscribe = dispose
-      })
-      .catch((reason: unknown) => {
-        if (!cancelled) {
-          setSnapshot({
-            tableId,
-            loading: false,
-            error: reason instanceof Error ? reason.message : 'Connessione live non riuscita',
-          })
+    const unsubscribe = matches.subscribe(
+      tableId,
+      (nextMatch) => {
+        if (!cancelled) setSnapshot({ tableId, match: nextMatch, loading: false })
+      },
+      (status) => {
+        if (cancelled) return
+        setStreamStatus({ tableId, status })
+        if (status === 'connected' || status === 'error') {
+          setSnapshot((current) => current.tableId === tableId && current.match
+            ? current
+            : { tableId, loading: false })
         }
-      })
-
-    void matches.getCurrentMatch(tableId)
-      .then((currentMatch) => {
-        if (!cancelled) {
-          setSnapshot((current) => ({
-            tableId,
-            match: streamUpdated && current.tableId === tableId
-              ? current.match
-              : currentMatch,
-            loading: false,
-            ...(current.error ? { error: current.error } : {}),
-          }))
-        }
-      })
-      .catch((reason: unknown) => {
-        if (!cancelled) {
-          setSnapshot((current) => ({
-            tableId,
-            match: current.tableId === tableId ? current.match : undefined,
-            loading: false,
-            error: reason instanceof Error ? reason.message : 'Impossibile caricare la partita',
-          }))
-        }
-      })
+      },
+    )
 
     return () => {
       cancelled = true
-      unsubscribe?.()
+      unsubscribe()
     }
   }, [matches, tableId])
 
@@ -90,12 +52,17 @@ export function LiveDisplayView({ matches }: { matches: MatchService }) {
     snapshot.tableId !== tableId || snapshot.loading
   )
   const match = snapshot.tableId === tableId ? snapshot.match : undefined
-  const error = snapshot.tableId === tableId ? snapshot.error : undefined
-  const connection = streamStatus.tableId === tableId
-    ? streamStatus.status
-    : tableId ? 'connecting' : 'disconnected'
+  const error = streamStatus.tableId === tableId && streamStatus.status === 'error'
+    ? 'Impossibile connettersi al flusso live.'
+    : undefined
+  const connection = !networkOnline
+    ? 'disconnected'
+    : streamStatus.tableId === tableId
+      ? streamStatus.status
+      : tableId ? 'connecting' : 'disconnected'
   const final = match?.status === 'COMPLETED' || match?.status === 'CANCELLED'
-  const offline = connection !== 'connected'
+  const offline = !networkOnline || connection === 'error' ||
+    Boolean(match && connection !== 'connected')
   const red = match?.sides.find((side) => side.side === 'RED')
   const blue = match?.sides.find((side) => side.side === 'BLUE')
 
@@ -110,7 +77,21 @@ export function LiveDisplayView({ matches }: { matches: MatchService }) {
         </div>
         <div className="flex items-center gap-3">
           <Badge tone={offline ? 'warning' : final ? 'neutral' : 'success'}>
-            {connection === 'connecting' ? 'Connessione…' : connection === 'retrying' ? 'Riconnessione…' : connection === 'error' ? 'Errore stream' : connection === 'disconnected' ? 'Disconnesso' : final ? 'Terminata' : 'LIVE'}
+            {!networkOnline
+              ? 'Offline'
+              : error
+                ? 'Errore live'
+              : !match && !loading && !error
+                ? 'In attesa'
+                : connection === 'connecting'
+                  ? 'Connessione…'
+                  : connection === 'retrying'
+                    ? 'Riconnessione…'
+                    : connection === 'error'
+                      ? 'Errore live'
+                      : connection === 'disconnected'
+                        ? 'Disconnesso'
+                        : final ? 'Terminata' : 'LIVE'}
           </Badge>
           <ThemeToggle />
         </div>

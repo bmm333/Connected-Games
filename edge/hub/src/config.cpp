@@ -1,0 +1,88 @@
+#include "cg/hub/config.hpp"
+
+#include <charconv>
+#include <stdexcept>
+
+#include "cg/hub/event_json.hpp"
+
+namespace cg::hub {
+
+namespace {
+
+std::string required(const Lookup& lookup, const std::string& name) {
+    std::string value = lookup(name);
+    if (value.empty()) {
+        throw std::invalid_argument(name + " is not set");
+    }
+    return value;
+}
+
+std::string orElse(const Lookup& lookup, const std::string& name, const std::string& fallback) {
+    std::string value = lookup(name);
+    return value.empty() ? fallback : value;
+}
+
+int portOf(const Lookup& lookup, const std::string& name, int fallback) {
+    const std::string value = lookup(name);
+    if (value.empty()) {
+        return fallback;
+    }
+    int port = 0;
+    const char* end = value.data() + value.size();
+    const auto [stop, error] = std::from_chars(value.data(), end, port);
+    if (error != std::errc{} || stop != end || port < 1 || port > 65535) {
+        throw std::invalid_argument(name + " is not a port: " + value);
+    }
+    return port;
+}
+
+std::optional<TlsFiles> tlsOf(const Lookup& lookup) {
+    const TlsFiles files{lookup("CG_CLOUD_CA"), lookup("CG_CLOUD_CERT"), lookup("CG_CLOUD_KEY")};
+    if (!files.ca.empty() && !files.certificate.empty() && !files.key.empty()) {
+        return files;
+    }
+    if (files.ca.empty() && files.certificate.empty() && files.key.empty() &&
+        lookup("CG_CLOUD_PLAINTEXT") == "yes") {
+        return std::nullopt;
+    }
+    throw std::invalid_argument("Set CG_CLOUD_CA, CG_CLOUD_CERT and CG_CLOUD_KEY");
+}
+
+std::optional<Login> loginOf(const Lookup& lookup) {
+    const Login login{lookup("CG_LOCAL_USER"), lookup("CG_LOCAL_PASSWORD")};
+    if (login.username.empty() != login.password.empty()) {
+        throw std::invalid_argument("Set both CG_LOCAL_USER and CG_LOCAL_PASSWORD, or neither");
+    }
+    if (login.username.empty()) {
+        return std::nullopt;
+    }
+    return login;
+}
+
+}
+
+HubSettings settingsFrom(const Lookup& lookup) {
+    HubSettings settings;
+    settings.tenant = TenantId{required(lookup, "CG_TENANT_ID")};
+    settings.venue = VenueId{required(lookup, "CG_VENUE_ID")};
+    if (!isUuid(settings.venue.value)) {
+        throw std::invalid_argument("CG_VENUE_ID is not a UUID");
+    }
+    settings.database = orElse(lookup, "CG_DATABASE", "hub.db");
+
+    const std::string venue = "venues/" + settings.venue.value;
+    settings.local.host = orElse(lookup, "CG_LOCAL_HOST", "127.0.0.1");
+    settings.local.port = portOf(lookup, "CG_LOCAL_PORT", 1883);
+    settings.local.clientId = "hub-local-" + settings.venue.value;
+    settings.local.subscription = venue + "/tables/+/commands";
+    settings.local.login = loginOf(lookup);
+
+    settings.cloud.host = required(lookup, "CG_CLOUD_HOST");
+    settings.cloud.port = portOf(lookup, "CG_CLOUD_PORT", 8883);
+    settings.cloud.clientId = "hub-" + settings.venue.value;
+    settings.cloud.subscription = venue + "/hub/ack";
+    settings.cloud.tls = tlsOf(lookup);
+    return settings;
+}
+
+}

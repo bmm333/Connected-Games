@@ -11,3 +11,4 @@ add_compile_options(-Wall -Wextra -Wpedantic -Werror)
 include(CTest)
 
 add_subdirectory(core)
+add_subdirectory(hub)
