@@ -10,6 +10,10 @@ const navigation: Array<{
 }> = [
   { label: 'Local Overview', to: '/overview', permission: 'overview:view' },
   { label: 'Tables', to: '/tables', permission: 'tables:read' },
+  { label: 'Tipi di gioco', to: '/game-types', permission: 'tables:read' },
+  { label: 'Locali', to: '/venues', permission: 'tables:read' },
+  { label: 'Profilo utente', to: '/users/me', permission: 'overview:view' },
+  { label: 'Tornei', to: '/tournaments', permission: 'tournaments:write' },
   { label: 'Devices', to: '/devices', permission: 'devices:read' },
   { label: 'Live matches', to: '/live', permission: 'tables:read' },
   { label: 'Simulator', to: '/simulator', permission: 'overview:view' },

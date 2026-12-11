@@ -1,0 +1,84 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ThemeProvider } from '@ui'
+import { UsersView } from './UsersView'
+
+const mocks = vi.hoisted(() => ({
+  getCurrentSession: vi.fn(),
+}))
+
+vi.mock('../dependencies', () => ({
+  useConsoleDependencies: () => ({
+    consoleAuth: { getCurrentSession: mocks.getCurrentSession },
+  }),
+}))
+
+function renderView() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <MemoryRouter>
+          <UsersView />
+        </MemoryRouter>
+      </ThemeProvider>
+    </QueryClientProvider>,
+  )
+}
+
+describe('UsersView', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('shows only the current authenticated Console profile', async () => {
+    mocks.getCurrentSession.mockResolvedValue({
+      user: {
+        id: 'user-1',
+        name: 'Giulia Ferri',
+        email: 'giulia@example.com',
+        playerId: 'player-1',
+        organizationId: 'organization-1',
+        venueId: 'venue-1',
+      },
+      role: 'venue_manager',
+      permissions: ['overview:view'],
+      token: { accessToken: 'access-token' },
+      expiresAt: '2027-01-01T00:00:00.000Z',
+    })
+
+    renderView()
+
+    expect(await screen.findByRole('heading', { name: 'Giulia Ferri' }))
+      .toBeInTheDocument()
+    expect(screen.getByText('giulia@example.com')).toBeInTheDocument()
+    expect(screen.getByText('player-1')).toBeInTheDocument()
+    expect(screen.getByText('organization-1')).toBeInTheDocument()
+  })
+
+  it('shows an explicit empty state when no current user is available', async () => {
+    mocks.getCurrentSession.mockResolvedValue(undefined)
+
+    renderView()
+
+    expect(await screen.findByText('Nessun profilo utente disponibile.'))
+      .toBeInTheDocument()
+  })
+
+  it('shows profile errors and allows a retry', async () => {
+    mocks.getCurrentSession
+      .mockRejectedValueOnce(new Error('Identity unavailable'))
+      .mockResolvedValueOnce(undefined)
+
+    renderView()
+
+    expect(await screen.findByText('Identity unavailable')).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Riprova' }).click()
+    expect(await screen.findByText('Nessun profilo utente disponibile.'))
+      .toBeInTheDocument()
+  })
+})
