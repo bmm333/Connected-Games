@@ -31,6 +31,7 @@ const navigation: Record<AppSurface, NavItem[]> = {
     { label: 'Inizio', to: '/attract', icon: LayoutDashboard },
     { label: 'Coda', to: '/queue', icon: Users },
     { label: 'Classifica', to: '/leaderboard', icon: Trophy },
+    { label: 'Tornei', to: '/tournaments', icon: Trophy },
   ],
 }
 
