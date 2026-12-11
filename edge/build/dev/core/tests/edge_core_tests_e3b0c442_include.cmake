@@ -1,0 +1,5 @@
+if(EXISTS "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests_e3b0c442_tests.cmake")
+  include("/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests_e3b0c442_tests.cmake")
+else()
+  add_test(edge_core_tests_NOT_BUILT edge_core_tests_NOT_BUILT)
+endif()

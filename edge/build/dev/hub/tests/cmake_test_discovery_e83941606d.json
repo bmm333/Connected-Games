@@ -1,0 +1,44 @@
+{
+  "tests": 4,
+  "name": "AllTests",
+  "testsuites": [
+    {
+      "name": "StatisticsScreenTest",
+      "tests": 2,
+      "testsuite": [
+        {
+          "name": "RendersOnlineStatusAndExplicitHistoryLimitation",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/hub\/tests\/adapters\/in\/console\/statistics_screen_test.cpp",
+          "line": 8
+        },
+        {
+          "name": "ShowsApiErrorWithoutDiscardingPreviouslyLoadedStats",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/hub\/tests\/adapters\/in\/console\/statistics_screen_test.cpp",
+          "line": 26
+        }
+      ]
+    },
+    {
+      "name": "StatsApiRepositoryTest",
+      "tests": 1,
+      "testsuite": [
+        {
+          "name": "MapsVenueTotalsAndGameTypeBreakdown",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/hub\/tests\/adapters\/out\/http\/StatsApiRepositoryTest.cpp",
+          "line": 8
+        }
+      ]
+    },
+    {
+      "name": "LoadVenueStatsServiceTest",
+      "tests": 1,
+      "testsuite": [
+        {
+          "name": "LoadsVenueSummaryThroughRepositoryPort",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/hub\/tests\/application\/LoadVenueStatsServiceTest.cpp",
+          "line": 25
+        }
+      ]
+    }
+  ]
+}

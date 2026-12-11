@@ -1,0 +1,25 @@
+# ninja log v7
+4	2201	1796576868567437168	hub/CMakeFiles/hub_application.dir/src/application/service/LoadVenueStatsService.cpp.o	761196e491fcf411
+2211	2348	1796576870774988511	hub/libhub_application.a	e91d85fff710151a
+4	2861	1796576868567760204	hub/CMakeFiles/hub_adapters.dir/src/adapters/in/console/statistics_screen.cpp.o	1a2d52cc595536a7
+3	3284	1796576868566962301	core/CMakeFiles/edge_core.dir/src/system.cpp.o	9b1e3485e6a2b0e7
+2	3453	1796576868565948151	core/CMakeFiles/edge_core.dir/src/match.cpp.o	b3d2dccef4402a8d
+3	3874	1796576868566640015	core/CMakeFiles/edge_core.dir/src/match_service.cpp.o	a6261120ba906db4
+3875	4034	1796576872438230482	core/libedge_core.a	b6eea3c26a34658e
+7	4464	1796576868570512866	hub/CMakeFiles/hub_adapters.dir/src/adapters/out/mqtt/mqtt_connection_status.cpp.o	21aa0380f053ffe4
+6	5952	1796576868570036916	hub/CMakeFiles/hub_adapters.dir/src/adapters/out/http/stats_api_repository.cpp.o	e51686cc2dc6e132
+10	6049	1796576868573204654	core/tests/CMakeFiles/edge_core_tests.dir/match_test.cpp.o	c344effed516b0ea
+2862	6135	1796576871425517958	hub/tests/CMakeFiles/hub_statistics_tests.dir/adapters/in/console/statistics_screen_test.cpp.o	53cf90a175e34a69
+12	6212	1796576868575288327	core/tests/CMakeFiles/edge_core_tests.dir/match_service_test.cpp.o	eb38b0ecd8e24d6a
+3285	6309	1796576871848812417	hub/tests/CMakeFiles/hub_statistics_tests.dir/adapters/out/http/StatsApiRepositoryTest.cpp.o	d85092c75461a8bc
+3453	6435	1796576872016410372	hub/tests/CMakeFiles/hub_statistics_tests.dir/application/LoadVenueStatsServiceTest.cpp.o	bbe8803517244d70
+12	7027	1796576868575532323	core/tests/CMakeFiles/edge_core_tests.dir/system_test.cpp.o	e67a3e66a5ce682c
+24	298	1796576880894961629	hub/libhub_adapters.a	6eb478bbded84fb1
+25	914	1796576881781145129	core/tests/edge_core_tests	8d73fd03d9afcb9
+25	914	1796576881781145129	core/tests/edge_core_tests_e3b0c442_tests.cmake	8d73fd03d9afcb9
+25	914	1796576881781145129	/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests_e3b0c442_tests.cmake	8d73fd03d9afcb9
+298	1586	1796576882455151595	hub/tests/hub_statistics_tests	6a3783ce85806f71
+298	1586	1796576882455151595	hub/tests/hub_statistics_tests_e3b0c442_tests.cmake	6a3783ce85806f71
+298	1586	1796576882455151595	/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/hub/tests/hub_statistics_tests_e3b0c442_tests.cmake	6a3783ce85806f71
+22	2492	1796576887422939382	hub/CMakeFiles/edge_hub_statistics.dir/src/main.cpp.o	c4accc58599560d7
+2493	2825	1796576889894052137	hub/edge_hub_statistics	fc8dfc5c08d76530

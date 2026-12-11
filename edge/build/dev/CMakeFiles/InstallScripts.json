@@ -1,0 +1,11 @@
+{
+	"InstallScripts" : 
+	[
+		"/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/cmake_install.cmake",
+		"/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/cmake_install.cmake",
+		"/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/cmake_install.cmake",
+		"/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/hub/cmake_install.cmake",
+		"/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/hub/tests/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

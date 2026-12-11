@@ -1,0 +1,193 @@
+{
+  "tests": 29,
+  "name": "AllTests",
+  "testsuites": [
+    {
+      "name": "MatchStart",
+      "tests": 2,
+      "testsuite": [
+        {
+          "name": "RecordsTheStartWithEverythingTheCloudNeeds",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_test.cpp",
+          "line": 15
+        },
+        {
+          "name": "NeedsAtLeastOnePointToWin",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_test.cpp",
+          "line": 42
+        }
+      ]
+    },
+    {
+      "name": "MatchGoal",
+      "tests": 3,
+      "testsuite": [
+        {
+          "name": "CountsForTheScoringSideOnly",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_test.cpp",
+          "line": 49
+        },
+        {
+          "name": "ReachingThePointsClosesTheMatch",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_test.cpp",
+          "line": 73
+        },
+        {
+          "name": "OnePointGameEndsAtTheFirstGoal",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_test.cpp",
+          "line": 95
+        }
+      ]
+    },
+    {
+      "name": "MatchEnd",
+      "tests": 4,
+      "testsuite": [
+        {
+          "name": "TimeExpiredGivesTheMatchToTheLeader",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_test.cpp",
+          "line": 102
+        },
+        {
+          "name": "ATieHasNoWinner",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_test.cpp",
+          "line": 121
+        },
+        {
+          "name": "ACancelledMatchHasNoWinner",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_test.cpp",
+          "line": 132
+        },
+        {
+          "name": "CannotClaimTheScoreWasReached",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_test.cpp",
+          "line": 145
+        }
+      ]
+    },
+    {
+      "name": "MatchClosedState",
+      "tests": 1,
+      "testsuite": [
+        {
+          "name": "AcceptsNothingMore",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_test.cpp",
+          "line": 155
+        }
+      ]
+    },
+    {
+      "name": "MatchServiceTest",
+      "tests": 13,
+      "testsuite": [
+        {
+          "name": "StartStoresTheStartEventAndOccupiesTheTable",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_service_test.cpp",
+          "line": 21
+        },
+        {
+          "name": "AnEmptyTableHasNoMatch",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_service_test.cpp",
+          "line": 37
+        },
+        {
+          "name": "ABusyTableRefusesASecondMatch",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_service_test.cpp",
+          "line": 44
+        },
+        {
+          "name": "TablesAreIndependent",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_service_test.cpp",
+          "line": 53
+        },
+        {
+          "name": "GoalStoresTheEventAndMovesTheScore",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_service_test.cpp",
+          "line": 65
+        },
+        {
+          "name": "TheWinningGoalIsStoredWithTheEndInOneBatchAndFreesTheTable",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_service_test.cpp",
+          "line": 79
+        },
+        {
+          "name": "EndStoresTheEventAndFreesTheTable",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_service_test.cpp",
+          "line": 93
+        },
+        {
+          "name": "EveryEventHasItsOwnId",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_service_test.cpp",
+          "line": 107
+        },
+        {
+          "name": "AStartThatIsNotStoredDoesNotHappen",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_service_test.cpp",
+          "line": 120
+        },
+        {
+          "name": "AGoalThatIsNotStoredDoesNotCountAndLeavesNoGap",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_service_test.cpp",
+          "line": 130
+        },
+        {
+          "name": "AWinningGoalThatIsNotStoredKeepsTheMatchOpen",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_service_test.cpp",
+          "line": 143
+        },
+        {
+          "name": "AnEndThatIsNotStoredKeepsTheMatchOpen",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_service_test.cpp",
+          "line": 153
+        },
+        {
+          "name": "AnInvalidGameLeavesTheTableFree",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/match_service_test.cpp",
+          "line": 163
+        }
+      ]
+    },
+    {
+      "name": "UuidV7",
+      "tests": 5,
+      "testsuite": [
+        {
+          "name": "HasTheVersionSevenLayout",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/system_test.cpp",
+          "line": 15
+        },
+        {
+          "name": "StartsWithTheTimeInMilliseconds",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/system_test.cpp",
+          "line": 24
+        },
+        {
+          "name": "LaterIdsSortAfterEarlierOnes",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/system_test.cpp",
+          "line": 31
+        },
+        {
+          "name": "IdsOfTheSameMillisecondAreDifferentInBothRandomParts",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/system_test.cpp",
+          "line": 40
+        },
+        {
+          "name": "TwoGeneratorsDoNotRepeatEachOther",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/system_test.cpp",
+          "line": 57
+        }
+      ]
+    },
+    {
+      "name": "SystemClockTest",
+      "tests": 1,
+      "testsuite": [
+        {
+          "name": "TellsTheCurrentTime",
+          "file": "\/Users\/lauralupi\/Documents\/PISSIR project\/Connected-Games\/edge\/core\/tests\/system_test.cpp",
+          "line": 64
+        }
+      ]
+    }
+  ]
+}

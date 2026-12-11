@@ -1,0 +1,5 @@
+if(EXISTS "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/hub/tests/hub_statistics_tests_e3b0c442_tests.cmake")
+  include("/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/hub/tests/hub_statistics_tests_e3b0c442_tests.cmake")
+else()
+  add_test(hub_statistics_tests_NOT_BUILT hub_statistics_tests_NOT_BUILT)
+endif()

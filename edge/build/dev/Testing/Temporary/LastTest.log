@@ -1,0 +1,894 @@
+Start testing: Dec 06 18:08 CET
+----------------------------------------------------------
+1/33 Testing: MatchStart.RecordsTheStartWithEverythingTheCloudNeeds
+1/33 Test: MatchStart.RecordsTheStartWithEverythingTheCloudNeeds
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchStart.RecordsTheStartWithEverythingTheCloudNeeds" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchStart.RecordsTheStartWithEverythingTheCloudNeeds" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchStart.RecordsTheStartWithEverythingTheCloudNeeds
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchStart
+[ RUN      ] MatchStart.RecordsTheStartWithEverythingTheCloudNeeds
+[       OK ] MatchStart.RecordsTheStartWithEverythingTheCloudNeeds (0 ms)
+[----------] 1 test from MatchStart (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"MatchStart.RecordsTheStartWithEverythingTheCloudNeeds" end time: Dec 06 18:08 CET
+"MatchStart.RecordsTheStartWithEverythingTheCloudNeeds" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/33 Testing: MatchStart.NeedsAtLeastOnePointToWin
+2/33 Test: MatchStart.NeedsAtLeastOnePointToWin
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchStart.NeedsAtLeastOnePointToWin" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchStart.NeedsAtLeastOnePointToWin" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchStart.NeedsAtLeastOnePointToWin
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchStart
+[ RUN      ] MatchStart.NeedsAtLeastOnePointToWin
+[       OK ] MatchStart.NeedsAtLeastOnePointToWin (0 ms)
+[----------] 1 test from MatchStart (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchStart.NeedsAtLeastOnePointToWin" end time: Dec 06 18:08 CET
+"MatchStart.NeedsAtLeastOnePointToWin" time elapsed: 00:00:00
+----------------------------------------------------------
+
+3/33 Testing: MatchGoal.CountsForTheScoringSideOnly
+3/33 Test: MatchGoal.CountsForTheScoringSideOnly
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchGoal.CountsForTheScoringSideOnly" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchGoal.CountsForTheScoringSideOnly" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchGoal.CountsForTheScoringSideOnly
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchGoal
+[ RUN      ] MatchGoal.CountsForTheScoringSideOnly
+[       OK ] MatchGoal.CountsForTheScoringSideOnly (0 ms)
+[----------] 1 test from MatchGoal (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchGoal.CountsForTheScoringSideOnly" end time: Dec 06 18:08 CET
+"MatchGoal.CountsForTheScoringSideOnly" time elapsed: 00:00:00
+----------------------------------------------------------
+
+4/33 Testing: MatchGoal.ReachingThePointsClosesTheMatch
+4/33 Test: MatchGoal.ReachingThePointsClosesTheMatch
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchGoal.ReachingThePointsClosesTheMatch" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchGoal.ReachingThePointsClosesTheMatch" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchGoal.ReachingThePointsClosesTheMatch
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchGoal
+[ RUN      ] MatchGoal.ReachingThePointsClosesTheMatch
+[       OK ] MatchGoal.ReachingThePointsClosesTheMatch (0 ms)
+[----------] 1 test from MatchGoal (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchGoal.ReachingThePointsClosesTheMatch" end time: Dec 06 18:08 CET
+"MatchGoal.ReachingThePointsClosesTheMatch" time elapsed: 00:00:00
+----------------------------------------------------------
+
+5/33 Testing: MatchGoal.OnePointGameEndsAtTheFirstGoal
+5/33 Test: MatchGoal.OnePointGameEndsAtTheFirstGoal
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchGoal.OnePointGameEndsAtTheFirstGoal" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchGoal.OnePointGameEndsAtTheFirstGoal" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchGoal.OnePointGameEndsAtTheFirstGoal
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchGoal
+[ RUN      ] MatchGoal.OnePointGameEndsAtTheFirstGoal
+[       OK ] MatchGoal.OnePointGameEndsAtTheFirstGoal (0 ms)
+[----------] 1 test from MatchGoal (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchGoal.OnePointGameEndsAtTheFirstGoal" end time: Dec 06 18:08 CET
+"MatchGoal.OnePointGameEndsAtTheFirstGoal" time elapsed: 00:00:00
+----------------------------------------------------------
+
+6/33 Testing: MatchEnd.TimeExpiredGivesTheMatchToTheLeader
+6/33 Test: MatchEnd.TimeExpiredGivesTheMatchToTheLeader
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchEnd.TimeExpiredGivesTheMatchToTheLeader" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchEnd.TimeExpiredGivesTheMatchToTheLeader" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchEnd.TimeExpiredGivesTheMatchToTheLeader
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchEnd
+[ RUN      ] MatchEnd.TimeExpiredGivesTheMatchToTheLeader
+[       OK ] MatchEnd.TimeExpiredGivesTheMatchToTheLeader (0 ms)
+[----------] 1 test from MatchEnd (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchEnd.TimeExpiredGivesTheMatchToTheLeader" end time: Dec 06 18:08 CET
+"MatchEnd.TimeExpiredGivesTheMatchToTheLeader" time elapsed: 00:00:00
+----------------------------------------------------------
+
+7/33 Testing: MatchEnd.ATieHasNoWinner
+7/33 Test: MatchEnd.ATieHasNoWinner
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchEnd.ATieHasNoWinner" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchEnd.ATieHasNoWinner" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchEnd.ATieHasNoWinner
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchEnd
+[ RUN      ] MatchEnd.ATieHasNoWinner
+[       OK ] MatchEnd.ATieHasNoWinner (0 ms)
+[----------] 1 test from MatchEnd (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchEnd.ATieHasNoWinner" end time: Dec 06 18:08 CET
+"MatchEnd.ATieHasNoWinner" time elapsed: 00:00:00
+----------------------------------------------------------
+
+8/33 Testing: MatchEnd.ACancelledMatchHasNoWinner
+8/33 Test: MatchEnd.ACancelledMatchHasNoWinner
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchEnd.ACancelledMatchHasNoWinner" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchEnd.ACancelledMatchHasNoWinner" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchEnd.ACancelledMatchHasNoWinner
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchEnd
+[ RUN      ] MatchEnd.ACancelledMatchHasNoWinner
+[       OK ] MatchEnd.ACancelledMatchHasNoWinner (0 ms)
+[----------] 1 test from MatchEnd (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchEnd.ACancelledMatchHasNoWinner" end time: Dec 06 18:08 CET
+"MatchEnd.ACancelledMatchHasNoWinner" time elapsed: 00:00:00
+----------------------------------------------------------
+
+9/33 Testing: MatchEnd.CannotClaimTheScoreWasReached
+9/33 Test: MatchEnd.CannotClaimTheScoreWasReached
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchEnd.CannotClaimTheScoreWasReached" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchEnd.CannotClaimTheScoreWasReached" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchEnd.CannotClaimTheScoreWasReached
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchEnd
+[ RUN      ] MatchEnd.CannotClaimTheScoreWasReached
+[       OK ] MatchEnd.CannotClaimTheScoreWasReached (0 ms)
+[----------] 1 test from MatchEnd (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchEnd.CannotClaimTheScoreWasReached" end time: Dec 06 18:08 CET
+"MatchEnd.CannotClaimTheScoreWasReached" time elapsed: 00:00:00
+----------------------------------------------------------
+
+10/33 Testing: MatchClosedState.AcceptsNothingMore
+10/33 Test: MatchClosedState.AcceptsNothingMore
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchClosedState.AcceptsNothingMore" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchClosedState.AcceptsNothingMore" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchClosedState.AcceptsNothingMore
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchClosedState
+[ RUN      ] MatchClosedState.AcceptsNothingMore
+[       OK ] MatchClosedState.AcceptsNothingMore (0 ms)
+[----------] 1 test from MatchClosedState (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchClosedState.AcceptsNothingMore" end time: Dec 06 18:08 CET
+"MatchClosedState.AcceptsNothingMore" time elapsed: 00:00:00
+----------------------------------------------------------
+
+11/33 Testing: MatchServiceTest.StartStoresTheStartEventAndOccupiesTheTable
+11/33 Test: MatchServiceTest.StartStoresTheStartEventAndOccupiesTheTable
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchServiceTest.StartStoresTheStartEventAndOccupiesTheTable" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchServiceTest.StartStoresTheStartEventAndOccupiesTheTable" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchServiceTest.StartStoresTheStartEventAndOccupiesTheTable
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchServiceTest
+[ RUN      ] MatchServiceTest.StartStoresTheStartEventAndOccupiesTheTable
+[       OK ] MatchServiceTest.StartStoresTheStartEventAndOccupiesTheTable (0 ms)
+[----------] 1 test from MatchServiceTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchServiceTest.StartStoresTheStartEventAndOccupiesTheTable" end time: Dec 06 18:08 CET
+"MatchServiceTest.StartStoresTheStartEventAndOccupiesTheTable" time elapsed: 00:00:00
+----------------------------------------------------------
+
+12/33 Testing: MatchServiceTest.AnEmptyTableHasNoMatch
+12/33 Test: MatchServiceTest.AnEmptyTableHasNoMatch
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchServiceTest.AnEmptyTableHasNoMatch" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchServiceTest.AnEmptyTableHasNoMatch" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchServiceTest.AnEmptyTableHasNoMatch
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchServiceTest
+[ RUN      ] MatchServiceTest.AnEmptyTableHasNoMatch
+[       OK ] MatchServiceTest.AnEmptyTableHasNoMatch (0 ms)
+[----------] 1 test from MatchServiceTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchServiceTest.AnEmptyTableHasNoMatch" end time: Dec 06 18:08 CET
+"MatchServiceTest.AnEmptyTableHasNoMatch" time elapsed: 00:00:00
+----------------------------------------------------------
+
+13/33 Testing: MatchServiceTest.ABusyTableRefusesASecondMatch
+13/33 Test: MatchServiceTest.ABusyTableRefusesASecondMatch
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchServiceTest.ABusyTableRefusesASecondMatch" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchServiceTest.ABusyTableRefusesASecondMatch" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchServiceTest.ABusyTableRefusesASecondMatch
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchServiceTest
+[ RUN      ] MatchServiceTest.ABusyTableRefusesASecondMatch
+[       OK ] MatchServiceTest.ABusyTableRefusesASecondMatch (0 ms)
+[----------] 1 test from MatchServiceTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"MatchServiceTest.ABusyTableRefusesASecondMatch" end time: Dec 06 18:08 CET
+"MatchServiceTest.ABusyTableRefusesASecondMatch" time elapsed: 00:00:00
+----------------------------------------------------------
+
+14/33 Testing: MatchServiceTest.TablesAreIndependent
+14/33 Test: MatchServiceTest.TablesAreIndependent
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchServiceTest.TablesAreIndependent" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchServiceTest.TablesAreIndependent" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchServiceTest.TablesAreIndependent
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchServiceTest
+[ RUN      ] MatchServiceTest.TablesAreIndependent
+[       OK ] MatchServiceTest.TablesAreIndependent (0 ms)
+[----------] 1 test from MatchServiceTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchServiceTest.TablesAreIndependent" end time: Dec 06 18:08 CET
+"MatchServiceTest.TablesAreIndependent" time elapsed: 00:00:00
+----------------------------------------------------------
+
+15/33 Testing: MatchServiceTest.GoalStoresTheEventAndMovesTheScore
+15/33 Test: MatchServiceTest.GoalStoresTheEventAndMovesTheScore
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchServiceTest.GoalStoresTheEventAndMovesTheScore" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchServiceTest.GoalStoresTheEventAndMovesTheScore" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchServiceTest.GoalStoresTheEventAndMovesTheScore
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchServiceTest
+[ RUN      ] MatchServiceTest.GoalStoresTheEventAndMovesTheScore
+[       OK ] MatchServiceTest.GoalStoresTheEventAndMovesTheScore (0 ms)
+[----------] 1 test from MatchServiceTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchServiceTest.GoalStoresTheEventAndMovesTheScore" end time: Dec 06 18:08 CET
+"MatchServiceTest.GoalStoresTheEventAndMovesTheScore" time elapsed: 00:00:00
+----------------------------------------------------------
+
+16/33 Testing: MatchServiceTest.TheWinningGoalIsStoredWithTheEndInOneBatchAndFreesTheTable
+16/33 Test: MatchServiceTest.TheWinningGoalIsStoredWithTheEndInOneBatchAndFreesTheTable
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchServiceTest.TheWinningGoalIsStoredWithTheEndInOneBatchAndFreesTheTable" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchServiceTest.TheWinningGoalIsStoredWithTheEndInOneBatchAndFreesTheTable" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchServiceTest.TheWinningGoalIsStoredWithTheEndInOneBatchAndFreesTheTable
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchServiceTest
+[ RUN      ] MatchServiceTest.TheWinningGoalIsStoredWithTheEndInOneBatchAndFreesTheTable
+[       OK ] MatchServiceTest.TheWinningGoalIsStoredWithTheEndInOneBatchAndFreesTheTable (0 ms)
+[----------] 1 test from MatchServiceTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchServiceTest.TheWinningGoalIsStoredWithTheEndInOneBatchAndFreesTheTable" end time: Dec 06 18:08 CET
+"MatchServiceTest.TheWinningGoalIsStoredWithTheEndInOneBatchAndFreesTheTable" time elapsed: 00:00:00
+----------------------------------------------------------
+
+17/33 Testing: MatchServiceTest.EndStoresTheEventAndFreesTheTable
+17/33 Test: MatchServiceTest.EndStoresTheEventAndFreesTheTable
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchServiceTest.EndStoresTheEventAndFreesTheTable" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchServiceTest.EndStoresTheEventAndFreesTheTable" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchServiceTest.EndStoresTheEventAndFreesTheTable
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchServiceTest
+[ RUN      ] MatchServiceTest.EndStoresTheEventAndFreesTheTable
+[       OK ] MatchServiceTest.EndStoresTheEventAndFreesTheTable (0 ms)
+[----------] 1 test from MatchServiceTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchServiceTest.EndStoresTheEventAndFreesTheTable" end time: Dec 06 18:08 CET
+"MatchServiceTest.EndStoresTheEventAndFreesTheTable" time elapsed: 00:00:00
+----------------------------------------------------------
+
+18/33 Testing: MatchServiceTest.EveryEventHasItsOwnId
+18/33 Test: MatchServiceTest.EveryEventHasItsOwnId
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchServiceTest.EveryEventHasItsOwnId" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchServiceTest.EveryEventHasItsOwnId" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchServiceTest.EveryEventHasItsOwnId
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchServiceTest
+[ RUN      ] MatchServiceTest.EveryEventHasItsOwnId
+[       OK ] MatchServiceTest.EveryEventHasItsOwnId (0 ms)
+[----------] 1 test from MatchServiceTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchServiceTest.EveryEventHasItsOwnId" end time: Dec 06 18:08 CET
+"MatchServiceTest.EveryEventHasItsOwnId" time elapsed: 00:00:00
+----------------------------------------------------------
+
+19/33 Testing: MatchServiceTest.AStartThatIsNotStoredDoesNotHappen
+19/33 Test: MatchServiceTest.AStartThatIsNotStoredDoesNotHappen
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchServiceTest.AStartThatIsNotStoredDoesNotHappen" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchServiceTest.AStartThatIsNotStoredDoesNotHappen" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchServiceTest.AStartThatIsNotStoredDoesNotHappen
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchServiceTest
+[ RUN      ] MatchServiceTest.AStartThatIsNotStoredDoesNotHappen
+[       OK ] MatchServiceTest.AStartThatIsNotStoredDoesNotHappen (0 ms)
+[----------] 1 test from MatchServiceTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchServiceTest.AStartThatIsNotStoredDoesNotHappen" end time: Dec 06 18:08 CET
+"MatchServiceTest.AStartThatIsNotStoredDoesNotHappen" time elapsed: 00:00:00
+----------------------------------------------------------
+
+20/33 Testing: MatchServiceTest.AGoalThatIsNotStoredDoesNotCountAndLeavesNoGap
+20/33 Test: MatchServiceTest.AGoalThatIsNotStoredDoesNotCountAndLeavesNoGap
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchServiceTest.AGoalThatIsNotStoredDoesNotCountAndLeavesNoGap" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchServiceTest.AGoalThatIsNotStoredDoesNotCountAndLeavesNoGap" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchServiceTest.AGoalThatIsNotStoredDoesNotCountAndLeavesNoGap
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchServiceTest
+[ RUN      ] MatchServiceTest.AGoalThatIsNotStoredDoesNotCountAndLeavesNoGap
+[       OK ] MatchServiceTest.AGoalThatIsNotStoredDoesNotCountAndLeavesNoGap (0 ms)
+[----------] 1 test from MatchServiceTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchServiceTest.AGoalThatIsNotStoredDoesNotCountAndLeavesNoGap" end time: Dec 06 18:08 CET
+"MatchServiceTest.AGoalThatIsNotStoredDoesNotCountAndLeavesNoGap" time elapsed: 00:00:00
+----------------------------------------------------------
+
+21/33 Testing: MatchServiceTest.AWinningGoalThatIsNotStoredKeepsTheMatchOpen
+21/33 Test: MatchServiceTest.AWinningGoalThatIsNotStoredKeepsTheMatchOpen
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchServiceTest.AWinningGoalThatIsNotStoredKeepsTheMatchOpen" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchServiceTest.AWinningGoalThatIsNotStoredKeepsTheMatchOpen" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchServiceTest.AWinningGoalThatIsNotStoredKeepsTheMatchOpen
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchServiceTest
+[ RUN      ] MatchServiceTest.AWinningGoalThatIsNotStoredKeepsTheMatchOpen
+[       OK ] MatchServiceTest.AWinningGoalThatIsNotStoredKeepsTheMatchOpen (0 ms)
+[----------] 1 test from MatchServiceTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchServiceTest.AWinningGoalThatIsNotStoredKeepsTheMatchOpen" end time: Dec 06 18:08 CET
+"MatchServiceTest.AWinningGoalThatIsNotStoredKeepsTheMatchOpen" time elapsed: 00:00:00
+----------------------------------------------------------
+
+22/33 Testing: MatchServiceTest.AnEndThatIsNotStoredKeepsTheMatchOpen
+22/33 Test: MatchServiceTest.AnEndThatIsNotStoredKeepsTheMatchOpen
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchServiceTest.AnEndThatIsNotStoredKeepsTheMatchOpen" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchServiceTest.AnEndThatIsNotStoredKeepsTheMatchOpen" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchServiceTest.AnEndThatIsNotStoredKeepsTheMatchOpen
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchServiceTest
+[ RUN      ] MatchServiceTest.AnEndThatIsNotStoredKeepsTheMatchOpen
+[       OK ] MatchServiceTest.AnEndThatIsNotStoredKeepsTheMatchOpen (0 ms)
+[----------] 1 test from MatchServiceTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchServiceTest.AnEndThatIsNotStoredKeepsTheMatchOpen" end time: Dec 06 18:08 CET
+"MatchServiceTest.AnEndThatIsNotStoredKeepsTheMatchOpen" time elapsed: 00:00:00
+----------------------------------------------------------
+
+23/33 Testing: MatchServiceTest.AnInvalidGameLeavesTheTableFree
+23/33 Test: MatchServiceTest.AnInvalidGameLeavesTheTableFree
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=MatchServiceTest.AnInvalidGameLeavesTheTableFree" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"MatchServiceTest.AnInvalidGameLeavesTheTableFree" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = MatchServiceTest.AnInvalidGameLeavesTheTableFree
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from MatchServiceTest
+[ RUN      ] MatchServiceTest.AnInvalidGameLeavesTheTableFree
+[       OK ] MatchServiceTest.AnInvalidGameLeavesTheTableFree (0 ms)
+[----------] 1 test from MatchServiceTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"MatchServiceTest.AnInvalidGameLeavesTheTableFree" end time: Dec 06 18:08 CET
+"MatchServiceTest.AnInvalidGameLeavesTheTableFree" time elapsed: 00:00:00
+----------------------------------------------------------
+
+24/33 Testing: UuidV7.HasTheVersionSevenLayout
+24/33 Test: UuidV7.HasTheVersionSevenLayout
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=UuidV7.HasTheVersionSevenLayout" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"UuidV7.HasTheVersionSevenLayout" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = UuidV7.HasTheVersionSevenLayout
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from UuidV7
+[ RUN      ] UuidV7.HasTheVersionSevenLayout
+[       OK ] UuidV7.HasTheVersionSevenLayout (2 ms)
+[----------] 1 test from UuidV7 (2 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (3 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"UuidV7.HasTheVersionSevenLayout" end time: Dec 06 18:08 CET
+"UuidV7.HasTheVersionSevenLayout" time elapsed: 00:00:00
+----------------------------------------------------------
+
+25/33 Testing: UuidV7.StartsWithTheTimeInMilliseconds
+25/33 Test: UuidV7.StartsWithTheTimeInMilliseconds
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=UuidV7.StartsWithTheTimeInMilliseconds" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"UuidV7.StartsWithTheTimeInMilliseconds" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = UuidV7.StartsWithTheTimeInMilliseconds
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from UuidV7
+[ RUN      ] UuidV7.StartsWithTheTimeInMilliseconds
+[       OK ] UuidV7.StartsWithTheTimeInMilliseconds (0 ms)
+[----------] 1 test from UuidV7 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"UuidV7.StartsWithTheTimeInMilliseconds" end time: Dec 06 18:08 CET
+"UuidV7.StartsWithTheTimeInMilliseconds" time elapsed: 00:00:00
+----------------------------------------------------------
+
+26/33 Testing: UuidV7.LaterIdsSortAfterEarlierOnes
+26/33 Test: UuidV7.LaterIdsSortAfterEarlierOnes
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=UuidV7.LaterIdsSortAfterEarlierOnes" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"UuidV7.LaterIdsSortAfterEarlierOnes" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = UuidV7.LaterIdsSortAfterEarlierOnes
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from UuidV7
+[ RUN      ] UuidV7.LaterIdsSortAfterEarlierOnes
+[       OK ] UuidV7.LaterIdsSortAfterEarlierOnes (0 ms)
+[----------] 1 test from UuidV7 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"UuidV7.LaterIdsSortAfterEarlierOnes" end time: Dec 06 18:08 CET
+"UuidV7.LaterIdsSortAfterEarlierOnes" time elapsed: 00:00:00
+----------------------------------------------------------
+
+27/33 Testing: UuidV7.IdsOfTheSameMillisecondAreDifferentInBothRandomParts
+27/33 Test: UuidV7.IdsOfTheSameMillisecondAreDifferentInBothRandomParts
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=UuidV7.IdsOfTheSameMillisecondAreDifferentInBothRandomParts" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"UuidV7.IdsOfTheSameMillisecondAreDifferentInBothRandomParts" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = UuidV7.IdsOfTheSameMillisecondAreDifferentInBothRandomParts
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from UuidV7
+[ RUN      ] UuidV7.IdsOfTheSameMillisecondAreDifferentInBothRandomParts
+[       OK ] UuidV7.IdsOfTheSameMillisecondAreDifferentInBothRandomParts (3 ms)
+[----------] 1 test from UuidV7 (3 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (3 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"UuidV7.IdsOfTheSameMillisecondAreDifferentInBothRandomParts" end time: Dec 06 18:08 CET
+"UuidV7.IdsOfTheSameMillisecondAreDifferentInBothRandomParts" time elapsed: 00:00:00
+----------------------------------------------------------
+
+28/33 Testing: UuidV7.TwoGeneratorsDoNotRepeatEachOther
+28/33 Test: UuidV7.TwoGeneratorsDoNotRepeatEachOther
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=UuidV7.TwoGeneratorsDoNotRepeatEachOther" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"UuidV7.TwoGeneratorsDoNotRepeatEachOther" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = UuidV7.TwoGeneratorsDoNotRepeatEachOther
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from UuidV7
+[ RUN      ] UuidV7.TwoGeneratorsDoNotRepeatEachOther
+[       OK ] UuidV7.TwoGeneratorsDoNotRepeatEachOther (0 ms)
+[----------] 1 test from UuidV7 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"UuidV7.TwoGeneratorsDoNotRepeatEachOther" end time: Dec 06 18:08 CET
+"UuidV7.TwoGeneratorsDoNotRepeatEachOther" time elapsed: 00:00:00
+----------------------------------------------------------
+
+29/33 Testing: SystemClockTest.TellsTheCurrentTime
+29/33 Test: SystemClockTest.TellsTheCurrentTime
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests/edge_core_tests" "--gtest_filter=SystemClockTest.TellsTheCurrentTime" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/core/tests
+"SystemClockTest.TellsTheCurrentTime" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = SystemClockTest.TellsTheCurrentTime
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from SystemClockTest
+[ RUN      ] SystemClockTest.TellsTheCurrentTime
+[       OK ] SystemClockTest.TellsTheCurrentTime (0 ms)
+[----------] 1 test from SystemClockTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"SystemClockTest.TellsTheCurrentTime" end time: Dec 06 18:08 CET
+"SystemClockTest.TellsTheCurrentTime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+30/33 Testing: StatisticsScreenTest.RendersOnlineStatusAndExplicitHistoryLimitation
+30/33 Test: StatisticsScreenTest.RendersOnlineStatusAndExplicitHistoryLimitation
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/hub/tests/hub_statistics_tests" "--gtest_filter=StatisticsScreenTest.RendersOnlineStatusAndExplicitHistoryLimitation" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/hub/tests
+"StatisticsScreenTest.RendersOnlineStatusAndExplicitHistoryLimitation" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = StatisticsScreenTest.RendersOnlineStatusAndExplicitHistoryLimitation
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from StatisticsScreenTest
+[ RUN      ] StatisticsScreenTest.RendersOnlineStatusAndExplicitHistoryLimitation
+[       OK ] StatisticsScreenTest.RendersOnlineStatusAndExplicitHistoryLimitation (0 ms)
+[----------] 1 test from StatisticsScreenTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"StatisticsScreenTest.RendersOnlineStatusAndExplicitHistoryLimitation" end time: Dec 06 18:08 CET
+"StatisticsScreenTest.RendersOnlineStatusAndExplicitHistoryLimitation" time elapsed: 00:00:00
+----------------------------------------------------------
+
+31/33 Testing: StatisticsScreenTest.ShowsApiErrorWithoutDiscardingPreviouslyLoadedStats
+31/33 Test: StatisticsScreenTest.ShowsApiErrorWithoutDiscardingPreviouslyLoadedStats
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/hub/tests/hub_statistics_tests" "--gtest_filter=StatisticsScreenTest.ShowsApiErrorWithoutDiscardingPreviouslyLoadedStats" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/hub/tests
+"StatisticsScreenTest.ShowsApiErrorWithoutDiscardingPreviouslyLoadedStats" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = StatisticsScreenTest.ShowsApiErrorWithoutDiscardingPreviouslyLoadedStats
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from StatisticsScreenTest
+[ RUN      ] StatisticsScreenTest.ShowsApiErrorWithoutDiscardingPreviouslyLoadedStats
+[       OK ] StatisticsScreenTest.ShowsApiErrorWithoutDiscardingPreviouslyLoadedStats (0 ms)
+[----------] 1 test from StatisticsScreenTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"StatisticsScreenTest.ShowsApiErrorWithoutDiscardingPreviouslyLoadedStats" end time: Dec 06 18:08 CET
+"StatisticsScreenTest.ShowsApiErrorWithoutDiscardingPreviouslyLoadedStats" time elapsed: 00:00:00
+----------------------------------------------------------
+
+32/33 Testing: StatsApiRepositoryTest.MapsVenueTotalsAndGameTypeBreakdown
+32/33 Test: StatsApiRepositoryTest.MapsVenueTotalsAndGameTypeBreakdown
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/hub/tests/hub_statistics_tests" "--gtest_filter=StatsApiRepositoryTest.MapsVenueTotalsAndGameTypeBreakdown" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/hub/tests
+"StatsApiRepositoryTest.MapsVenueTotalsAndGameTypeBreakdown" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = StatsApiRepositoryTest.MapsVenueTotalsAndGameTypeBreakdown
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from StatsApiRepositoryTest
+[ RUN      ] StatsApiRepositoryTest.MapsVenueTotalsAndGameTypeBreakdown
+[       OK ] StatsApiRepositoryTest.MapsVenueTotalsAndGameTypeBreakdown (0 ms)
+[----------] 1 test from StatsApiRepositoryTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"StatsApiRepositoryTest.MapsVenueTotalsAndGameTypeBreakdown" end time: Dec 06 18:08 CET
+"StatsApiRepositoryTest.MapsVenueTotalsAndGameTypeBreakdown" time elapsed: 00:00:00
+----------------------------------------------------------
+
+33/33 Testing: LoadVenueStatsServiceTest.LoadsVenueSummaryThroughRepositoryPort
+33/33 Test: LoadVenueStatsServiceTest.LoadsVenueSummaryThroughRepositoryPort
+Command: "/Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/hub/tests/hub_statistics_tests" "--gtest_filter=LoadVenueStatsServiceTest.LoadsVenueSummaryThroughRepositoryPort" "--gtest_also_run_disabled_tests"
+Directory: /Users/lauralupi/Documents/PISSIR project/Connected-Games/edge/build/dev/hub/tests
+"LoadVenueStatsServiceTest.LoadsVenueSummaryThroughRepositoryPort" start time: Dec 06 18:08 CET
+Output:
+----------------------------------------------------------
+Running main() from /tmp/cg-vcpkg-35/buildtrees/gtest/src/v1.18.0-e6987f02b9.clean/googletest/src/gtest_main.cc
+Note: Google Test filter = LoadVenueStatsServiceTest.LoadsVenueSummaryThroughRepositoryPort
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from LoadVenueStatsServiceTest
+[ RUN      ] LoadVenueStatsServiceTest.LoadsVenueSummaryThroughRepositoryPort
+[       OK ] LoadVenueStatsServiceTest.LoadsVenueSummaryThroughRepositoryPort (0 ms)
+[----------] 1 test from LoadVenueStatsServiceTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"LoadVenueStatsServiceTest.LoadsVenueSummaryThroughRepositoryPort" end time: Dec 06 18:08 CET
+"LoadVenueStatsServiceTest.LoadsVenueSummaryThroughRepositoryPort" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 06 18:08 CET
