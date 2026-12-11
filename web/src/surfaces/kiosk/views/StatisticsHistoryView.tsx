@@ -13,21 +13,52 @@ import type {
   VenueStatsSummary,
 } from '@domain/stats/StatsRepository'
 import {
+  getMatchResultReplayMetrics,
   getLocalLeaderboard,
-  getLocalVenueTotals,
+  getParticipantHistoryLeaderboard,
   getReplayMetrics,
+  getUniqueParticipantMatches,
+  type ParticipantHistoryEntry,
   type StoredMatchReplay,
 } from '@domain/stats/LocalMatchHistory'
+import { loadVenueMatchHistory } from '@use-cases/stats/LoadVenueMatchHistory'
 import type { KeyValueStoreUseCases } from '@use-cases/storage/CreateKeyValueStoreUseCases'
 import { useNetworkStatus } from '@shared/offline/useNetworkStatus'
 import { Badge, ThemeToggle } from '@ui'
 
 const HISTORY_KEY_PREFIX = 'PARTITA_KIOSK_MATCH_HISTORY_V1'
+const PARTICIPANT_HISTORY_KEY_PREFIX = 'PARTITA_KIOSK_PARTICIPANT_HISTORY_V1'
 const EMPTY_REPLAYS: readonly StoredMatchReplay[] = []
-const leaderboardQueryKey = (venueId: string) => ['stats', 'leaderboard', venueId] as const
+const EMPTY_PARTICIPANT_HISTORY: readonly ParticipantHistoryEntry[] = []
+const leaderboardQueryPrefix = (venueId: string) => ['stats', 'leaderboard', venueId] as const
+const leaderboardQueryKey = (venueId: string) => [...leaderboardQueryPrefix(venueId), 100] as const
 const venueSummaryQueryKey = (venueId: string) => ['stats', 'venue-summary', venueId] as const
 const historyQueryKey = (venueId: string) => ['kiosk', 'match-history', venueId] as const
 const historyStorageKey = (venueId: string) => `${HISTORY_KEY_PREFIX}:${venueId}`
+const participantHistoryQueryKey = (venueId: string) =>
+  ['stats', 'venue-participant-history', venueId] as const
+const participantHistoryStorageKey = (venueId: string) =>
+  `${PARTICIPANT_HISTORY_KEY_PREFIX}:${venueId}`
+
+interface ParticipantHistorySnapshot {
+  readonly entries: readonly ParticipantHistoryEntry[]
+  readonly updatedAt: string
+  readonly warning?: string
+}
+
+interface MatchHistoryRow {
+  readonly matchId: string
+  readonly endedAt: string
+  readonly tableId: string
+  readonly redName: string
+  readonly blueName: string
+  readonly redScore: number
+  readonly blueScore: number
+  readonly durationSeconds: number
+  readonly resultLabel: string
+  readonly cancelled: boolean
+  readonly replay?: StoredMatchReplay
+}
 
 function messageFromError(error: unknown): string {
   return error instanceof Error ? error.message : 'Errore imprevisto'
@@ -53,6 +84,51 @@ function getResultLabel(replay: StoredMatchReplay): string {
 function replaySideName(replay: StoredMatchReplay, side: 'RED' | 'BLUE'): string {
   return replay.match.sides.find((entry) => entry.side === side)?.displayName ??
     (side === 'RED' ? 'Rosso' : 'Blu')
+}
+
+function participantHistoryRow(entry: ParticipantHistoryEntry): MatchHistoryRow {
+  const { match } = entry
+  const participantName = entry.participantDisplayName ?? entry.participantId
+  const opponentName = match.opponentDisplayName ?? 'Avversario'
+  const redName = match.side === 'RED' ? participantName : opponentName
+  const blueName = match.side === 'BLUE' ? participantName : opponentName
+  const resultLabel = match.result === 'DRAW'
+    ? 'Pareggio'
+    : match.result === 'WIN'
+      ? `Vince ${match.side === 'RED' ? 'Rosso' : 'Blu'}`
+      : `Vince ${match.side === 'RED' ? 'Blu' : 'Rosso'}`
+
+  return {
+    matchId: match.matchId,
+    endedAt: match.endedAt,
+    tableId: match.tableId,
+    redName,
+    blueName,
+    redScore: match.side === 'RED' ? match.pointsFor : match.pointsAgainst,
+    blueScore: match.side === 'BLUE' ? match.pointsFor : match.pointsAgainst,
+    durationSeconds: match.durationSeconds,
+    resultLabel,
+    cancelled: false,
+  }
+}
+
+function replayHistoryRow(replay: StoredMatchReplay): MatchHistoryRow {
+  const { match } = replay
+  const red = match.sides.find((side) => side.side === 'RED')
+  const blue = match.sides.find((side) => side.side === 'BLUE')
+  return {
+    matchId: match.matchId,
+    endedAt: match.endedAt,
+    tableId: match.tableId,
+    redName: replaySideName(replay, 'RED'),
+    blueName: replaySideName(replay, 'BLUE'),
+    redScore: red?.score ?? 0,
+    blueScore: blue?.score ?? 0,
+    durationSeconds: getReplayMetrics(replay).durationSeconds,
+    resultLabel: getResultLabel(replay),
+    cancelled: match.reason === 'CANCELLED',
+    replay,
+  }
 }
 
 function StatsTile({ label, value, detail }: {
@@ -88,11 +164,12 @@ export function StatisticsHistoryView({
   const queryClient = useQueryClient()
   const [mqttStatus, setMqttStatus] = useState<MqttConnectionStatus>('offline')
   const [realtimeError, setRealtimeError] = useState<string>()
+  const [expandedMatchId, setExpandedMatchId] = useState<string>()
   const venueQuery = venueId ? `?venueId=${encodeURIComponent(venueId)}` : ''
 
   const leaderboard = useQuery({
     queryKey: venueId ? leaderboardQueryKey(venueId) : ['stats', 'leaderboard', 'missing-venue'],
-    queryFn: () => stats.getLeaderboard({ venueId, limit: 20 }),
+    queryFn: () => stats.getLeaderboard({ venueId, limit: 100 }),
     enabled: Boolean(venueId),
   })
   const summary = useQuery({
@@ -106,6 +183,52 @@ export function StatisticsHistoryView({
       historyStorageKey(venueId),
     ) ?? [],
     enabled: Boolean(venueId),
+    staleTime: Infinity,
+  })
+  const participantHistory = useQuery({
+    queryKey: venueId
+      ? participantHistoryQueryKey(venueId)
+      : ['stats', 'venue-participant-history', 'missing-venue'],
+    queryFn: async (): Promise<ParticipantHistorySnapshot> => {
+      const key = participantHistoryStorageKey(venueId)
+      const cached = await storage.load<ParticipantHistorySnapshot>(key)
+      try {
+        const participants = await queryClient.ensureQueryData({
+          queryKey: leaderboardQueryKey(venueId),
+          queryFn: () => stats.getLeaderboard({ venueId, limit: 100 }),
+        })
+        const entries = await loadVenueMatchHistory(stats, venueId, participants)
+        const snapshot: ParticipantHistorySnapshot = {
+          entries,
+          updatedAt: new Date().toISOString(),
+        }
+        try {
+          await storage.save(key, snapshot)
+        } catch (error) {
+          return {
+            ...snapshot,
+            warning: `Storico caricato ma non salvato localmente: ${messageFromError(error)}`,
+          }
+        }
+        return snapshot
+      } catch (error) {
+        if (cached) {
+          return {
+            ...cached,
+            warning: `Impossibile aggiornare lo storico: ${messageFromError(error)}`,
+          }
+        }
+        throw error
+      }
+    },
+    enabled: Boolean(venueId),
+  })
+  const matchDetails = useQuery({
+    queryKey: ['stats', 'match-result', expandedMatchId],
+    queryFn: () => expandedMatchId
+      ? stats.getMatchResult(expandedMatchId)
+      : Promise.resolve(undefined),
+    enabled: Boolean(expandedMatchId),
     staleTime: Infinity,
   })
 
@@ -150,8 +273,9 @@ export function StatisticsHistoryView({
         queryClient.setQueryData(historyQueryKey(venueId), next)
         await storage.save(historyStorageKey(venueId), next)
         await Promise.all([
-          queryClient.invalidateQueries({ queryKey: leaderboardQueryKey(venueId) }),
+          queryClient.invalidateQueries({ queryKey: leaderboardQueryPrefix(venueId) }),
           queryClient.invalidateQueries({ queryKey: venueSummaryQueryKey(venueId) }),
+          queryClient.invalidateQueries({ queryKey: participantHistoryQueryKey(venueId) }),
         ])
         if (active && timeline !== undefined) setRealtimeError(undefined)
       })().catch((error: unknown) => {
@@ -188,13 +312,46 @@ export function StatisticsHistoryView({
   }, [history.isSuccess, matchEvents, matches, networkOnline, queryClient, storage, venueId])
 
   const replays = history.data ?? EMPTY_REPLAYS
-  const localTotals = useMemo(() => getLocalVenueTotals(replays), [replays])
+  const participantEntries = participantHistory.data?.entries ?? EMPTY_PARTICIPANT_HISTORY
+  const historyRows = useMemo(() => {
+    const rows = new Map<string, MatchHistoryRow>()
+    for (const entry of getUniqueParticipantMatches(participantEntries)) {
+      rows.set(entry.match.matchId, participantHistoryRow(entry))
+    }
+    for (const replay of replays) {
+      rows.set(replay.match.matchId, replayHistoryRow(replay))
+    }
+    return [...rows.values()].sort((left, right) =>
+      Date.parse(right.endedAt) - Date.parse(left.endedAt) ||
+      left.matchId.localeCompare(right.matchId),
+    )
+  }, [participantEntries, replays])
+  const localTotals = useMemo(() => {
+    const completed = historyRows.filter((row) => !row.cancelled)
+    return {
+      matches: completed.length,
+      totalPoints: completed.reduce((total, row) => total + row.redScore + row.blueScore, 0),
+      averageDurationSeconds: completed.length
+        ? Math.round(completed.reduce((total, row) => total + row.durationSeconds, 0) / completed.length)
+        : 0,
+    }
+  }, [historyRows])
   const localLeaderboard = useMemo(() => getLocalLeaderboard(replays), [replays])
+  const participantLeaderboard = useMemo(
+    () => getParticipantHistoryLeaderboard(participantEntries),
+    [participantEntries],
+  )
   const leaderboardEntries: readonly LeaderboardEntry[] =
-    leaderboard.data?.length ? leaderboard.data : localLeaderboard
+    leaderboard.data?.length
+      ? leaderboard.data
+      : participantLeaderboard.length ? participantLeaderboard : localLeaderboard
   const summaryData: VenueStatsSummary | undefined = summary.data
   const totals = summaryData ?? localTotals
   const isLive = networkOnline && mqttStatus === 'connected'
+  const matchResultMetrics = matchDetails.data
+    ? getMatchResultReplayMetrics(matchDetails.data)
+    : undefined
+  const participantHistoryWarning = participantHistory.data?.warning
 
   return (
     <main className="flex h-dvh w-screen flex-col overflow-hidden bg-[var(--cg-color-bg-primary)] p-4 sm:p-6 lg:p-8">
@@ -241,9 +398,10 @@ export function StatisticsHistoryView({
         </section>
       ) : (
         <>
-          {(leaderboard.isError || summary.isError || history.isError || realtimeError) && (
+          {(leaderboard.isError || summary.isError || history.isError ||
+            participantHistory.isError || participantHistoryWarning || realtimeError) && (
             <p role="alert" className="mb-3 shrink-0 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-[var(--cg-color-status-warning)]">
-              {realtimeError ??
+              {realtimeError ?? participantHistoryWarning ??
                 'Connessione ai servizi non riuscita: mostro i dati disponibili in cache.'}
             </p>
           )}
@@ -252,7 +410,7 @@ export function StatisticsHistoryView({
             <StatsTile
               label="Partite concluse"
               value={String(totals.matches)}
-              detail={summaryData ? 'Totale del locale' : 'Replay salvati localmente'}
+              detail={summaryData ? 'Totale del locale' : 'Storico disponibile'}
             />
             <StatsTile
               label="Punti giocati"
@@ -266,8 +424,8 @@ export function StatisticsHistoryView({
             />
             <StatsTile
               label="Replay disponibili"
-              value={String(replays.length)}
-              detail="Acquisiti da questo kiosk"
+              value={String(historyRows.length)}
+              detail="Storico API e replay locali"
             />
           </section>
 
@@ -277,7 +435,11 @@ export function StatisticsHistoryView({
                 <div>
                   <h2 id="leaderboard-title" className="text-lg font-bold sm:text-xl">Classifica</h2>
                   <p className="text-xs text-[var(--cg-color-label-secondary)]">
-                    {leaderboard.data?.length ? 'Statistiche aggregate del servizio' : 'Calcolata dai replay locali'}
+                    {leaderboard.data?.length
+                      ? 'Statistiche aggregate del servizio'
+                      : participantLeaderboard.length
+                        ? 'Calcolata dallo storico dei partecipanti'
+                        : 'Calcolata dai replay locali'}
                   </p>
                 </div>
                 <Link to={`/leaderboard${venueQuery}`} className="text-sm font-semibold text-[var(--cg-color-accent-label)]">
@@ -329,89 +491,142 @@ export function StatisticsHistoryView({
                 <div>
                   <h2 id="history-title" className="text-lg font-bold sm:text-xl">Partite concluse</h2>
                   <p className="text-xs text-[var(--cg-color-label-secondary)]">
-                    Storico locale · {replays.length} replay
+                    {historyRows.length > 100
+                      ? `Ultime 100 di ${historyRows.length} partite`
+                      : `${historyRows.length} partite`}
                   </p>
                 </div>
-                {history.isFetching && (
+                {(history.isFetching || participantHistory.isFetching) && (
                   <span role="status" className="text-xs text-[var(--cg-color-label-secondary)]">
                     Aggiornamento…
                   </span>
                 )}
               </header>
               <div className="min-h-0 flex-1 space-y-3 overflow-auto p-3 sm:p-4">
-                {history.isPending ? (
+                {history.isPending || participantHistory.isPending ? (
                   <p role="status" className="p-3 text-sm text-[var(--cg-color-label-secondary)]">
-                    Caricamento replay salvati…
+                    Caricamento storico partite…
                   </p>
-                ) : replays.length === 0 ? (
+                ) : historyRows.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-[var(--cg-color-border-subtle)] p-5 text-sm text-[var(--cg-color-label-secondary)]">
-                    Nessun replay acquisito. I match completati saranno archiviati mentre questo kiosk è connesso.
+                    Nessuna partita trovata per i partecipanti in classifica o ricevuta da questo kiosk.
                   </p>
-                ) : replays.map((replay) => {
-                  const red = replay.match.sides.find((side) => side.side === 'RED')
-                  const blue = replay.match.sides.find((side) => side.side === 'BLUE')
-                  const metrics = getReplayMetrics(replay)
+                ) : historyRows.slice(0, 100).map((row) => {
+                  const metrics = row.replay ? getReplayMetrics(row.replay) : undefined
+                  const expanded = expandedMatchId === row.matchId
                   return (
                     <article
-                      key={replay.match.matchId}
+                      key={row.matchId}
                       className="rounded-xl border border-[var(--cg-color-border-subtle)] bg-[var(--cg-color-bg-primary)] p-3 sm:p-4"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="truncate text-xs text-[var(--cg-color-label-tertiary)]">
-                            {new Date(replay.match.endedAt).toLocaleString()}
+                            {new Date(row.endedAt).toLocaleString()}
                             {' · Tavolo '}
-                            {replay.match.tableId.slice(0, 8)}
+                            {row.tableId.slice(0, 8)}
                           </p>
                           <h3 className="mt-1 truncate text-sm font-bold sm:text-base">
-                            {replay.match.mode === 'TEAM' ? 'Squadre' : 'Singoli'}
-                            {' · '}
-                            {getResultLabel(replay)}
+                            {row.redName} vs {row.blueName}
                           </h3>
+                          <p className="text-xs text-[var(--cg-color-label-secondary)]">
+                            {row.resultLabel}
+                          </p>
                         </div>
-                        <Badge tone={replay.match.reason === 'CANCELLED' ? 'warning' : 'neutral'}>
-                          {replay.match.reason === 'CANCELLED' ? 'Annullata' : replay.match.reason === 'TIME_EXPIRED' ? 'Tempo' : 'Conclusa'}
+                        <Badge tone={row.cancelled ? 'warning' : 'neutral'}>
+                          {row.cancelled ? 'Annullata' : 'Conclusa'}
                         </Badge>
                       </div>
                       <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
                         <div className="min-w-0">
                           <p className="truncate text-xs text-[var(--cg-color-label-secondary)]">
-                            {replaySideName(replay, 'RED')}
+                            {row.redName}
                           </p>
                           <p className="text-2xl font-extrabold tabular-nums text-red-400">
-                            {red?.score ?? 0}
+                            {row.redScore}
                           </p>
                         </div>
                         <span className="text-sm text-[var(--cg-color-label-tertiary)]">—</span>
                         <div className="min-w-0">
                           <p className="truncate text-xs text-[var(--cg-color-label-secondary)]">
-                            {replaySideName(replay, 'BLUE')}
+                            {row.blueName}
                           </p>
                           <p className="text-2xl font-extrabold tabular-nums text-blue-400">
-                            {blue?.score ?? 0}
+                            {row.blueScore}
                           </p>
                         </div>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-[var(--cg-color-border-subtle)] pt-2 text-xs text-[var(--cg-color-label-secondary)]">
-                        <span>Durata {formatDuration(metrics.durationSeconds)}</span>
-                        {replay.timeline ? (
+                        <span>Durata {formatDuration(row.durationSeconds)}</span>
+                        {row.replay?.timeline && metrics ? (
                           <>
                             <span>Cambi di vantaggio {metrics.leadChanges}</span>
                             <span>
                               Striscia max {metrics.longestStreak
-                                ? `${replaySideName(replay, metrics.longestStreak.side)} ×${metrics.longestStreak.length}`
+                                ? `${replaySideName(row.replay, metrics.longestStreak.side)} ×${metrics.longestStreak.length}`
                                 : '—'}
                             </span>
                           </>
                         ) : (
-                          <span>Replay dettagliato non disponibile</span>
+                          <span>Replay punto per punto disponibile su richiesta</span>
                         )}
                       </div>
+                      <button
+                        type="button"
+                        className="mt-3 text-sm font-semibold text-[var(--cg-color-accent-label)]"
+                        aria-expanded={expanded}
+                        onClick={() => setExpandedMatchId(expanded ? undefined : row.matchId)}
+                      >
+                        {expanded ? 'Chiudi replay dettagliato' : 'Apri replay dettagliato'}
+                      </button>
+                      {expanded && (
+                        <div className="mt-3 rounded-lg border border-[var(--cg-color-border-subtle)] p-3 text-sm">
+                          {matchDetails.isFetching ? (
+                            <p role="status">Caricamento replay dettagliato…</p>
+                          ) : matchDetails.isError ? (
+                            <p role="alert" className="text-[var(--cg-color-status-warning)]">
+                              Replay dettagliato non disponibile: {messageFromError(matchDetails.error)}
+                            </p>
+                          ) : matchDetails.data ? (
+                            <>
+                              <p className="font-semibold">
+                                Durata {formatDuration(matchDetails.data.durationSeconds)}
+                                {' · Cambi di vantaggio '}
+                                {matchResultMetrics?.leadChanges ?? 0}
+                                {' · Striscia massima '}
+                                {matchResultMetrics?.longestStreak
+                                  ? `${matchResultMetrics.longestStreak.side === 'RED' ? row.redName : row.blueName} ×${matchResultMetrics.longestStreak.length}`
+                                  : '—'}
+                              </p>
+                              {matchDetails.data.points.length === 0 ? (
+                                <p className="mt-2 text-[var(--cg-color-label-secondary)]">
+                                  Nessun punto registrato nel replay.
+                                </p>
+                              ) : (
+                                <ol className="mt-2 max-h-40 space-y-1 overflow-auto">
+                                  {matchDetails.data.points.map((point) => (
+                                    <li key={point.seq} className="flex justify-between gap-3">
+                                      <span>
+                                        {point.side === 'RED' ? row.redName : row.blueName} segna
+                                      </span>
+                                      <time dateTime={point.occurredAt} className="shrink-0 text-[var(--cg-color-label-secondary)]">
+                                        {new Date(point.occurredAt).toLocaleTimeString()}
+                                      </time>
+                                    </li>
+                                  ))}
+                                </ol>
+                              )}
+                            </>
+                          ) : (
+                            <p>Seleziona una partita per caricare il replay.</p>
+                          )}
+                        </div>
+                      )}
                     </article>
                   )
                 })}
                 <p className="px-2 pb-2 text-xs text-[var(--cg-color-label-tertiary)]">
-                  Il broker non conserva gli eventi: lo storico parte dai match ricevuti da questo kiosk.
+                  Storico ricostruito dagli incontri dei primi 100 partecipanti in classifica e dagli eventi MQTT ricevuti da questo kiosk. Gli incontri anonimi/non associati a quei partecipanti non sono enumerabili tramite le API disponibili.
                 </p>
               </div>
             </section>

@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +7,11 @@ import type {
   MatchEventPublisher,
   MatchTimelineEntry,
 } from '@domain/simulator'
-import type { StatsRepository } from '@domain/stats/StatsRepository'
+import type {
+  MatchResult,
+  ParticipantMatch,
+  StatsRepository,
+} from '@domain/stats/StatsRepository'
 import type { KeyValueStoreUseCases } from '@use-cases/storage/CreateKeyValueStoreUseCases'
 import { ThemeProvider } from '@ui'
 import { StatisticsHistoryView } from './StatisticsHistoryView'
@@ -41,7 +45,54 @@ const completedMatch: MatchCompleted = {
   ],
 }
 
-function createStats(): StatsRepository {
+const pastParticipantMatch: ParticipantMatch = {
+  matchId: '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f12',
+  venueId,
+  tableId: venueId,
+  gameTypeId: venueId,
+  endedAt: '2026-11-30T10:05:00Z',
+  durationSeconds: 240,
+  side: 'RED',
+  result: 'WIN',
+  pointsFor: 4,
+  pointsAgainst: 3,
+  opponentParticipantId: 'player-blue',
+  opponentDisplayName: 'Blu',
+}
+
+const pastMatchResult: MatchResult = {
+  matchId: pastParticipantMatch.matchId,
+  venueId,
+  tableId: venueId,
+  gameTypeId: venueId,
+  mode: 'INDIVIDUAL',
+  pointsToWin: 5,
+  reason: 'SCORE_REACHED',
+  winnerSide: 'RED',
+  startedAt: '2026-11-30T10:01:00Z',
+  endedAt: pastParticipantMatch.endedAt,
+  durationSeconds: 240,
+  sides: [
+    { side: 'RED', participantId: 'player-red', displayName: 'Rossi', score: 4 },
+    { side: 'BLUE', participantId: 'player-blue', displayName: 'Blu', score: 3 },
+  ],
+  points: [
+    { seq: 1, side: 'RED', occurredAt: '2026-11-30T10:02:00Z', redScore: 1, blueScore: 0 },
+    { seq: 2, side: 'BLUE', occurredAt: '2026-11-30T10:03:00Z', redScore: 1, blueScore: 1 },
+  ],
+  leadChanges: 1,
+  longestStreak: { side: 'BLUE', length: 1 },
+}
+
+function createStats({
+  participantMatches = [],
+  matchResult,
+  participantMatchesError,
+}: {
+  participantMatches?: readonly ParticipantMatch[]
+  matchResult?: MatchResult
+  participantMatchesError?: Error
+} = {}): StatsRepository {
   return {
     getLeaderboard: vi.fn(async () => [{
       rank: 1,
@@ -55,8 +106,11 @@ function createStats(): StatsRepository {
       pointsAgainst: 8,
     }]),
     getParticipantSummary: vi.fn(),
-    getParticipantMatches: vi.fn(),
-    getMatchResult: vi.fn(),
+    getParticipantMatches: vi.fn(async () => {
+      if (participantMatchesError) throw participantMatchesError
+      return participantMatches
+    }),
+    getMatchResult: vi.fn(async () => matchResult),
     getVenueSummary: vi.fn(async () => ({
       venueId,
       matches: 4,
@@ -67,9 +121,22 @@ function createStats(): StatsRepository {
   }
 }
 
-function createStorage(initial: readonly { match: MatchCompleted; timeline?: readonly MatchTimelineEntry[] }[] = []) {
+function createStorage(
+  initial: readonly { match: MatchCompleted; timeline?: readonly MatchTimelineEntry[] }[] = [],
+  participantEntries: readonly {
+    participantId: string
+    participantDisplayName?: string
+    match: ParticipantMatch
+  }[] = [],
+) {
   const values = new Map<string, unknown>()
   values.set(`PARTITA_KIOSK_MATCH_HISTORY_V1:${venueId}`, initial)
+  if (participantEntries.length) {
+    values.set(`PARTITA_KIOSK_PARTICIPANT_HISTORY_V1:${venueId}`, {
+      entries: participantEntries,
+      updatedAt: '2026-12-01T10:00:00Z',
+    })
+  }
   const storage: KeyValueStoreUseCases = {
     async load<T>(key: string) {
       return values.get(key) as T | undefined
@@ -165,8 +232,31 @@ describe('StatisticsHistoryView', () => {
     expect(screen.getByText('20')).toBeInTheDocument()
     expect(screen.getAllByText('Rossi')).toHaveLength(2)
     expect(screen.getByText('Cambi di vantaggio 1')).toBeInTheDocument()
-    expect(stats.getLeaderboard).toHaveBeenCalledWith({ venueId, limit: 20 })
+    expect(stats.getLeaderboard).toHaveBeenCalledWith({ venueId, limit: 100 })
     expect(stats.getVenueSummary).toHaveBeenCalledWith(venueId)
+  })
+
+  it('loads historical participant matches and fetches a selected match replay', async () => {
+    const stats = createStats({
+      participantMatches: [pastParticipantMatch],
+      matchResult: pastMatchResult,
+    })
+    renderStatistics({ stats })
+
+    const pastMatchTitle = await screen.findByText('Rossi vs Blu')
+    const pastMatchCard = pastMatchTitle.closest('article')
+    expect(pastMatchCard).not.toBeNull()
+    fireEvent.click(within(pastMatchCard as HTMLElement).getByRole('button', {
+      name: 'Apri replay dettagliato',
+    }))
+
+    expect(await screen.findByText('Rossi segna')).toBeInTheDocument()
+    expect(stats.getParticipantMatches).toHaveBeenCalledWith('player-red', {
+      venueId,
+      limit: 100,
+      offset: 0,
+    })
+    expect(stats.getMatchResult).toHaveBeenCalledWith(pastParticipantMatch.matchId)
   })
 
   it('shows cached statistics and history with the kiosk offline indicator', async () => {
@@ -174,7 +264,7 @@ describe('StatisticsHistoryView', () => {
     window.dispatchEvent(new Event('offline'))
 
     const queryClient = createQueryClient()
-    queryClient.setQueryData(['stats', 'leaderboard', venueId], [{
+    queryClient.setQueryData(['stats', 'leaderboard', venueId, 100], [{
       rank: 1,
       participantId: 'player-red',
       displayName: 'Rossi',
@@ -192,14 +282,23 @@ describe('StatisticsHistoryView', () => {
       averageDurationSeconds: 300,
       byGameType: [],
     })
-    const { storage } = createStorage([{ match: completedMatch, timeline }])
-    const stats = createStats()
+    const { storage } = createStorage(
+      [{ match: completedMatch, timeline }],
+      [{
+        participantId: 'player-red',
+        participantDisplayName: 'Rossi',
+        match: pastParticipantMatch,
+      }],
+    )
+    const stats = createStats({ participantMatchesError: new Error('offline') })
 
     renderStatistics({ queryClient, stats, storage })
 
     expect(await screen.findByText('Cambi di vantaggio 1')).toBeInTheDocument()
     expect(screen.getByText('Offline')).toBeInTheDocument()
     expect(screen.getByText('Cambi di vantaggio 1')).toBeInTheDocument()
+    expect(screen.getAllByText('Vince Rosso')).toHaveLength(2)
+    expect(screen.getByRole('alert')).toHaveTextContent('Impossibile aggiornare lo storico')
     expect(stats.getLeaderboard).not.toHaveBeenCalled()
     expect(stats.getVenueSummary).not.toHaveBeenCalled()
   })

@@ -3,7 +3,10 @@ import type { MatchCompleted } from '@domain/simulator'
 import {
   getLocalLeaderboard,
   getLocalVenueTotals,
+  getParticipantHistoryLeaderboard,
+  getParticipantHistoryTotals,
   getReplayMetrics,
+  getUniqueParticipantMatches,
   type StoredMatchReplay,
 } from './LocalMatchHistory'
 
@@ -94,6 +97,46 @@ describe('LocalMatchHistory', () => {
         pointsFor: 2,
         pointsAgainst: 3,
       },
+    ])
+  })
+
+  it('deduplicates matches discovered from both participants and aggregates their match histories', () => {
+    const match = {
+      matchId: uuid,
+      venueId: uuid,
+      tableId: uuid,
+      gameTypeId: uuid,
+      endedAt: '2026-12-01T10:05:00.000Z',
+      durationSeconds: 300,
+      side: 'RED' as const,
+      result: 'WIN' as const,
+      pointsFor: 3,
+      pointsAgainst: 2,
+      opponentParticipantId: 'player-blue',
+      opponentDisplayName: 'Blu',
+    }
+    const history = [
+      { participantId: 'player-red', participantDisplayName: 'Rosso', match },
+      {
+        participantId: 'player-blue',
+        participantDisplayName: 'Blu',
+        match: { ...match, side: 'BLUE' as const, result: 'LOSS' as const, pointsFor: 2, pointsAgainst: 3 },
+      },
+    ]
+
+    expect(getUniqueParticipantMatches(history)).toHaveLength(1)
+    expect(getParticipantHistoryTotals(history)).toEqual({
+      matches: 1,
+      totalPoints: 5,
+      averageDurationSeconds: 300,
+    })
+    expect(getParticipantHistoryLeaderboard(history).map((entry) => [
+      entry.participantId,
+      entry.wins,
+      entry.losses,
+    ])).toEqual([
+      ['player-red', 1, 0],
+      ['player-blue', 0, 1],
     ])
   })
 })
