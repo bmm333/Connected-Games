@@ -15,7 +15,13 @@ const roleMap: Record<IdentityRole, Role> = {
 
 const permissionsByRole: Record<Role, Permission[]> = {
   player: [],
-  venue_manager: ['overview:view', 'tables:read', 'devices:read', 'devices:write'],
+  venue_manager: [
+    'overview:view',
+    'tables:read',
+    'tournaments:write',
+    'devices:read',
+    'devices:write',
+  ],
   game_admin: ['overview:view', 'tables:read', 'tables:write', 'devices:read'],
   platform_admin: [
     'overview:view',
@@ -65,6 +71,17 @@ export function permissionsForRole(role: Role): Permission[] {
   return [...permissionsByRole[role]]
 }
 
+function permissionsForUser(user: IdentityUser, role: Role): Permission[] {
+  const permissions = permissionsForRole(role)
+  if (
+    user.roles.some((assignment) => assignment.role === 'VENUE_MANAGER') &&
+    !permissions.includes('tournaments:write')
+  ) {
+    permissions.push('tournaments:write')
+  }
+  return permissions
+}
+
 export function mapConsoleUserSession(value: unknown): UserSession {
   const session = value as IdentitySession
   if (session.kind !== 'USER') {
@@ -75,7 +92,7 @@ export function mapConsoleUserSession(value: unknown): UserSession {
   return {
     user: mapUser(session.user),
     role,
-    permissions: permissionsForRole(role),
+    permissions: permissionsForUser(session.user, role),
     token: {
       accessToken: session.accessToken,
       refreshToken: session.refreshToken,
@@ -94,6 +111,6 @@ export function mapCurrentUserSession(
     ...storedSession,
     user: mapUser(user),
     role,
-    permissions: permissionsForRole(role),
+    permissions: permissionsForUser(user, role),
   }
 }

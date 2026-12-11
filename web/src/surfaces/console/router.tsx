@@ -13,6 +13,9 @@ import { StatisticsView } from './views/StatisticsView'
 import { SimulatorView } from './views/SimulatorView'
 import { TablesView } from './views/TablesView'
 import { TournamentManagerView } from './views/TournamentManagerView'
+import { GameTypesView } from './views/GameTypesView'
+import { VenuesView } from './views/VenuesView'
+import { UsersView } from './views/UsersView'
 
 /**
  * Dedicated router for the Console / Admin surface.
@@ -41,6 +44,30 @@ export function ConsoleRouter() {
             }
           />
           <Route
+            path="/game-types"
+            element={
+              <RoleProtectedRoute permission="tables:read">
+                <GameTypesView />
+              </RoleProtectedRoute>
+            }
+          />
+          <Route
+            path="/venues"
+            element={
+              <RoleProtectedRoute permission="tables:read">
+                <VenuesView />
+              </RoleProtectedRoute>
+            }
+          />
+          <Route
+            path="/users/me"
+            element={
+              <RoleProtectedRoute permission="overview:view">
+                <UsersView />
+              </RoleProtectedRoute>
+            }
+          />
+          <Route
             path="/devices"
             element={
               <RoleProtectedRoute permission="devices:read">
@@ -57,7 +84,7 @@ export function ConsoleRouter() {
             }
           />
           <Route path="/live" element={<RoleProtectedRoute permission="tables:read"><LiveMatchesView /></RoleProtectedRoute>} />
-          <Route path="/tournaments" element={<RoleProtectedRoute permission="tables:write"><TournamentManagerView /></RoleProtectedRoute>} />
+          <Route path="/tournaments" element={<RoleProtectedRoute permission="tournaments:write"><TournamentManagerView /></RoleProtectedRoute>} />
           <Route path="/devices/add" element={<RoleProtectedRoute permission="devices:write"><AddHubView /></RoleProtectedRoute>} />
           <Route path="/statistics" element={<RoleProtectedRoute permission="overview:view"><StatisticsView /></RoleProtectedRoute>} />
           <Route path="/screens" element={<RoleProtectedRoute permission="overview:view"><ScreensContentView /></RoleProtectedRoute>} />

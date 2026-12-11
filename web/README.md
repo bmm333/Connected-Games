@@ -124,12 +124,22 @@ Player e Console usano i GET disponibili di Catalog, Match, Stats e Tournament;
 la Console consulta tornei, iscrizioni, partite e classifiche e supporta i comandi
 Tournament esposti dal backend: creazione e modifica bozze, pubblicazione,
 avvio/annullamento, iscrizioni, seed/ritiro e risultato manuale. Questi comandi
-richiedono un ruolo autorizzato; l'iscrizione manuale invia i dati dei membri
-richiesti dal tipo di partecipante. Il Profilo Player
+richiedono il permesso Console `tournaments:write`, assegnato ai ruoli venue manager
+(con ulteriore autorizzazione per organizzazione verificata dal backend); la voce
+Tornei compare nella navigazione solo per le sessioni con tale permesso.
+L'iscrizione manuale invia i dati dei membri richiesti dal tipo di partecipante.
+Il Profilo Player
 usa `users/me` per le sessioni utente e `sessions/current` per uscire. Tournament
 supporta la creazione di tornei a eliminazione singola e Round Robin (da una o
 due partite per ogni coppia); il Round Robin è limitato a 32 partecipanti. Swiss
 è descritto dal contratto ma non è ancora supportato dal controller corrente.
+
+La Console espone `/game-types` e `/venues` per consultare i tipi di gioco e i
+locali (inclusi i dettagli del locale), e `/users/me` per il profilo dell’utente
+Console autenticato. L’accesso alle prime due route richiede `tables:read`, quello
+al profilo richiede `overview:view`. Catalog è read-only e Identity non offre un
+endpoint per elencare o amministrare altri utenti: non sono disponibili operazioni
+CRUD sui game types/locali né una directory utenti amministrativa.
 
 Le letture REST Catalog, Match e Stats hanno timeout e un retry limitato per
 errori di rete, HTTP 5xx e 429. Gli endpoint protetti usano il fetch autenticato
