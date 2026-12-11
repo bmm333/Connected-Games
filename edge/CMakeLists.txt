@@ -12,3 +12,4 @@ include(CTest)
 
 add_subdirectory(core)
 add_subdirectory(hub)
+add_subdirectory(simulator)

@@ -171,6 +171,41 @@ TEST(TableCommandJson, RefusesWhatItDoesNotUnderstand) {
     EXPECT_ANY_THROW(parse(missing));
 }
 
+TEST(TableCommandJson, WhatItWritesItReadsBack) {
+    Command start{CommandId{uuid(1)}, REF.table, Source::Emulated,
+                  StartMatch{Game{GameTypeId{uuid(7)}, GameMode::Individual, 3, Player{"player-1", "Anna"},
+                                  Player{std::nullopt, "Bruno"}, TournamentMatchId{uuid(9)}}}};
+    const std::string topic = hub::commandTopicOf(REF.venue, REF.table);
+    EXPECT_EQ(topic, TOPIC);
+
+    const std::string document = hub::toJson(start);
+
+    EXPECT_NO_THROW(validate("table-command.schema.json", document));
+    const Command back = hub::commandFromJson(topic, document);
+    EXPECT_EQ(back.id, start.id);
+    EXPECT_EQ(back.table, REF.table);
+    EXPECT_EQ(back.source, Source::Emulated);
+    const Game game = std::get<StartMatch>(back.action).game;
+    EXPECT_EQ(game.type.value, uuid(7));
+    EXPECT_EQ(game.mode, GameMode::Individual);
+    EXPECT_EQ(game.pointsToWin, 3);
+    EXPECT_EQ(game.red.participantId, "player-1");
+    EXPECT_EQ(game.blue.displayName, "Bruno");
+    EXPECT_EQ(game.tournamentMatch->value, uuid(9));
+}
+
+TEST(TableCommandJson, WritesGoalsAndEnds) {
+    const std::string goal = hub::toJson(Command{CommandId{uuid(2)}, REF.table, Source::Ir, ScoreGoal{Side::Blue}});
+    const std::string end =
+        hub::toJson(Command{CommandId{uuid(3)}, REF.table, Source::Camera, EndMatch{EndReason::TimeExpired}});
+
+    EXPECT_NO_THROW(validate("table-command.schema.json", goal));
+    EXPECT_NO_THROW(validate("table-command.schema.json", end));
+    EXPECT_EQ(std::get<ScoreGoal>(hub::commandFromJson(TOPIC, goal).action).side, Side::Blue);
+    EXPECT_EQ(hub::commandFromJson(TOPIC, goal).source, Source::Ir);
+    EXPECT_EQ(std::get<EndMatch>(hub::commandFromJson(TOPIC, end).action).reason, EndReason::TimeExpired);
+}
+
 TEST(Uuid, IsCheckedCharacterByCharacter) {
     EXPECT_TRUE(hub::isUuid(uuid(1)));
     EXPECT_TRUE(hub::isUuid("0192F0C4-7A1E-7C3B-9D2A-0000000000A1"));
