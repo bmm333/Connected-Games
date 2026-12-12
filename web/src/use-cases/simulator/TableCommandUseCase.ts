@@ -14,6 +14,8 @@ export interface TableCommandUseCase {
 }
 
 // The console only asks: the hub owns the match, counts the score and ends it at pointsToWin.
+// Source EMULATED: the hub drops a BUTTON goal that follows another within 2 s as a sensor bounce,
+// while two quick clicks of the operator are two goals.
 export function createTableCommandUseCase(publisher: TableCommandPublisher): TableCommandUseCase {
   async function send(table: SimulatorTable, command: TableCommand) {
     await publisher.send(table.venue.id, table.table.id, command)
@@ -27,7 +29,7 @@ export function createTableCommandUseCase(publisher: TableCommandPublisher): Tab
     startMatch: (table) => send(table, {
       commandId: createUuidV7(),
       type: 'StartMatch',
-      source: 'BUTTON',
+      source: 'EMULATED',
       payload: {
         gameTypeId: table.gameType.id,
         mode: table.gameType.mode,
@@ -38,13 +40,13 @@ export function createTableCommandUseCase(publisher: TableCommandPublisher): Tab
     scoreGoal: (table, side) => send(table, {
       commandId: createUuidV7(),
       type: 'ScoreGoal',
-      source: 'BUTTON',
+      source: 'EMULATED',
       payload: { side },
     }),
     cancelMatch: (table) => send(table, {
       commandId: createUuidV7(),
       type: 'EndMatch',
-      source: 'BUTTON',
+      source: 'EMULATED',
       payload: { reason: 'CANCELLED' },
     }),
   }

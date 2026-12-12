@@ -21,7 +21,7 @@ describe('createTableCommandUseCase', () => {
 
     expect(start).toMatchObject({
       type: 'StartMatch',
-      source: 'BUTTON',
+      source: 'EMULATED',
       payload: {
         gameTypeId: table.gameType.id,
         mode: 'TEAM',
