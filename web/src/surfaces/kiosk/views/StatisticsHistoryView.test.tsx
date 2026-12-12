@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
   MatchCompleted,
   MatchEventPublisher,
+  MatchTimelineEntry,
 } from '@domain/simulator'
-import type { MatchTimelineEntry } from '@domain/simulator'
 import type {
   MatchResult,
   ParticipantMatch,
