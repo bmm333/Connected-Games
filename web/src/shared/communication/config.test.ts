@@ -36,6 +36,18 @@ describe('communication config', () => {
     expect(communicationRoutes.mqttMatchCompleted).toBe('platform/matches/completed')
   })
 
+  it('reads the venue broker only when both venue and broker URL are set', () => {
+    expect(readCommunicationConfig({ VITE_VENUE_MQTT_URL: 'ws://hub.local:9001' }).venue)
+      .toBeUndefined()
+    expect(readCommunicationConfig({
+      VITE_VENUE_ID: 'venue-1',
+      VITE_VENUE_MQTT_URL: 'ws://hub.local:9001',
+      VITE_VENUE_MQTT_USERNAME: 'kiosk',
+    }).venue).toEqual({ venueId: 'venue-1', mqttUrl: 'ws://hub.local:9001', username: 'kiosk' })
+    expect(communicationRoutes.mqttTableStatus('venue-1', 'table-1'))
+      .toBe('venues/venue-1/tables/table-1/status')
+  })
+
   it('rejects invalid mock flags instead of silently selecting a mode', () => {
     expect(() => readCommunicationConfig({ VITE_USE_MOCKS: 'yes' }))
       .toThrow('VITE_USE_MOCKS must be "true" or "false"')

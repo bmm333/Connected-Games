@@ -12,6 +12,7 @@ const navigation: Array<{
   { label: 'Tables', to: '/tables', permission: 'tables:read' },
   { label: 'Devices', to: '/devices', permission: 'devices:read' },
   { label: 'Live matches', to: '/live', permission: 'tables:read' },
+  { label: 'Table commands', to: '/commands', permission: 'tables:write' },
   { label: 'Simulator', to: '/simulator', permission: 'overview:view' },
   { label: 'Statistics', to: '/statistics', permission: 'overview:view' },
 ]

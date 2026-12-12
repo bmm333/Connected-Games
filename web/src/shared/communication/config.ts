@@ -3,6 +3,14 @@ export interface CommunicationConfig {
   readonly apiBaseUrl: string
   readonly sseUrl?: string
   readonly mqttUrl?: string
+  readonly venue?: VenueBrokerConfig
+}
+
+export interface VenueBrokerConfig {
+  readonly venueId: string
+  readonly mqttUrl: string
+  readonly username?: string
+  readonly password?: string
 }
 
 export const communicationRoutes = {
@@ -20,6 +28,10 @@ export const communicationRoutes = {
   mqttHubAck: (venueId: string) =>
     `venues/${encodeURIComponent(venueId)}/hub/ack`,
   mqttMatchCompleted: 'platform/matches/completed',
+  mqttTableCommands: (venueId: string, tableId: string) =>
+    `venues/${encodeURIComponent(venueId)}/tables/${encodeURIComponent(tableId)}/commands`,
+  mqttTableStatus: (venueId: string, tableId: string) =>
+    `venues/${encodeURIComponent(venueId)}/tables/${encodeURIComponent(tableId)}/status`,
 } as const
 
 function normalizeBaseUrl(value: string | undefined): string {
@@ -47,6 +59,14 @@ export function readCommunicationConfig(
     apiBaseUrl: normalizeBaseUrl(env.VITE_API_BASE_URL),
     sseUrl: env.VITE_SSE_URL ? normalizeBaseUrl(env.VITE_SSE_URL) : undefined,
     mqttUrl: env.VITE_MQTT_URL || undefined,
+    venue: env.VITE_VENUE_ID && env.VITE_VENUE_MQTT_URL
+      ? {
+        venueId: env.VITE_VENUE_ID,
+        mqttUrl: env.VITE_VENUE_MQTT_URL,
+        username: env.VITE_VENUE_MQTT_USERNAME || undefined,
+        password: env.VITE_VENUE_MQTT_PASSWORD || undefined,
+      }
+      : undefined,
   }
 }
 
