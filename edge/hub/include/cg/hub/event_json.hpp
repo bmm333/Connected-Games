@@ -18,4 +18,7 @@ Command commandFromJson(const std::string& topic,const std::string& document);
 std::string toJson(const TableState& state);
 std::string statusTopicOf(const TableState& state);
 bool isUuid(const std::string& value);
+
+std::string toJson(const Command& command);
+std::string commandTopicOf(const VenueId& venue,const TableId& table);
 }

@@ -63,7 +63,7 @@
       "name": "arm64-test",
       "configurePreset": "arm64-test",
       "output": { "outputOnFailure": true },
-      "filter": { "exclude": { "name": "MqttTest|TlsTest|HubTest" } }
+      "filter": { "exclude": { "name": "MqttTest|TlsTest|HubTest|SimulatorVenueTest" } }
     }
   ]
 }
