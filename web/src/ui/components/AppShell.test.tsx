@@ -31,4 +31,21 @@ describe('AppShell kiosk network status', () => {
       window.dispatchEvent(new Event(originalOnline ? 'online' : 'offline'))
     }
   })
+
+  it('keeps the statistics route full-bleed while preserving the kiosk network status', () => {
+    render(
+      <MemoryRouter initialEntries={['/statistics']}>
+        <AppShell surface="kiosk" title="Kiosk">
+          <p>Statistics screen</p>
+        </AppShell>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Statistics screen')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      navigator.onLine ? 'Online' : 'Offline',
+    )
+    expect(screen.queryByRole('navigation', { name: 'Navigazione principale' }))
+      .not.toBeInTheDocument()
+  })
 })
