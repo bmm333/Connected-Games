@@ -61,6 +61,14 @@ std::optional<Login> loginOf(const Lookup& lookup) {
 
 }
 
+MqttSettings localBrokerFrom(const Lookup& lookup){
+    MqttSettings broker;
+    broker.host=orElse(lookup,"CG_LOCAL_HOST","127.0.0.1");
+    broker.port=portOf(lookup,"CG_LOCAL_PORT",1883);
+    broker.login=loginOf(lookup);
+    return broker;
+}
+
 HubSettings settingsFrom(const Lookup& lookup) {
     HubSettings settings;
     settings.tenant = TenantId{required(lookup, "CG_TENANT_ID")};
@@ -71,11 +79,9 @@ HubSettings settingsFrom(const Lookup& lookup) {
     settings.database = orElse(lookup, "CG_DATABASE", "hub.db");
 
     const std::string venue = "venues/" + settings.venue.value;
-    settings.local.host = orElse(lookup, "CG_LOCAL_HOST", "127.0.0.1");
-    settings.local.port = portOf(lookup, "CG_LOCAL_PORT", 1883);
+    settings.local = localBrokerFrom(lookup);
     settings.local.clientId = "hub-local-" + settings.venue.value;
     settings.local.subscription = venue + "/tables/+/commands";
-    settings.local.login = loginOf(lookup);
 
     settings.cloud.host = required(lookup, "CG_CLOUD_HOST");
     settings.cloud.port = portOf(lookup, "CG_CLOUD_PORT", 8883);

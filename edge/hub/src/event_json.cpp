@@ -307,4 +307,23 @@ std::string statusTopicOf(const TableState& state) {
     return "venues/" + state.table.venue.value + "/tables/" + state.table.table.value + "/status";
 }
 
+std::string toJson(const Command& command) {
+    json out{{"commandId", command.id.value}, {"source", nameOf(SOURCES, command.source)}};
+    if (const auto* start = std::get_if<StartMatch>(&command.action)) {
+        out["type"] = "StartMatch";
+        out["payload"] = PayloadJson{}(MatchStarted{start->game});
+    } else if (const auto* goal = std::get_if<ScoreGoal>(&command.action)) {
+        out["type"] = "ScoreGoal";
+        out["payload"] = PayloadJson{}(GoalScored{goal->side});
+    } else {
+        out["type"] = "EndMatch";
+        out["payload"] = json{{"reason", nameOf(REASONS, std::get<EndMatch>(command.action).reason)}};
+    }
+    return out.dump();
+}
+
+std::string commandTopicOf(const VenueId& venue, const TableId& table) {
+    return "venues/" + venue.value + "/tables/" + table.value + "/commands";
+}
+
 }
