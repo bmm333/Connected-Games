@@ -31,6 +31,7 @@ const navigation: Record<AppSurface, NavItem[]> = {
     { label: 'Inizio', to: '/attract', icon: LayoutDashboard },
     { label: 'Coda', to: '/queue', icon: Users },
     { label: 'Classifica', to: '/leaderboard', icon: Trophy },
+    { label: 'Statistiche', to: '/statistics', icon: BarChart3 },
   ],
 }
 
@@ -44,7 +45,8 @@ interface AppShellProps {
 export function AppShell({ surface, children, title, subtitle }: AppShellProps) {
   const location = useLocation()
   const networkOnline = useNetworkStatus()
-  if (location.pathname === '/') {
+  if (location.pathname === '/' ||
+    (surface === 'kiosk' && location.pathname === '/statistics')) {
     return (
       <>
         {surface === 'kiosk' && (
@@ -64,6 +66,10 @@ export function AppShell({ surface, children, title, subtitle }: AppShellProps) 
   const items = navigation[surface]
   const isActive = (to: string) =>
     location.pathname === to || location.pathname.startsWith(`${to}/`)
+  const destination = (to: string) =>
+    surface === 'kiosk' && to === '/statistics' && location.search
+      ? `${to}${location.search}`
+      : to
 
   return (
     <div className={`cg-app-shell cg-app-shell-${surface}`}>
@@ -74,7 +80,7 @@ export function AppShell({ surface, children, title, subtitle }: AppShellProps) 
         </Link>
         <nav className="cg-sidebar-nav" aria-label="Navigazione principale">
           {items.map(({ label, to, icon: Icon }) => (
-            <Link key={to} to={to} className={`cg-nav-link${isActive(to) ? ' is-active' : ''}`}>
+            <Link key={to} to={destination(to)} className={`cg-nav-link${isActive(to) ? ' is-active' : ''}`}>
               <Icon size={18} />
               <span>{label}</span>
             </Link>
@@ -112,7 +118,7 @@ export function AppShell({ surface, children, title, subtitle }: AppShellProps) 
       </div>
       <nav className="cg-mobile-nav" aria-label="Navigazione mobile">
         {items.slice(0, 4).map(({ label, to, icon: Icon }) => (
-          <Link key={to} to={to} className={`cg-mobile-nav-link${isActive(to) ? ' is-active' : ''}`}>
+          <Link key={to} to={destination(to)} className={`cg-mobile-nav-link${isActive(to) ? ' is-active' : ''}`}>
             <Icon size={20} />
             <span>{label}</span>
           </Link>
