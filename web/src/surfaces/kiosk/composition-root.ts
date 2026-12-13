@@ -7,19 +7,18 @@ import {
 import { createAuthDependencies } from '@surfaces/shared/auth-dependencies'
 import { createCommunicationServices } from '@infrastructure/communication/createCommunicationServices'
 import { createSessionAuthenticatedFetch } from '@infrastructure/communication/createSessionAuthenticatedFetch'
-import type { MatchSseClient } from '@domain/simulator'
+import type { MatchEventPublisher, MatchRestClient, MatchSseClient } from '@domain/simulator'
 import type { StatsRepository } from '@domain/stats/StatsRepository'
 import type { TournamentRepository } from '@domain/tournament/TournamentRepository'
-import type { MatchEventPublisher } from '@domain/simulator/MatchEvent'
 
 export interface KioskDependencies {
   storage: KeyValueStoreUseCases
   queryPersister: ReturnType<typeof createPlatformQueryPersister>
   auth: ReturnType<typeof createAuthDependencies>
-  matches: MatchSseClient
+  matches: MatchRestClient & MatchSseClient
+  matchEvents: MatchEventPublisher
   stats: StatsRepository
   tournaments: TournamentRepository
-  matchEvents: MatchEventPublisher
 }
 
 export function createKioskDependencies(): KioskDependencies {
@@ -37,8 +36,8 @@ export function createKioskDependencies(): KioskDependencies {
     ),
     auth: createAuthDependencies(platformStore),
     matches: communication.matches,
+    matchEvents: communication.matchEvents,
     stats: communication.stats,
     tournaments: communication.tournaments,
-    matchEvents: communication.matchEvents,
   }
 }

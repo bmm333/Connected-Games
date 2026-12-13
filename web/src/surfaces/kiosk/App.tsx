@@ -15,9 +15,10 @@ export function App() {
       <ThemeProvider>
         <KioskRouter
           matches={dependencies.matches}
+          matchEvents={dependencies.matchEvents}
           stats={dependencies.stats}
           tournaments={dependencies.tournaments}
-          matchEvents={dependencies.matchEvents}
+          storage={dependencies.storage}
         />
       </ThemeProvider>
     </PersistQueryClientProvider>

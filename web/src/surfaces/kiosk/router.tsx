@@ -4,11 +4,12 @@ import { QueueView } from './views/QueueView'
 import { LeaderboardView } from './views/LeaderboardView'
 import { KioskQrPage } from './pages/QrPage/QrPage'
 import { LiveDisplayView } from './views/LiveDisplayView'
+import { StatisticsHistoryView } from './views/StatisticsHistoryView'
 import { AppShell } from '@ui'
-import type { MatchSseClient } from '@domain/simulator'
-import type { MatchEventPublisher } from '@domain/simulator/MatchEvent'
+import type { MatchEventPublisher, MatchRestClient, MatchSseClient } from '@domain/simulator'
 import type { StatsRepository } from '@domain/stats/StatsRepository'
 import type { TournamentRepository } from '@domain/tournament/TournamentRepository'
+import type { KeyValueStoreUseCases } from '@use-cases/storage/CreateKeyValueStoreUseCases'
 import { TournamentsStandingsView } from './views/TournamentsStandingsView'
 
 /**
@@ -16,14 +17,16 @@ import { TournamentsStandingsView } from './views/TournamentsStandingsView'
  */
 export function KioskRouter({
   matches,
+  matchEvents,
   stats,
   tournaments,
-  matchEvents,
+  storage,
 }: {
-  matches: MatchSseClient
+  matches: MatchRestClient & MatchSseClient
+  matchEvents: MatchEventPublisher
   stats: StatsRepository
   tournaments: TournamentRepository
-  matchEvents: MatchEventPublisher
+  storage: KeyValueStoreUseCases
 }) {
   return (
     <HashRouter>
@@ -39,6 +42,16 @@ export function KioskRouter({
               <TournamentsStandingsView
                 tournaments={tournaments}
                 matchEvents={matchEvents}
+              />
+            }
+          />
+          <Route
+            path="/statistics"
+            element={
+              <StatisticsHistoryView
+                matchEvents={matchEvents}
+                stats={stats}
+                storage={storage}
               />
             }
           />
