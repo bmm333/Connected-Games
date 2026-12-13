@@ -12,6 +12,7 @@ import type {
 import { useConsoleDependencies } from '../dependencies'
 import { AdminSectionShell } from './AdminSectionShell'
 import { TournamentCreateForm } from './TournamentCreateForm'
+import { fromDateTimeInput, toDateTimeInput, tournamentLimitsError } from './tournamentFields'
 
 type TournamentPanel = 'registrations' | 'matches' | 'standings'
 type TournamentAction = 'publish' | 'start' | 'cancel' | 'delete'
@@ -709,23 +710,100 @@ function TournamentActions({
 }) {
   const [name, setName] = useState(tournament.name)
   const [description, setDescription] = useState(tournament.description ?? '')
+  const [minParticipants, setMinParticipants] = useState(String(tournament.minParticipants))
+  const [maxParticipants, setMaxParticipants] = useState(
+    tournament.maxParticipants === undefined ? '' : String(tournament.maxParticipants),
+  )
+  const [startsAt, setStartsAt] = useState(toDateTimeInput(tournament.startsAt))
+  const [registrationClosesAt, setRegistrationClosesAt] = useState(
+    toDateTimeInput(tournament.registrationClosesAt),
+  )
+  const [error, setError] = useState<string>()
+  // The service accepts changes to these fields until the tournament starts.
+  const editable = tournament.status === 'DRAFT' || tournament.status === 'REGISTRATION_OPEN'
+
+  function confirmAndRun(action: 'delete' | 'cancel') {
+    const message = action === 'delete'
+      ? `Eliminare la bozza "${tournament.name}"? L’operazione non si può annullare.`
+      : `Annullare il torneo "${tournament.name}"? Iscrizioni e risultati restano consultabili.`
+    if (window.confirm(message)) onAction(action)
+  }
 
   return (
     <div className="space-y-3 border-t border-[var(--cg-color-border-subtle)] pt-3">
-      {tournament.status === 'DRAFT' && (
+      {editable && (
         <form
+          aria-label="Modifica torneo"
           className="grid gap-3 sm:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault()
+            const limitsError = tournamentLimitsError({
+              formatType: tournament.format.type,
+              minParticipants,
+              maxParticipants,
+              startsAt,
+              registrationClosesAt,
+            })
+            setError(limitsError)
+            if (limitsError) return
             const changes: TournamentUpdateRequest = {
               name: name.trim(),
               description: description.trim() || null,
+              minParticipants: Number(minParticipants),
+              maxParticipants: maxParticipants ? Number(maxParticipants) : null,
+              startsAt: fromDateTimeInput(startsAt) ?? null,
+              registrationClosesAt: fromDateTimeInput(registrationClosesAt) ?? null,
             }
             onUpdate(changes)
           }}
         >
-          <Input label="Nome torneo" value={name} onChange={(event) => setName(event.target.value)} required />
-          <Input label="Descrizione" value={description} onChange={(event) => setDescription(event.target.value)} />
+          <Input
+            id="tournament-edit-name"
+            label="Nome torneo"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={120}
+            required
+          />
+          <Input
+            id="tournament-edit-description"
+            label="Descrizione"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            maxLength={2000}
+          />
+          <Input
+            id="tournament-edit-min"
+            label="Partecipanti minimi"
+            type="number"
+            min={2}
+            value={minParticipants}
+            onChange={(event) => setMinParticipants(event.target.value)}
+            required
+          />
+          <Input
+            id="tournament-edit-max"
+            label="Partecipanti massimi"
+            type="number"
+            min={2}
+            value={maxParticipants}
+            onChange={(event) => setMaxParticipants(event.target.value)}
+          />
+          <Input
+            id="tournament-edit-starts"
+            label="Inizio previsto"
+            type="datetime-local"
+            value={startsAt}
+            onChange={(event) => setStartsAt(event.target.value)}
+          />
+          <Input
+            id="tournament-edit-closes"
+            label="Chiusura iscrizioni"
+            type="datetime-local"
+            value={registrationClosesAt}
+            onChange={(event) => setRegistrationClosesAt(event.target.value)}
+          />
+          {error && <p role="alert" className="text-sm text-[var(--cg-color-status-warning)] sm:col-span-2">{error}</p>}
           <Button type="submit" variant="secondary" disabled={pending}>Salva modifiche</Button>
         </form>
       )}
@@ -733,14 +811,14 @@ function TournamentActions({
         {tournament.status === 'DRAFT' && (
           <>
             <Button type="button" disabled={pending} onClick={() => onAction('publish')}>Pubblica iscrizioni</Button>
-            <Button type="button" variant="secondary" disabled={pending} onClick={() => onAction('delete')}>Elimina bozza</Button>
+            <Button type="button" variant="secondary" disabled={pending} onClick={() => confirmAndRun('delete')}>Elimina bozza</Button>
           </>
         )}
         {tournament.status === 'REGISTRATION_OPEN' && (
           <Button type="button" disabled={pending} onClick={() => onAction('start')}>Avvia torneo</Button>
         )}
         {(tournament.status === 'REGISTRATION_OPEN' || tournament.status === 'IN_PROGRESS') && (
-          <Button type="button" variant="secondary" disabled={pending} onClick={() => onAction('cancel')}>Annulla torneo</Button>
+          <Button type="button" variant="secondary" disabled={pending} onClick={() => confirmAndRun('cancel')}>Annulla torneo</Button>
         )}
       </div>
     </div>
