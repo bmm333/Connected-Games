@@ -7,7 +7,15 @@ import {
 import { createAuthDependencies } from '@surfaces/shared/auth-dependencies'
 import { createCommunicationServices } from '@infrastructure/communication/createCommunicationServices'
 import { createSessionAuthenticatedFetch } from '@infrastructure/communication/createSessionAuthenticatedFetch'
-import type { MatchEventPublisher, MatchRestClient, MatchSseClient } from '@domain/simulator'
+import { createMqttClientService } from '@infrastructure/realtime/MqttClientService'
+import { createMqttTableStatusClient } from '@infrastructure/realtime/MqttTableStatusClient'
+import { communicationConfig } from '@shared/communication/config'
+import {
+  createUuidV7,
+  type MatchEventPublisher,
+  type MatchRestClient,
+  type MatchSseClient,
+} from '@domain/simulator'
 import type { StatsRepository } from '@domain/stats/StatsRepository'
 
 export interface KioskDependencies {
@@ -25,6 +33,28 @@ export function createKioskDependencies(): KioskDependencies {
     undefined,
     createSessionAuthenticatedFetch(platformStore),
   )
+  const venue = communicationConfig.useMocks ? undefined : communicationConfig.venue
+  // shortcut: the venue broker is chosen at build time, with no runtime fallback to SSE;
+  // add one if a kiosk must also work where no hub is installed.
+  const rest = communication.matches
+  // Live updates come from the venue broker; match details and timelines stay on REST.
+  const matches: MatchRestClient & MatchSseClient = venue
+    ? {
+      getCurrentMatch: (tableId) => rest.getCurrentMatch(tableId),
+      getMatch: (matchId) => rest.getMatch(matchId),
+      getMatchTimeline: (matchId) => rest.getMatchTimeline(matchId),
+      subscribe: createMqttTableStatusClient(
+        createMqttClientService(),
+        {
+          url: venue.mqttUrl,
+          clientId: `connected-games-kiosk-${createUuidV7()}`,
+          username: venue.username,
+          password: venue.password,
+        },
+        venue.venueId,
+      ).subscribe,
+    }
+    : rest
 
   return {
     storage: createKeyValueStoreUseCases(platformStore),
@@ -33,7 +63,7 @@ export function createKioskDependencies(): KioskDependencies {
       'PARTITA_QUERY_CACHE_KIOSK_V1',
     ),
     auth: createAuthDependencies(platformStore),
-    matches: communication.matches,
+    matches,
     matchEvents: communication.matchEvents,
     stats: communication.stats,
   }
