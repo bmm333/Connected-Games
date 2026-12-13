@@ -30,6 +30,12 @@ struct Login {
     std::string password;
 };
 
+struct Presence {
+    std::string topic;
+    std::string online;
+    std::string offline;
+};
+
 struct MqttSettings {
     std::string host;
     int port = 8883;
@@ -38,6 +44,7 @@ struct MqttSettings {
     // Empty only for the broker of the development machine.
     std::optional<TlsFiles> tls;
     std::optional<Login> login;
+    std::optional<Presence> presence = std::nullopt;
 };
 
 struct Incoming {
@@ -69,6 +76,7 @@ private:
     bool send(const std::string& topic, const std::string& payload, bool retained);
 
     std::string subscription_;
+    std::optional<Presence> presence_;
     Bell& bell_;
     std::atomic<bool> connected_ = false;
     std::atomic<int> connections_ = 0;

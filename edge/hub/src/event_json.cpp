@@ -326,4 +326,12 @@ std::string commandTopicOf(const VenueId& venue, const TableId& table) {
     return "venues/" + venue.value + "/tables/" + table.value + "/commands";
 }
 
+std::string presenceTopicOf(const VenueId& venue) {
+    return "venues/" + venue.value + "/hub/presence";
+}
+
+std::string presenceJson(bool online) {
+    return json{{"online", online}}.dump();
+}
+
 }

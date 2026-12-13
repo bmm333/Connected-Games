@@ -22,7 +22,7 @@ void require(int result, const std::string& what) {
     }
 }
 }
-MqttTransport::MqttTransport(const MqttSettings& settings,Bell& bell) : subscription_(settings.subscription),bell_(bell),client_(nullptr,mosquitto_destroy){
+MqttTransport::MqttTransport(const MqttSettings& settings,Bell& bell) : subscription_(settings.subscription),presence_(settings.presence),bell_(bell),client_(nullptr,mosquitto_destroy){
     //OpenSSL wr to socket with write(). if broker closes it halfway sgpipe kill hub.
     std::signal(SIGPIPE,SIG_IGN);
     mosquitto_lib_init();
@@ -40,12 +40,18 @@ MqttTransport::MqttTransport(const MqttSettings& settings,Bell& bell) : subscrip
     if(settings.login){
         require(mosquitto_username_pw_set(client_.get(),settings.login->username.c_str(),settings.login->password.c_str()),"login");
     }
+    if(presence_){
+        require(mosquitto_will_set(client_.get(),presence_->topic.c_str(),static_cast<int>(presence_->offline.size()),presence_->offline.data(),AT_LEAST_ONCE,true),"last will");
+    }
     //hub thread pub while net thread rd. 
     require(mosquitto_threaded_set(client_.get(),true),"threads");
     //our own thread, not mosquitto lop start.
     network_=std::thread(&MqttTransport::network,this,settings.host,settings.port);
     }
 MqttTransport::~MqttTransport() {
+    if(presence_){
+        send(presence_->topic,presence_->offline,true);
+    }
     {
         const std::lock_guard lock(mutex_);
         stopping_ = true;
@@ -112,6 +118,9 @@ void MqttTransport::onConnect(mosquitto* client, void* self, int result) {
     auto& transport = *static_cast<MqttTransport*>(self);
     // At every connection, is  harmless if the broker kept the session, needed if it did not.
     mosquitto_subscribe(client, nullptr, transport.subscription_.c_str(), AT_LEAST_ONCE);
+    if(transport.presence_){
+        transport.retain(transport.presence_->topic,transport.presence_->online);
+    }
     transport.connected_ = true;
     ++transport.connections_;
     transport.bell_.ring();

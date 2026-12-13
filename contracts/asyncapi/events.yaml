@@ -85,6 +85,22 @@ channels:
     messages:
       tableStatus:
         $ref: '#/components/messages/TableStatus'
+  hubPresence:
+    address: 'venues/{venueId}/hub/presence'
+    description: |
+      Venue broker only. Whether the hub of the venue is alive, retained. The hub says `online: true` at every
+      connection and sets `online: false` as its last will, which the broker publishes when the connection dies
+      without a clean disconnect (crash, power cut). On a normal stop the hub says `online: false` itself.
+      A screen that needs the hub (the console sending commands) should wait for `online: true`: a command sent
+      while the hub is down is kept by the broker and applied when it comes back.
+    servers:
+      - $ref: '#/servers/hub'
+    parameters:
+      venueId:
+        description: Locale
+    messages:
+      hubPresence:
+        $ref: '#/components/messages/HubPresence'
 
 operations:
   sendMatchEvent:
@@ -156,6 +172,17 @@ operations:
       mqtt:
         qos: 1
         retain: true
+  publishHubPresence:
+    action: send
+    summary: Hub says that it is alive, and the broker says that it is not when the hub dies
+    channel:
+      $ref: '#/channels/hubPresence'
+    messages:
+      - $ref: '#/channels/hubPresence/messages/hubPresence'
+    bindings:
+      mqtt:
+        qos: 1
+        retain: true
 
 components:
   messages:
@@ -201,3 +228,9 @@ components:
       contentType: application/json
       payload:
         $ref: '../schemas/table-status.schema.json'
+    HubPresence:
+      name: HubPresence
+      title: Hub Presence
+      contentType: application/json
+      payload:
+        $ref: '../schemas/hub-presence.schema.json'

@@ -21,4 +21,6 @@ bool isUuid(const std::string& value);
 
 std::string toJson(const Command& command);
 std::string commandTopicOf(const VenueId& venue,const TableId& table);
+std::string presenceTopicOf(const VenueId& venue);
+std::string presenceJson(bool online);
 }

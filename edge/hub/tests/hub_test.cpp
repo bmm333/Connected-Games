@@ -131,6 +131,53 @@ TEST_F(HubTest, AGoalReachesTheScreenAndTheCloud) {
     EXPECT_EQ(goal.at("matchId"), kiosk.last().at("id"));
 }
 
+bool says(Device& screen, bool online, std::chrono::seconds limit = 20s) {
+    const auto deadline = Steady::now() + limit;
+    auto now = [&] {
+        const json last = screen.last();
+        return last.is_object() && last.at("online") == online;
+    };
+    while (!now() && Steady::now() < deadline) {
+        std::this_thread::sleep_for(50ms);
+    }
+    return now();
+}
+
+TEST_F(HubTest, OnlyTheHubSaysIfItIsAliveAndTheScreensHearIt) {
+    const std::string presence = "venues/" + venue + "/hub/presence";
+    Device console(local.port, "console", presence, "console");
+    Device kiosk(local.port, "kiosk", presence, "kiosk");
+    Device sensor(local.port, "sensor", presence, "sensor");
+    {
+        hub::Hub app(settings());
+        ASSERT_TRUE(run(app, [&] { return says(kiosk, true, 0s) && says(console, true, 0s); }));
+
+        console.publish(presence, R"({"online":false})", true);
+        idle(app);
+
+        EXPECT_TRUE(says(kiosk, true, 0s));
+        EXPECT_TRUE(sensor.received().empty());
+        Device latecomer(local.port, "latecomer", presence, "kiosk");
+        EXPECT_TRUE(says(latecomer, true));
+    }
+
+    EXPECT_TRUE(says(kiosk, false));
+}
+
+TEST_F(HubTest, AnOldAclCostsThePresenceNotTheHub) {
+    hub::MqttSettings forbidden = settings().local;
+    forbidden.presence = hub::Presence{"venues/" + venue + "/somewhere/else", "{}", "{}"};
+    hub::Bell bell;
+
+    hub::MqttTransport transport(forbidden, bell);
+    const auto deadline = Steady::now() + 20s;
+    while (!transport.connected() && Steady::now() < deadline) {
+        bell.wait(100ms);
+    }
+
+    EXPECT_TRUE(transport.connected());
+}
+
 TEST_F(HubTest, TheAnswersOfTheCloudEmptyTheOutbox) {
     Device server(cloud.port, "server", events);
     Device console(local.port, "console", "", "console");
