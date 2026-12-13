@@ -11,7 +11,7 @@ describe('ConsoleShellLayout', () => {
       session: {
         user: { id: 'operator-1', name: 'Operator', email: 'operator@example.com' },
         role: 'venue_manager',
-        permissions: ['overview:view', 'tables:read'],
+        permissions: ['overview:view', 'tables:read', 'tournaments:write'],
         token: { accessToken: 'token' },
         expiresAt: '2027-01-01T00:00:00.000Z',
       },
@@ -19,7 +19,7 @@ describe('ConsoleShellLayout', () => {
       isAuthenticated: true,
       login: vi.fn(),
       logout: vi.fn(),
-      canAccess: (permission) => permission !== 'devices:read',
+      canAccess: (permission) => auth.session?.permissions.includes(permission) ?? false,
     }
 
     render(
@@ -38,6 +38,10 @@ describe('ConsoleShellLayout', () => {
 
     await waitFor(() => expect(screen.getAllByText('Local Overview')).not.toHaveLength(0))
     expect(screen.getAllByText('Tables')).not.toHaveLength(0)
+    expect(screen.getAllByText('Tipi di gioco')).not.toHaveLength(0)
+    expect(screen.getAllByText('Locali')).not.toHaveLength(0)
+    expect(screen.getAllByText('Profilo utente')).not.toHaveLength(0)
+    expect(screen.getAllByText('Tornei')).not.toHaveLength(0)
     expect(screen.queryByText('Devices')).not.toBeInTheDocument()
   })
 })

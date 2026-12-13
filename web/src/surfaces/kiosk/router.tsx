@@ -8,7 +8,9 @@ import { StatisticsHistoryView } from './views/StatisticsHistoryView'
 import { AppShell } from '@ui'
 import type { MatchEventPublisher, MatchRestClient, MatchSseClient } from '@domain/simulator'
 import type { StatsRepository } from '@domain/stats/StatsRepository'
+import type { TournamentRepository } from '@domain/tournament/TournamentRepository'
 import type { KeyValueStoreUseCases } from '@use-cases/storage/CreateKeyValueStoreUseCases'
+import { TournamentsStandingsView } from './views/TournamentsStandingsView'
 
 /**
  * Dedicated, lightweight router for the Kiosk/Totem surface.
@@ -17,11 +19,13 @@ export function KioskRouter({
   matches,
   matchEvents,
   stats,
+  tournaments,
   storage,
 }: {
   matches: MatchRestClient & MatchSseClient
   matchEvents: MatchEventPublisher
   stats: StatsRepository
+  tournaments: TournamentRepository
   storage: KeyValueStoreUseCases
 }) {
   return (
@@ -32,6 +36,15 @@ export function KioskRouter({
           <Route path="/attract" element={<AttractView />} />
           <Route path="/queue" element={<QueueView />} />
           <Route path="/leaderboard" element={<LeaderboardView stats={stats} />} />
+          <Route
+            path="/tournaments"
+            element={
+              <TournamentsStandingsView
+                tournaments={tournaments}
+                matchEvents={matchEvents}
+              />
+            }
+          />
           <Route
             path="/statistics"
             element={

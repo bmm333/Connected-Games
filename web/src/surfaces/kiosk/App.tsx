@@ -17,6 +17,7 @@ export function App() {
           matches={dependencies.matches}
           matchEvents={dependencies.matchEvents}
           stats={dependencies.stats}
+          tournaments={dependencies.tournaments}
           storage={dependencies.storage}
         />
       </ThemeProvider>

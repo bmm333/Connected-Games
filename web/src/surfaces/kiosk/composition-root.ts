@@ -17,6 +17,7 @@ import {
   type MatchSseClient,
 } from '@domain/simulator'
 import type { StatsRepository } from '@domain/stats/StatsRepository'
+import type { TournamentRepository } from '@domain/tournament/TournamentRepository'
 
 export interface KioskDependencies {
   storage: KeyValueStoreUseCases
@@ -25,6 +26,7 @@ export interface KioskDependencies {
   matches: MatchRestClient & MatchSseClient
   matchEvents: MatchEventPublisher
   stats: StatsRepository
+  tournaments: TournamentRepository
 }
 
 export function createKioskDependencies(): KioskDependencies {
@@ -66,5 +68,6 @@ export function createKioskDependencies(): KioskDependencies {
     matches,
     matchEvents: communication.matchEvents,
     stats: communication.stats,
+    tournaments: communication.tournaments,
   }
 }
