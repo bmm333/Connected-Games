@@ -28,6 +28,8 @@ export const communicationRoutes = {
   mqttHubAck: (venueId: string) =>
     `venues/${encodeURIComponent(venueId)}/hub/ack`,
   mqttMatchCompleted: 'platform/matches/completed',
+  mqttTableCommands: (venueId: string, tableId: string) =>
+    `venues/${encodeURIComponent(venueId)}/tables/${encodeURIComponent(tableId)}/commands`,
   mqttTableStatus: (venueId: string, tableId: string) =>
     `venues/${encodeURIComponent(venueId)}/tables/${encodeURIComponent(tableId)}/status`,
 } as const

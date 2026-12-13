@@ -20,7 +20,15 @@ import { createMatchSimulatorUseCase } from '@use-cases/simulator/MatchSimulator
 import { createCommunicationServices } from '@infrastructure/communication/createCommunicationServices'
 import { createAuthenticatedFetch } from '@infrastructure/api/AuthenticatedFetch'
 import type { SimulatorCatalogRepository } from '@domain/catalog/CatalogRepository'
-import type { MatchRestClient } from '@domain/simulator'
+import { createUuidV7, type MatchRestClient, type MatchSseClient } from '@domain/simulator'
+import { createMqttClientService } from '@infrastructure/realtime/MqttClientService'
+import { createMqttTableCommandPublisher } from '@infrastructure/realtime/MqttTableCommandPublisher'
+import { createMqttTableStatusClient } from '@infrastructure/realtime/MqttTableStatusClient'
+import { communicationConfig } from '@shared/communication/config'
+import {
+  createTableCommandUseCase,
+  type TableCommandUseCase,
+} from '@use-cases/simulator/TableCommandUseCase'
 import type { StatsRepository } from '@domain/stats/StatsRepository'
 import type { TournamentRepository } from '@domain/tournament/TournamentRepository'
 
@@ -43,6 +51,30 @@ export interface ConsoleDependencies {
     getCurrentSession: () => Promise<UserSession | undefined>
   }
   identityDevices: ReturnType<typeof createIdentityDeviceRepository>
+  // Present only when the console is configured for the venue broker (VITE_VENUE_*)
+  venueCommands?: {
+    readonly venueId: string
+    readonly commands: TableCommandUseCase
+    readonly status: MatchSseClient
+  }
+}
+
+function createVenueCommands(): ConsoleDependencies['venueCommands'] {
+  const venue = communicationConfig.useMocks ? undefined : communicationConfig.venue
+  if (!venue) return undefined
+  // One connection as the console user: it writes the commands and reads the status
+  const mqtt = createMqttClientService()
+  const connection = {
+    url: venue.mqttUrl,
+    clientId: `connected-games-console-${createUuidV7()}`,
+    username: venue.username,
+    password: venue.password,
+  }
+  return {
+    venueId: venue.venueId,
+    commands: createTableCommandUseCase(createMqttTableCommandPublisher(mqtt, connection)),
+    status: createMqttTableStatusClient(mqtt, connection, venue.venueId),
+  }
 }
 
 export function createConsoleDependencies(): ConsoleDependencies {
@@ -100,5 +132,6 @@ export function createConsoleDependencies(): ConsoleDependencies {
       getCurrentSession: () => consoleAuthRepository.getCurrentSession(),
     },
     identityDevices,
+    venueCommands: createVenueCommands(),
   }
 }
