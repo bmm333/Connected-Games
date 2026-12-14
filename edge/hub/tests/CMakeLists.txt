@@ -21,7 +21,7 @@ gtest_discover_tests(edge_hub_tests)
 find_package(unofficial-mosquitto CONFIG REQUIRED)
 
 # These start a real broker with Docker.
-add_executable(edge_hub_mqtt_tests mqtt_test.cpp hub_test.cpp)
+add_executable(edge_hub_mqtt_tests mqtt_test.cpp hub_test.cpp offline_test.cpp)
 target_link_libraries(edge_hub_mqtt_tests PRIVATE
     edge_hub
     unofficial::mosquitto::mosquitto
