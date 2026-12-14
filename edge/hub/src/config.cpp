@@ -82,6 +82,7 @@ HubSettings settingsFrom(const Lookup& lookup) {
     settings.local = localBrokerFrom(lookup);
     settings.local.clientId = "hub-local-" + settings.venue.value;
     settings.local.subscription = venue + "/tables/+/commands";
+    settings.local.presence=Presence{presenceTopicOf(settings.venue),presenceJson(true),presenceJson(false)};
 
     settings.cloud.host = required(lookup, "CG_CLOUD_HOST");
     settings.cloud.port = portOf(lookup, "CG_CLOUD_PORT", 8883);

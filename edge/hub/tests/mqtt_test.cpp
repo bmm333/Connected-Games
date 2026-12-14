@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <csignal>
+#include <sys/wait.h>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -26,6 +27,7 @@
 #include "cg/hub/sqlite_outbox.hpp"
 #include "broker.hpp"
 #include "hub_fixtures.hpp"
+#include "venue.hpp"
 
 namespace cg::test {
 namespace {
@@ -345,6 +347,110 @@ TEST_F(MqttTest, CountsEveryTimeTheBrokerAcceptsIt) {
 
     ASSERT_TRUE(waitConnected(transport));
     EXPECT_EQ(transport.connections(), 2);
+}
+
+struct PresenceTest : MqttTest {
+    std::string presenceTopic() const { return "venues/" + REF.venue.value + "/hub/presence"; }
+    std::string anyPresence() const { return "venues/+/hub/presence"; }
+
+    hub::MqttSettings alive() {
+        hub::MqttSettings alive = settings();
+        alive.presence = hub::Presence{presenceTopic(), hub::presenceJson(true), hub::presenceJson(false)};
+        return alive;
+    }
+
+    static bool says(Device& screen, bool online, std::chrono::seconds limit = 20s) {
+        const auto deadline = Steady::now() + limit;
+        auto now = [&] {
+            const json last = screen.last();
+            return last.is_object() && last.at("online") == online;
+        };
+        while (!now() && Steady::now() < deadline) {
+            std::this_thread::sleep_for(50ms);
+        }
+        return now();
+    }
+};
+
+TEST_F(PresenceTest, TheHubSaysItIsAliveAndAScreenThatComesLaterStillKnows) {
+    broker.start();
+    hub::MqttTransport transport(alive(), bell);
+    Device early(broker.port, "early", anyPresence());
+    ASSERT_TRUE(says(early, true));
+
+    Device late(broker.port, "late", anyPresence());
+
+    ASSERT_TRUE(says(late, true));
+    ASSERT_EQ(late.received().size(), 1u);
+    EXPECT_EQ(late.received()[0].topic, presenceTopic());
+    EXPECT_TRUE(late.received()[0].retained);
+}
+
+TEST_F(PresenceTest, ACleanStopSaysOffline) {
+    broker.start();
+    Device screen(broker.port, "screen", anyPresence());
+    {
+        hub::MqttTransport transport(alive(), bell);
+        ASSERT_TRUE(says(screen, true));
+    }
+
+    EXPECT_TRUE(says(screen, false));
+    Device late(broker.port, "late", anyPresence());
+    EXPECT_TRUE(says(late, false));
+}
+
+TEST_F(PresenceTest, ADeadHubIsAnnouncedOfflineByTheBroker) {
+    broker.start();
+    const pid_t child = ::fork();
+    ASSERT_GE(child, 0);
+    if (child == 0) {
+        try {
+            hub::Bell quiet;
+            hub::MqttTransport dying(alive(), quiet);
+            for (;;) {
+                ::pause();
+            }
+        } catch (...) {
+            ::_exit(2);
+        }
+    }
+    Device screen(broker.port, "screen", anyPresence());
+    ASSERT_TRUE(says(screen, true));
+
+    ::kill(child, SIGKILL);
+    int status = 0;
+    ASSERT_EQ(::waitpid(child, &status, 0), child);
+    ASSERT_TRUE(WIFSIGNALED(status));
+
+    EXPECT_TRUE(says(screen, false));
+    Device late(broker.port, "late", anyPresence());
+    EXPECT_TRUE(says(late, false));
+}
+
+TEST_F(PresenceTest, AHubThatComesBackSaysItAgain) {
+    broker.start();
+    hub::MqttTransport transport(alive(), bell);
+    ASSERT_TRUE(waitConnected(transport));
+    ASSERT_EQ(transport.connections(), 1);
+
+    broker.recreate();
+
+    Device screen(broker.port, "screen", anyPresence());
+    EXPECT_TRUE(says(screen, true, 40s));
+    EXPECT_EQ(transport.connections(), 2);
+}
+
+TEST_F(PresenceTest, ATransportWithoutPresenceStaysSilent) {
+    broker.start();
+    Device screen(broker.port, "screen", anyPresence());
+    {
+        hub::MqttTransport transport(settings(), bell);
+        ASSERT_TRUE(waitConnected(transport));
+        std::this_thread::sleep_for(500ms);
+    }
+    std::this_thread::sleep_for(500ms);
+
+    EXPECT_TRUE(screen.received().empty());
 }
 
 class Certificates {

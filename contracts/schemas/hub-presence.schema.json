@@ -1,0 +1,11 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "HubPresence",
+    "description": "Whether the hub of a venue is alive. Retained, so a screen knows it as soon as it subscribes.",
+    "type": "object",
+    "required": ["online"],
+    "properties": {
+        "online": {"type": "boolean"}
+    },
+    "additionalProperties": false
+}

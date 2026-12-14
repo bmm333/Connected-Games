@@ -253,6 +253,20 @@ TEST(TableStatusJson, HasTheFieldsOfTheRestMatch) {
     EXPECT_EQ(json::parse(document), expected);
 }
 
+TEST(PresenceJson, FollowsTheContract) {
+    EXPECT_NO_THROW(validate("hub-presence.schema.json", hub::presenceJson(true)));
+    EXPECT_NO_THROW(validate("hub-presence.schema.json", hub::presenceJson(false)));
+    EXPECT_EQ(json::parse(hub::presenceJson(true)), (json{{"online", true}}));
+    EXPECT_EQ(json::parse(hub::presenceJson(false)), (json{{"online", false}}));
+    EXPECT_ANY_THROW(validate("hub-presence.schema.json", "{}"));
+    EXPECT_ANY_THROW(validate("hub-presence.schema.json", R"({"online":"yes"})"));
+    EXPECT_ANY_THROW(validate("hub-presence.schema.json", R"({"online":true,"since":"now"})"));
+}
+
+TEST(PresenceJson, LivesNextToTheStatusOfTheVenue) {
+    EXPECT_EQ(hub::presenceTopicOf(REF.venue), "venues/" + REF.venue.value + "/hub/presence");
+}
+
 TEST(TableStatusJson, AFinishedMatchSaysWhoWonAndWhen) {
     TableState state = playing();
     state.status = MatchStatus::Completed;

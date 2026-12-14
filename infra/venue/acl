@@ -1,13 +1,16 @@
 user hub
 topic read venues/+/tables/+/commands
 topic write venues/+/tables/+/status
+topic write venues/+/hub/presence
 
 user console
 topic write venues/+/tables/+/commands
 topic read venues/+/tables/+/status
+topic read venues/+/hub/presence
 
 user sensor
 topic write venues/+/tables/+/commands
 
 user kiosk
 topic read venues/+/tables/+/status
+topic read venues/+/hub/presence

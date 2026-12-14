@@ -132,6 +132,27 @@ TEST(Config, PlainTextOnlyWhenAskedForInWords) {
     EXPECT_FALSE(read(with(values, "CG_CLOUD_PLAINTEXT", "yes")).cloud.tls.has_value());
 }
 
+TEST(Config, TheHubAnnouncesItselfOnTheVenueBrokerOnly) {
+    const hub::HubSettings settings = read(minimal());
+
+    ASSERT_TRUE(settings.local.presence.has_value());
+    EXPECT_EQ(settings.local.presence->topic, "venues/" + REF.venue.value + "/hub/presence");
+    EXPECT_EQ(settings.local.presence->online, R"({"online":true})");
+    EXPECT_EQ(settings.local.presence->offline, R"({"online":false})");
+    EXPECT_FALSE(settings.cloud.presence.has_value());
+}
+
+TEST(Config, AProgramThatOnlyTalksToTheVenueBrokerIsNotTheHub) {
+    const Values values = minimal();
+
+    const hub::MqttSettings broker = hub::localBrokerFrom([&](const std::string& name) {
+        const auto found = values.find(name);
+        return found == values.end() ? std::string() : found->second;
+    });
+
+    EXPECT_FALSE(broker.presence.has_value());
+}
+
 TEST(Config, ALoginIsAUserAndAPassword) {
     EXPECT_THROW(read(with(minimal(), "CG_LOCAL_USER", "hub")), std::invalid_argument);
     EXPECT_THROW(read(with(minimal(), "CG_LOCAL_PASSWORD", "secret")), std::invalid_argument);
