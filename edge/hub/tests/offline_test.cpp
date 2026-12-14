@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -32,6 +33,22 @@ using Steady = std::chrono::steady_clock;
 
 const std::vector<int> IN_ORDER_1_TO_5{1, 2, 3, 4, 5};
 
+// Docker Desktop (Windows, macOS) runs the containers in a virtual machine: "--network host" is the network of
+// the machine, not the one of the computer, and the proxy cannot reach the broker on 127.0.0.1.
+bool dockerDesktop() {
+    std::FILE* pipe = ::popen("docker info --format '{{.OperatingSystem}}' 2>/dev/null", "r");
+    if (pipe == nullptr) {
+        return false;
+    }
+    std::string answer;
+    char chunk[128];
+    while (std::fgets(chunk, sizeof chunk, pipe) != nullptr) {
+        answer += chunk;
+    }
+    ::pclose(pipe);
+    return answer.find("Docker Desktop") != std::string::npos;
+}
+
 // The hub talks to the cloud through Toxiproxy and a test breaks the link in the way it wants.
 // What the cloud does is what the match service does: it answers every copy of an event, also a copy it has already seen.
 struct OfflineTest : ::testing::Test {
@@ -44,6 +61,9 @@ struct OfflineTest : ::testing::Test {
     std::size_t answered = 0;
 
     void SetUp() override {
+        if (dockerDesktop()) {
+            GTEST_SKIP() << "Toxiproxy needs the host network of Docker, which Docker Desktop does not have";
+        }
         cloud.start();
         proxy.emplace(cloud.port);
         server.emplace(cloud.port, "server", "venues/+/tables/+/matches/+/events");

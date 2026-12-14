@@ -35,19 +35,20 @@ public:
         // and test reaches proxy there too
         docker("run -d --name " + name_ + " --network host ghcr.io/shopify/toxiproxy:2.12.0 -host=127.0.0.1 -port=" +
                std::to_string(api_));
-        waitForApi();
-        call("POST", "/proxies",
-             {{"name", PROXY},
-              {"listen", "127.0.0.1:" + std::to_string(port)},
-              {"upstream", "127.0.0.1:" + std::to_string(brokerPort)},
-              {"enabled", true}});
+        try {
+            waitForApi();
+            call("POST", "/proxies",
+                 {{"name", PROXY},
+                  {"listen", "127.0.0.1:" + std::to_string(port)},
+                  {"upstream", "127.0.0.1:" + std::to_string(brokerPort)},
+                  {"enabled", true}});
+        } catch (...) {
+            removeContainer();
+            throw;
+        }
     }
     // destructor of a test must not throw: no docker() here, which does.
-    ~Toxiproxy() {
-        // The result is read and dropped: -Werror refuses a system() whose result is ignored (in the Release builds).
-        const int removed = std::system(("docker rm -f " + name_ + " > /dev/null 2>&1").c_str());
-        static_cast<void>(removed);
-    }
+    ~Toxiproxy() { removeContainer(); }
     Toxiproxy(const Toxiproxy&) = delete;
     Toxiproxy& operator = (const Toxiproxy&)=delete;
     //link is gone open conn are clsoed and new ones are refused.
@@ -68,6 +69,12 @@ public:
     }
 private:
     static constexpr const char* PROXY = "cloud";
+
+    void removeContainer() const {
+        // The result is read and dropped: -Werror refuses a system() whose result is ignored (in the Release builds).
+        const int removed = std::system(("docker rm -f " + name_ + " > /dev/null 2>&1").c_str());
+        static_cast<void>(removed);
+    }
 
     std::string toxics() const { return std::string("/proxies/") + PROXY + "/toxics"; }
     int request(const std::string& method, const std::string& path, const nlohmann::json& body) const {
