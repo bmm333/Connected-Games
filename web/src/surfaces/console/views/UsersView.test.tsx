@@ -58,6 +58,22 @@ describe('UsersView', () => {
     expect(screen.getByText('giulia@example.com')).toBeInTheDocument()
     expect(screen.getByText('player-1')).toBeInTheDocument()
     expect(screen.getByText('organization-1')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Permessi' }))
+      .toHaveTextContent('Vedere panoramica, statistiche e simulatore')
+  })
+
+  it('tells a user without permissions to ask for a role', async () => {
+    mocks.getCurrentSession.mockResolvedValue({
+      user: { id: 'user-2', name: 'Mario Neri', email: 'mario@example.com' },
+      role: 'player',
+      permissions: [],
+      token: { accessToken: 'access-token' },
+      expiresAt: '2027-01-01T00:00:00.000Z',
+    })
+
+    renderView()
+
+    expect(await screen.findByText(/Nessun permesso/)).toBeInTheDocument()
   })
 
   it('shows an explicit empty state when no current user is available', async () => {

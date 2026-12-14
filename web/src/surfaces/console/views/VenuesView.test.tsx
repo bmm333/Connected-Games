@@ -8,6 +8,8 @@ import { VenuesView } from './VenuesView'
 const mocks = vi.hoisted(() => ({
   listVenues: vi.fn(),
   getVenue: vi.fn(),
+  listTables: vi.fn(),
+  listGameTypes: vi.fn(),
 }))
 
 vi.mock('../dependencies', () => ({
@@ -15,6 +17,8 @@ vi.mock('../dependencies', () => ({
     catalog: {
       listVenues: mocks.listVenues,
       getVenue: mocks.getVenue,
+      listTables: mocks.listTables,
+      listGameTypes: mocks.listGameTypes,
     },
   }),
 }))
@@ -49,6 +53,37 @@ describe('VenuesView', () => {
       address: 'Via Roma 1',
       organizationId: 'organization-1',
     }))
+    mocks.listTables.mockResolvedValue([])
+    mocks.listGameTypes.mockResolvedValue([
+      { id: 'foosball', name: 'Calcio balilla', mode: 'TEAM', participantsPerSide: 2, pointsToWin: 10 },
+    ])
+  })
+
+  it('lists the tables of the selected venue with game type and status', async () => {
+    mocks.listTables.mockResolvedValue([
+      { id: 't1', venueId: 'venue-1', name: 'Tavolo 1', code: 'MI-01', gameTypeId: 'foosball', status: 'FREE' },
+      { id: 't2', venueId: 'venue-1', name: 'Tavolo 2', code: 'MI-02', gameTypeId: 'foosball', status: 'OCCUPIED' },
+    ])
+
+    renderView()
+
+    expect(await screen.findByText('Tavolo 2')).toBeInTheDocument()
+    expect(screen.getByText('2 tavoli · 1 liberi')).toBeInTheDocument()
+    expect(screen.getByText('Occupato')).toBeInTheDocument()
+    expect(await screen.findAllByText(/Calcio balilla/)).toHaveLength(2)
+    expect(mocks.listTables).toHaveBeenCalledWith('venue-1')
+  })
+
+  it('filters the venue list by name or city', async () => {
+    renderView()
+
+    fireEvent.change(await screen.findByLabelText('Cerca locale'), { target: { value: 'roma' } })
+
+    expect(screen.queryByRole('button', { name: /Locale Uno/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Locale Due/ })).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Cerca locale'), { target: { value: 'napoli' } })
+    expect(screen.getByText('Nessun locale corrisponde alla ricerca.')).toBeInTheDocument()
   })
 
   it('loads venue details from Catalog and lets the user select another venue', async () => {

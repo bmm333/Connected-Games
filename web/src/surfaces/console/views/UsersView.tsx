@@ -2,6 +2,16 @@ import { useQuery } from '@tanstack/react-query'
 import { Button, Card } from '@ui'
 import { useConsoleDependencies } from '../dependencies'
 import { AdminSectionShell } from './AdminSectionShell'
+import type { Permission } from '@domain/console/auth/Role'
+
+const PERMISSION_LABELS: Record<Permission, string> = {
+  'overview:view': 'Vedere panoramica, statistiche e simulatore',
+  'tables:read': 'Consultare tavoli, locali, tipi di gioco e partite live',
+  'tables:write': 'Inviare comandi ai tavoli',
+  'tournaments:write': 'Gestire i tornei',
+  'devices:read': 'Consultare i dispositivi',
+  'devices:write': 'Associare nuovi dispositivi',
+}
 
 export function UsersView() {
   const { consoleAuth } = useConsoleDependencies()
@@ -57,6 +67,18 @@ export function UsersView() {
               </div>
             )}
           </dl>
+          <h3 className="mt-5 text-sm font-semibold">Cosa puoi fare in Console</h3>
+          {currentUserQuery.data.permissions.length === 0 ? (
+            <p className="mt-2 text-sm text-[var(--cg-color-label-secondary)]">
+              Nessun permesso: chiedi a un amministratore di assegnarti un ruolo.
+            </p>
+          ) : (
+            <ul aria-label="Permessi" className="mt-2 space-y-1 text-sm">
+              {currentUserQuery.data.permissions.map((permission) => (
+                <li key={permission}>{PERMISSION_LABELS[permission]}</li>
+              ))}
+            </ul>
+          )}
         </Card>
       )}
     </AdminSectionShell>

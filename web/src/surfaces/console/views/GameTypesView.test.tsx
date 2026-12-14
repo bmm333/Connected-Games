@@ -7,11 +7,17 @@ import { GameTypesView } from './GameTypesView'
 
 const mocks = vi.hoisted(() => ({
   listGameTypes: vi.fn(),
+  listVenues: vi.fn(),
+  listTables: vi.fn(),
 }))
 
 vi.mock('../dependencies', () => ({
   useConsoleDependencies: () => ({
-    catalog: { listGameTypes: mocks.listGameTypes },
+    catalog: {
+      listGameTypes: mocks.listGameTypes,
+      listVenues: mocks.listVenues,
+      listTables: mocks.listTables,
+    },
   }),
 }))
 
@@ -33,6 +39,27 @@ function renderView() {
 describe('GameTypesView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.listVenues.mockResolvedValue([])
+    mocks.listTables.mockResolvedValue([])
+  })
+
+  it('counts the tables and the venues where each game type is installed', async () => {
+    mocks.listGameTypes.mockResolvedValue([
+      { id: 'foosball', name: 'Calcio balilla', mode: 'TEAM', participantsPerSide: 2, pointsToWin: 10 },
+      { id: 'chess', name: 'Scacchi', mode: 'INDIVIDUAL', participantsPerSide: 1, pointsToWin: 1 },
+    ])
+    mocks.listVenues.mockResolvedValue([
+      { id: 'venue-1', name: 'Uno', city: 'Milano', type: 'PUBLIC' },
+      { id: 'venue-2', name: 'Due', city: 'Roma', type: 'PUBLIC' },
+    ])
+    mocks.listTables.mockImplementation(async (venueId: string) => [
+      { id: `${venueId}-t1`, venueId, name: 'T1', code: 'A1', gameTypeId: 'foosball', status: 'FREE' },
+    ])
+
+    renderView()
+
+    expect(await screen.findByText('2 in 2 locali')).toBeInTheDocument()
+    expect(screen.getByText('Nessuno')).toBeInTheDocument()
   })
 
   it('shows loading and then Catalog game type details', async () => {

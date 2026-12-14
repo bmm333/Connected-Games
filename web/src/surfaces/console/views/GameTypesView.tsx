@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card } from '@ui'
 import { useConsoleDependencies } from '../dependencies'
+import { useConsoleCatalogTables } from '../hooks/useConsoleCatalogTables'
 import { AdminSectionShell } from './AdminSectionShell'
 
 export function GameTypesView() {
@@ -9,11 +10,19 @@ export function GameTypesView() {
     queryKey: ['catalog', 'game-types'],
     queryFn: () => catalog.listGameTypes(),
   })
+  const tablesQuery = useConsoleCatalogTables()
+  const installedTables = (gameTypeId: string) => {
+    if (tablesQuery.isPending) return '…'
+    if (tablesQuery.isError) return '—'
+    const tables = tablesQuery.data.tables.filter(({ table }) => table.gameTypeId === gameTypeId)
+    const venues = new Set(tables.map(({ venue }) => venue.id)).size
+    return tables.length === 0 ? 'Nessuno' : `${tables.length} in ${venues} ${venues === 1 ? 'locale' : 'locali'}`
+  }
 
   return (
     <AdminSectionShell
       title="Tipi di gioco"
-      description="Consulta le tipologie e le regole disponibili nel Catalog."
+      description="Consulta le tipologie, le regole e dove sono installate."
     >
       {gameTypesQuery.isPending ? (
         <Card elevated><p role="status">Caricamento tipi di gioco…</p></Card>
@@ -44,6 +53,10 @@ export function GameTypesView() {
                   <div className="flex justify-between gap-3">
                     <dt>Punti per vincere</dt>
                     <dd>{gameType.pointsToWin}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt>Tavoli installati</dt>
+                    <dd>{installedTables(gameType.id)}</dd>
                   </div>
                 </dl>
               </Card>
