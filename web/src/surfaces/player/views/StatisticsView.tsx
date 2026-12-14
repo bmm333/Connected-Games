@@ -10,7 +10,7 @@ export function StatisticsView() {
   const [selectedMatchId, setSelectedMatchId] = useState('')
   const sessionQuery = useQuery({
     queryKey: ['auth', 'session'],
-    queryFn: () => dependencies.auth.getStoredSession(),
+    queryFn: async () => (await dependencies.auth.getStoredSession()) ?? null,
   })
 
   const participantId = sessionQuery.data?.playerId
@@ -39,7 +39,7 @@ export function StatisticsView() {
   })
   const matchResultQuery = useQuery({
     queryKey: ['stats', 'match', selectedMatchId],
-    queryFn: () => dependencies.stats.getMatchResult(selectedMatchId),
+    queryFn: async () => (await dependencies.stats.getMatchResult(selectedMatchId)) ?? null,
     enabled: Boolean(selectedMatchId),
   })
   const winRate = summary && summary.matches > 0

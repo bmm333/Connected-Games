@@ -11,7 +11,7 @@ export function LobbyView() {
 
   const sessionQuery = useQuery({
     queryKey: ['auth', 'session'],
-    queryFn: () => dependencies.auth.getStoredSession(),
+    queryFn: async () => (await dependencies.auth.getStoredSession()) ?? null,
   })
 
   const venuesQuery = useQuery({

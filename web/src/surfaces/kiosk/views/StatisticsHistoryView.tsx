@@ -231,7 +231,7 @@ export function StatisticsHistoryView({
   })
   const summary = useQuery({
     queryKey: venueId ? venueSummaryQueryKey(venueId) : ['stats', 'venue-summary', 'missing-venue'],
-    queryFn: () => stats.getVenueSummary(venueId),
+    queryFn: async () => (await stats.getVenueSummary(venueId)) ?? null,
     enabled: Boolean(venueId),
   })
   const history = useQuery({
@@ -284,9 +284,9 @@ export function StatisticsHistoryView({
   })
   const matchDetails = useQuery({
     queryKey: ['stats', 'match-result', expandedMatchId],
-    queryFn: () => expandedMatchId
-      ? stats.getMatchResult(expandedMatchId)
-      : Promise.resolve(undefined),
+    queryFn: async () => expandedMatchId
+      ? (await stats.getMatchResult(expandedMatchId)) ?? null
+      : null,
     enabled: Boolean(expandedMatchId) &&
       !(history.data ?? EMPTY_REPLAYS).some((replay) =>
         replay.match.matchId === expandedMatchId),
@@ -414,7 +414,7 @@ export function StatisticsHistoryView({
     leaderboard.data?.length
       ? leaderboard.data
       : participantLeaderboard.length ? participantLeaderboard : localLeaderboard
-  const summaryData: VenueStatsSummary | undefined = summary.data
+  const summaryData: VenueStatsSummary | undefined = summary.data ?? undefined
   const totals = summaryData ?? localTotals
   const isLive = networkOnline && mqttStatus === 'connected'
   const participantHistoryWarning = participantHistory.data?.warning

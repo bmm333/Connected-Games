@@ -21,7 +21,7 @@ export function StatisticsView() {
 
   const summaryQuery = useQuery({
     queryKey: ['stats', 'venue', selectedVenueIdForQuery],
-    queryFn: () => stats.getVenueSummary(selectedVenueIdForQuery!),
+    queryFn: async () => (await stats.getVenueSummary(selectedVenueIdForQuery!)) ?? null,
     enabled: Boolean(selectedVenueIdForQuery),
   })
 

@@ -25,7 +25,7 @@ export function MatchView() {
   const isMatchFinal = match?.status === 'COMPLETED' || match?.status === 'CANCELLED'
   const matchDetailQuery = useQuery({
     queryKey: ['match', 'detail', match?.id],
-    queryFn: async () => (await dependencies.matches.getMatch(match!.id)) ?? undefined,
+    queryFn: async () => (await dependencies.matches.getMatch(match!.id)) ?? null,
     enabled: Boolean(match?.id && isMatchFinal),
   })
   const timelineQuery = useQuery({
