@@ -21,7 +21,7 @@ cloud "AWS" as aws {
   database "PostgreSQL (RLS)" as pg
 }
 
-node "Venue hub\n(Raspberry Pi Zero W)" <<device>> as hub {
+node "Venue hub\n(Raspberry Pi Zero 2 W)" <<device>> as hub {
   component "Edge agent (C++)" as agent
   component "Mosquitto\n(broker locale)" as lbroker
   database "SQLite (outbox)" as sqlite
