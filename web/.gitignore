@@ -12,6 +12,9 @@ dist
 dev-dist
 dist-ssr
 coverage
+test-results
+playwright-report
+blob-report
 *.local
 
 # Editor directories and files

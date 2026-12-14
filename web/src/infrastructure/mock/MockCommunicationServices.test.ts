@@ -125,8 +125,28 @@ describe('communication service implementations', () => {
     expect(completedEventId).toBe(COMPLETED_EVENT_ID)
     expect(loaded).toContain('IN_PROGRESS')
     expect(loaded).toContain('COMPLETED')
+    expect(await services.stats.getVenueSummary(table.venueId)).toEqual({
+      venueId: table.venueId,
+      matches: 1,
+      totalPoints: 1,
+      averageDurationSeconds: 0,
+      lastMatchAt: '2026-11-25T18:00:00.000Z',
+      byGameType: [{
+        gameTypeId: table.gameTypeId,
+        matches: 1,
+        totalPoints: 1,
+        averageDurationSeconds: 0,
+      }],
+    })
     unsubscribeStream()
     await unsubscribeCompleted()
+  })
+
+  it('has no venue summary before a match is completed', async () => {
+    const services = createMockCommunicationServices()
+    const [venue] = await services.catalog.listVenues()
+
+    expect(await services.stats.getVenueSummary(venue.id)).toBeUndefined()
   })
 })
 

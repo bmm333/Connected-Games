@@ -286,8 +286,44 @@ function createMockMatchEvents(
   }
 }
 
-function createMockStats(): StatsRepository {
+// The venue summary is computed from the matches completed on the mock match service, so a match
+// played with the console simulator shows up in the statistics. The other reads stay empty.
+function createMockStats(
+  matches: ReturnType<typeof createMockMatchServices>,
+): StatsRepository {
+  const completed: MatchCompleted[] = []
+  matches.subscribeCompleted((match) => {
+    if (match.reason !== 'CANCELLED') completed.push(match)
+  })
+  const durationSeconds = (match: MatchCompleted) =>
+    Math.max(0, Math.round((Date.parse(match.endedAt) - Date.parse(match.startedAt)) / 1000))
+  const totalPoints = (match: MatchCompleted) =>
+    match.sides.reduce((sum, side) => sum + side.score, 0)
+  const summarize = (items: readonly MatchCompleted[]) => ({
+    matches: items.length,
+    totalPoints: items.reduce((sum, match) => sum + totalPoints(match), 0),
+    averageDurationSeconds: Math.round(
+      items.reduce((sum, match) => sum + durationSeconds(match), 0) / items.length,
+    ),
+  })
+
   return {
+    async getVenueSummary(venueId, params = {}) {
+      const items = completed.filter((match) =>
+        match.venueId === venueId &&
+        (!params.gameTypeId || match.gameTypeId === params.gameTypeId))
+      if (items.length === 0) return undefined
+      const gameTypeIds = [...new Set(items.map((match) => match.gameTypeId))]
+      return {
+        venueId,
+        ...summarize(items),
+        lastMatchAt: items.map((match) => match.endedAt).sort().at(-1),
+        byGameType: gameTypeIds.map((gameTypeId) => ({
+          gameTypeId,
+          ...summarize(items.filter((match) => match.gameTypeId === gameTypeId)),
+        })),
+      }
+    },
     async getLeaderboard() {
       return []
     },
@@ -298,9 +334,6 @@ function createMockStats(): StatsRepository {
       return []
     },
     async getMatchResult() {
-      return undefined
-    },
-    async getVenueSummary() {
       return undefined
     },
   }
@@ -654,7 +687,7 @@ export function createMockCommunicationServices(): CommunicationServices {
       },
     },
     matchEvents: createMockMatchEvents(matches),
-    stats: createMockStats(),
+    stats: createMockStats(matches),
     tournaments: createMockTournaments(),
   }
 }

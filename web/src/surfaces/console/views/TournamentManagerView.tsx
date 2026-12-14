@@ -33,7 +33,7 @@ export function TournamentManagerView() {
   const [manualResult, setManualResult] = useState({ redScore: '', blueScore: '' })
   const consoleSessionQuery = useQuery({
     queryKey: ['console-auth', 'session'],
-    queryFn: () => consoleAuth.getCurrentSession(),
+    queryFn: async () => (await consoleAuth.getCurrentSession()) ?? null,
   })
 
   const tournamentsQuery = useQuery({
@@ -45,7 +45,7 @@ export function TournamentManagerView() {
 
   const tournamentQuery = useQuery({
     queryKey: ['tournament', activeTournamentId],
-    queryFn: () => tournaments.getTournament(activeTournamentId),
+    queryFn: async () => (await tournaments.getTournament(activeTournamentId)) ?? null,
     enabled: Boolean(activeTournamentId),
   })
   const registrationsQuery = useQuery({
@@ -65,7 +65,7 @@ export function TournamentManagerView() {
   })
   const tournamentMatchQuery = useQuery({
     queryKey: ['tournament', activeTournamentId, 'match', selectedMatchId],
-    queryFn: () => tournaments.getMatch(activeTournamentId, selectedMatchId),
+    queryFn: async () => (await tournaments.getMatch(activeTournamentId, selectedMatchId)) ?? null,
     enabled: Boolean(activeTournamentId && selectedMatchId) && activePanel === 'matches',
   })
   const lifecycleMutation = useMutation({
@@ -409,7 +409,7 @@ function TournamentPanelContent({
   standingsQuery: UseQueryResult<readonly TournamentStanding[], Error>
   selectedMatchId: string
   onSelectMatch(matchId: string): void
-  tournamentMatchQuery: UseQueryResult<TournamentMatch | undefined, Error>
+  tournamentMatchQuery: UseQueryResult<TournamentMatch | null, Error>
   tournamentId: string
   tournamentStatus: Tournament['status']
   allowDraws: boolean
