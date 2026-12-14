@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '@ui'
@@ -376,4 +376,151 @@ describe('TournamentManagerView', () => {
       { redScore: 2, blueScore: 2 },
     ))
   })
+
+  it('creates a single elimination tournament with every optional field', async () => {
+    const tournaments = repository({
+      listTournaments: vi.fn().mockResolvedValue([]),
+      createTournament: vi.fn().mockResolvedValue({ id: 'cup' }),
+    })
+
+    renderView(tournaments)
+    fireEvent.click(await screen.findByRole('button', { name: 'Crea torneo' }))
+    fireEvent.change(await screen.findByLabelText('Organization ID'), {
+      target: { value: 'organization-1' },
+    })
+    fireEvent.change(screen.getByLabelText('Tipologia di gioco'), { target: { value: 'game-type-1' } })
+    fireEvent.change(screen.getByLabelText('Nome torneo'), { target: { value: 'Coppa' } })
+    fireEvent.change(screen.getByLabelText('Descrizione (opzionale)'), { target: { value: 'Serata' } })
+    fireEvent.change(screen.getByLabelText('Tabellone'), { target: { value: 'MANUAL' } })
+    fireEvent.click(screen.getByLabelText('Finale per il terzo posto'))
+    fireEvent.change(screen.getByLabelText('Partecipanti minimi'), { target: { value: '4' } })
+    fireEvent.change(screen.getByLabelText('Partecipanti massimi (opzionale)'), { target: { value: '16' } })
+    fireEvent.change(screen.getByLabelText('Inizio previsto (opzionale)'), {
+      target: { value: '2027-01-10T20:00' },
+    })
+    fireEvent.change(screen.getByLabelText('Chiusura iscrizioni (opzionale)'), {
+      target: { value: '2027-01-10T19:00' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Crea bozza' }))
+
+    await waitFor(() => expect(tournaments.createTournament).toHaveBeenCalledWith(
+      {
+        organizationId: 'organization-1',
+        gameTypeId: 'game-type-1',
+        name: 'Coppa',
+        description: 'Serata',
+        minParticipants: 4,
+        maxParticipants: 16,
+        startsAt: new Date('2027-01-10T20:00').toISOString(),
+        registrationClosesAt: new Date('2027-01-10T19:00').toISOString(),
+        format: { type: 'SINGLE_ELIMINATION', seeding: 'MANUAL', thirdPlaceMatch: true },
+      },
+      expect.any(String),
+    ))
+  })
+
+  it('does not create a tournament with fewer maximum than minimum participants', async () => {
+    const tournaments = repository({ listTournaments: vi.fn().mockResolvedValue([]) })
+
+    renderView(tournaments)
+    fireEvent.click(await screen.findByRole('button', { name: 'Crea torneo' }))
+    fireEvent.change(await screen.findByLabelText('Organization ID'), {
+      target: { value: 'organization-1' },
+    })
+    fireEvent.change(screen.getByLabelText('Tipologia di gioco'), { target: { value: 'game-type-1' } })
+    fireEvent.change(screen.getByLabelText('Nome torneo'), { target: { value: 'Coppa' } })
+    fireEvent.change(screen.getByLabelText('Partecipanti minimi'), { target: { value: '8' } })
+    fireEvent.change(screen.getByLabelText('Partecipanti massimi (opzionale)'), { target: { value: '4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Crea bozza' }))
+
+    expect(await screen.findByText('I partecipanti massimi non possono essere meno dei minimi.'))
+      .toBeInTheDocument()
+    expect(tournaments.createTournament).not.toHaveBeenCalled()
+  })
+
+  it('changes limits and dates of a tournament with open registrations', async () => {
+    const tournament = openTournament()
+    const tournaments = repository({
+      listTournaments: vi.fn().mockResolvedValue([tournament]),
+      getTournament: vi.fn().mockResolvedValue(tournament),
+      updateTournament: vi.fn().mockResolvedValue(tournament),
+    })
+
+    renderView(tournaments)
+    const form = await screen.findByRole('form', { name: 'Modifica torneo' })
+    fireEvent.change(within(form).getByLabelText('Partecipanti massimi'), { target: { value: '' } })
+    fireEvent.change(within(form).getByLabelText('Inizio previsto'), {
+      target: { value: '2027-02-01T21:00' },
+    })
+    fireEvent.click(within(form).getByRole('button', { name: 'Salva modifiche' }))
+
+    await waitFor(() => expect(tournaments.updateTournament).toHaveBeenCalledWith('open-cup', {
+      name: 'Coppa aperta',
+      description: null,
+      minParticipants: 2,
+      maxParticipants: null,
+      startsAt: new Date('2027-02-01T21:00').toISOString(),
+      registrationClosesAt: null,
+    }))
+  })
+
+  it('cancels a tournament only after the manager confirms', async () => {
+    const tournament = openTournament()
+    const tournaments = repository({
+      listTournaments: vi.fn().mockResolvedValue([tournament]),
+      getTournament: vi.fn().mockResolvedValue(tournament),
+      cancelTournament: vi.fn().mockResolvedValue({ ...tournament, status: 'CANCELLED' }),
+    })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+
+    renderView(tournaments)
+    const cancel = await screen.findByRole('button', { name: 'Annulla torneo' })
+    fireEvent.click(cancel)
+    expect(tournaments.cancelTournament).not.toHaveBeenCalled()
+
+    fireEvent.click(cancel)
+    await waitFor(() => expect(tournaments.cancelTournament).toHaveBeenCalledWith('open-cup'))
+    expect(confirm).toHaveBeenCalledTimes(2)
+    confirm.mockRestore()
+  })
 })
+
+function openTournament() {
+  return {
+    id: 'open-cup',
+    organizationId: 'organization-1',
+    gameTypeId: 'game-type-1',
+    name: 'Coppa aperta',
+    status: 'REGISTRATION_OPEN' as const,
+    format: { type: 'SINGLE_ELIMINATION' as const, seeding: 'RANDOM' as const, thirdPlaceMatch: false },
+    scoring: { win: 3, draw: 1, loss: 0, tiebreakers: [] },
+    participantKind: 'PLAYER' as const,
+    squadSize: 1,
+    minParticipants: 2,
+    maxParticipants: 8,
+    registeredCount: 0,
+    createdAt: '2026-12-01T10:00:00.000Z',
+  }
+}
+
+function repository(overrides: Partial<TournamentRepository>): TournamentRepository {
+  return {
+    listTournaments: vi.fn(),
+    getTournament: vi.fn(),
+    listRegistrations: vi.fn().mockResolvedValue([]),
+    listMatches: vi.fn().mockResolvedValue([]),
+    getMatch: vi.fn(),
+    getStandings: vi.fn().mockResolvedValue([]),
+    createTournament: vi.fn(),
+    updateTournament: vi.fn(),
+    deleteTournament: vi.fn(),
+    publishTournament: vi.fn(),
+    startTournament: vi.fn(),
+    cancelTournament: vi.fn(),
+    registerParticipant: vi.fn(),
+    updateRegistrationSeed: vi.fn(),
+    withdrawRegistration: vi.fn(),
+    setMatchResult: vi.fn(),
+    ...overrides,
+  }
+}

@@ -4,6 +4,7 @@ import { Button, Card, Input } from '@ui'
 import { createUuidV7 } from '@domain/simulator'
 import type { TournamentCreateRequest, TournamentRepository } from '@domain/tournament/TournamentRepository'
 import type { SimulatorCatalogRepository } from '@domain/catalog/CatalogRepository'
+import { fromDateTimeInput, tournamentLimitsError } from './tournamentFields'
 
 export function TournamentCreateForm({
   tournaments,
@@ -25,10 +26,16 @@ export function TournamentCreateForm({
     'SINGLE_ELIMINATION',
   )
   const [roundRobinLegs, setRoundRobinLegs] = useState('1')
+  const [seeding, setSeeding] = useState<'MANUAL' | 'RANDOM'>('RANDOM')
+  const [thirdPlaceMatch, setThirdPlaceMatch] = useState(false)
   const [venueId, setVenueId] = useState('')
   const [gameTypeId, setGameTypeId] = useState('')
   const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
   const [minParticipants, setMinParticipants] = useState('2')
+  const [maxParticipants, setMaxParticipants] = useState('')
+  const [startsAt, setStartsAt] = useState('')
+  const [registrationClosesAt, setRegistrationClosesAt] = useState('')
   const [error, setError] = useState<string>()
   const [submitting, setSubmitting] = useState(false)
   const gameTypesQuery = useQuery({
@@ -42,21 +49,34 @@ export function TournamentCreateForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const limitsError = tournamentLimitsError({
+      formatType,
+      minParticipants,
+      maxParticipants,
+      startsAt,
+      registrationClosesAt,
+    })
+    if (limitsError) {
+      setError(limitsError)
+      return
+    }
     setError(undefined)
     setSubmitting(true)
+    const starts = fromDateTimeInput(startsAt)
+    const closes = fromDateTimeInput(registrationClosesAt)
     const request: TournamentCreateRequest = {
       organizationId: organizationId.trim(),
       ...(venueId ? { venueId } : {}),
       gameTypeId,
       name: name.trim(),
+      ...(description.trim() ? { description: description.trim() } : {}),
       minParticipants: Number(minParticipants),
+      ...(maxParticipants ? { maxParticipants: Number(maxParticipants) } : {}),
+      ...(starts ? { startsAt: starts } : {}),
+      ...(closes ? { registrationClosesAt: closes } : {}),
       format: formatType === 'ROUND_ROBIN'
         ? { type: 'ROUND_ROBIN', legs: Number(roundRobinLegs) }
-        : {
-          type: 'SINGLE_ELIMINATION',
-          seeding: 'RANDOM',
-          thirdPlaceMatch: false,
-        },
+        : { type: 'SINGLE_ELIMINATION', seeding, thirdPlaceMatch },
     }
     try {
       const tournament = await tournaments.createTournament(request, idempotencyKey)
@@ -122,6 +142,12 @@ export function TournamentCreateForm({
           maxLength={120}
           required
         />
+        <Input
+          label="Descrizione (opzionale)"
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          maxLength={2000}
+        />
         <label className="block space-y-2 text-sm">
           <span>Formato</span>
           <select
@@ -148,18 +174,62 @@ export function TournamentCreateForm({
             </select>
           </label>
         )}
-        <Input
-          label="Partecipanti minimi"
-          type="number"
-          min={2}
-          max={formatType === 'ROUND_ROBIN' ? 32 : 128}
-          value={minParticipants}
-          onChange={(event) => setMinParticipants(event.target.value)}
-          required
-        />
+        {formatType === 'SINGLE_ELIMINATION' && (
+          <>
+            <label className="block space-y-2 text-sm">
+              <span>Tabellone</span>
+              <select
+                className="cg-input w-full"
+                value={seeding}
+                onChange={(event) => setSeeding(event.target.value === 'MANUAL' ? 'MANUAL' : 'RANDOM')}
+              >
+                <option value="RANDOM">Sorteggio all’avvio</option>
+                <option value="MANUAL">Seed manuali delle iscrizioni</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={thirdPlaceMatch}
+                onChange={(event) => setThirdPlaceMatch(event.target.checked)}
+              />
+              <span>Finale per il terzo posto</span>
+            </label>
+          </>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input
+            label="Partecipanti minimi"
+            type="number"
+            min={2}
+            max={formatType === 'ROUND_ROBIN' ? 32 : 128}
+            value={minParticipants}
+            onChange={(event) => setMinParticipants(event.target.value)}
+            required
+          />
+          <Input
+            label="Partecipanti massimi (opzionale)"
+            type="number"
+            min={2}
+            max={formatType === 'ROUND_ROBIN' ? 32 : 128}
+            value={maxParticipants}
+            onChange={(event) => setMaxParticipants(event.target.value)}
+          />
+          <Input
+            label="Inizio previsto (opzionale)"
+            type="datetime-local"
+            value={startsAt}
+            onChange={(event) => setStartsAt(event.target.value)}
+          />
+          <Input
+            label="Chiusura iscrizioni (opzionale)"
+            type="datetime-local"
+            value={registrationClosesAt}
+            onChange={(event) => setRegistrationClosesAt(event.target.value)}
+          />
+        </div>
         <p className="text-xs text-[var(--cg-color-label-secondary)]">
-          Il servizio supporta eliminazione singola e girone all’italiana fino a 32 partecipanti.
-          Per il Round Robin, anche i partecipanti minimi non possono superare 32.
+          Il servizio supporta eliminazione singola fino a 128 partecipanti e girone all’italiana fino a 32.
         </p>
         {error && <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">{error}</p>}
         <div className="flex gap-2">
