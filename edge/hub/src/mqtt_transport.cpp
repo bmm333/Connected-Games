@@ -50,6 +50,10 @@ MqttTransport::MqttTransport(const MqttSettings& settings,Bell& bell) : subscrip
     }
 MqttTransport::~MqttTransport() {
     if(presence_){
+        //A clean DISCONNECT makes the broker throw the will away, so on a normal stop (update, restart) we say "offline" ourselves.
+        //Sent before the stop flag, while the network thread is still there to write it. If the thread stops before it writes the
+        //PUBLISH, the DISCONNECT is not written either: the broker sees a dead connection and sends the will. "offline" in both
+        //cases, so do not "fix" this order.
         send(presence_->topic,presence_->offline,true);
     }
     {

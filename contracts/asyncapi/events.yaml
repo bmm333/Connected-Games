@@ -91,8 +91,9 @@ channels:
       Venue broker only. Whether the hub of the venue is alive, retained. The hub says `online: true` at every
       connection and sets `online: false` as its last will, which the broker publishes when the connection dies
       without a clean disconnect (crash, power cut). On a normal stop the hub says `online: false` itself.
-      A screen that needs the hub (the console sending commands) should wait for `online: true`: a command sent
-      while the hub is down is kept by the broker and applied when it comes back.
+      The console and the kiosk can read it (venue ACL). A screen that needs the hub, like the console sending
+      commands, should wait for `online: true`: a command sent while the hub is down is kept by the broker and
+      applied when it comes back.
     servers:
       - $ref: '#/servers/hub'
     parameters:
