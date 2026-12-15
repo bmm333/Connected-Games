@@ -45,4 +45,5 @@ dependencies {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+    inputs.file("../../infra/docker/postgres/init/01-service-schemas.sh")
 }
