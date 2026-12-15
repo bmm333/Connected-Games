@@ -257,6 +257,64 @@ class MatchMqttIntegrationTest {
         assertThat(matches.findById(new MatchId(match))).isEmpty();
     }
 
+    private static final String START = "{\"gameTypeId\":\"00000000-0000-4000-8000-0000000000b1\",\"mode\":\"INDIVIDUAL\",\"pointsToWin\":5,\"sides\":[{\"side\":\"RED\"},{\"side\":\"BLUE\"}]}";
+
+    @Test
+    void anEventThatClaimsAnotherVenueThanItsTopicIsRejected() throws Exception {
+        UUID id = UUID.randomUUID();
+        String claimingAnother = event(id, 1, "MatchStarted", START).replace(venue.toString(), UUID.randomUUID().toString());
+
+        publish(topic(), claimingAnother);
+        JsonNode ack = nextAck();
+
+        assertThat(ack.get("acknowledged")).isEmpty();
+        assertThat(ack.get("rejected").get(0).get("eventId").asString()).isEqualTo(id.toString());
+        assertThat(matches.findById(new MatchId(match))).isEmpty();
+    }
+
+    @Test
+    void anEventThatClaimsAnotherTableThanItsTopicIsRejected() throws Exception {
+        UUID id = UUID.randomUUID();
+        String claimingAnother = event(id, 1, "MatchStarted", START).replace(table.toString(), UUID.randomUUID().toString());
+
+        publish(topic(), claimingAnother);
+        JsonNode ack = nextAck();
+
+        assertThat(ack.get("acknowledged")).isEmpty();
+        assertThat(ack.get("rejected").get(0).get("eventId").asString()).isEqualTo(id.toString());
+        assertThat(matches.findById(new MatchId(match))).isEmpty();
+    }
+
+    @Test
+    void theHubOfAnotherVenueCannotWriteInTheMatchOfThisOne() throws Exception {
+        publishStart(1);
+        nextAck();
+        UUID otherVenue = UUID.randomUUID();
+        BlockingQueue<JsonNode> otherAcks = new LinkedBlockingQueue<>();
+        MqttClient otherHub = new MqttClient(brokerUrl, "other-hub-" + UUID.randomUUID(), null);
+        otherHub.connect();
+        try {
+            otherHub.subscribe("venues/" + otherVenue + "/hub/ack", 1,
+                    (topic, message) -> otherAcks.add(JSON.readTree(new String(message.getPayload(), StandardCharsets.UTF_8))));
+            UUID id = UUID.randomUUID();
+            String goal = event(id, 2, "GoalScored", "{\"side\":\"RED\"}").replace(venue.toString(), otherVenue.toString());
+
+            otherHub.publish("venues/%s/tables/%s/matches/%s/events".formatted(otherVenue, table, match),
+                    goal.getBytes(StandardCharsets.UTF_8), 1, false);
+            JsonNode ack = otherAcks.poll(10, TimeUnit.SECONDS);
+
+            assertThat(ack).as("an ack for the other venue within 10 seconds").isNotNull();
+            assertThat(ack.get("acknowledged")).isEmpty();
+            assertThat(ack.get("rejected").get(0).get("eventId").asString()).isEqualTo(id.toString());
+            assertThat(ack.get("rejected").get(0).get("reason").asString()).contains("another venue");
+            assertThat(savedMatch().scoreOf(Side.RED)).isZero();
+            assertThat(acks.poll(1, TimeUnit.SECONDS)).isNull();
+        } finally {
+            otherHub.disconnect();
+            otherHub.close();
+        }
+    }
+
     @Test
     void aBrokenEventWithIdIsRejectedAndNotSaved() throws Exception {
         UUID id = UUID.randomUUID();
