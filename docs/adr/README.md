@@ -15,3 +15,5 @@
 | [ADR010](ADR010.md) | Edge hub with a local broker, a SQLite outbox and acknowledged delivery |
 | [ADR011](ADR011.md) | `MatchCompleted` event published by match through a transactional outbox |
 | [ADR012](ADR012.md) | Game type, tournament link and tenant carried by match events |
+| [ADR013](ADR013.md) | Kiosk and console served by the venue hub |
+| [ADR014](ADR014.md) | Cloud broker with one certificate per hub |

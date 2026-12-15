@@ -1,0 +1,5 @@
+#keys and cert made by pki.sh & never commited
+pki-out/
+*.key
+*.crt
+*.srl
