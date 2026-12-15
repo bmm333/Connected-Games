@@ -181,8 +181,8 @@ TEST_F(CloudBrokerTest, AHubCannotReadTheAnswersOfAnotherVenue) {
     hub::MqttSettings curious = hubOf(VENUE_A);
     curious.subscription = answersOf(VENUE_B);
     hub::MqttTransport nosy(curious, bell);
-    hub::MqttTransport owner(hubOf(VENUE_B), bell);
     ASSERT_TRUE(connected(nosy));
+    hub::MqttTransport owner(hubOf(VENUE_B), bell);
     ASSERT_TRUE(connected(owner));
     std::this_thread::sleep_for(500ms);
 
