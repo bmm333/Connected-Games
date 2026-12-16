@@ -1,5 +1,7 @@
 package com.connectedgames.tournament.infrastructure;
 
+import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
+import static com.connectedgames.tournament.application.AppFixtures.ORG_B;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -113,6 +115,22 @@ class TournamentMqttTest extends MqttScenario {
         BROKER.publish(played(semifinal, Side.RED, UUID.randomUUID()));
 
         awaitRecorded(id, semifinal, Side.RED);
+    }
+
+    @Test
+    void aClosedMatchOfAnotherOrganizationMovesNothing() {
+        TournamentId id = startedTournament(4);
+        List<TournamentMatch> semifinals = firstRound(id);
+        String foreign = played(semifinals.get(0), Side.RED, UUID.randomUUID())
+                .replace(ORG_A.value().toString(), ORG_B.value().toString());
+        clearInvocations(repository);
+
+        BROKER.publish(foreign);
+        BROKER.publish(played(semifinals.get(1), Side.BLUE, UUID.randomUUID()));
+
+        awaitRecorded(id, semifinals.get(1), Side.BLUE);
+        assertThat(match(id, semifinals.get(0)).outcome()).isNull();
+        verify(repository, times(1)).save(any());
     }
 
     @Test
