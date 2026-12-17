@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apiUrl, communicationRoutes, readCommunicationConfig } from './config'
+import { apiUrl, communicationRoutes, identityApiUrl, playerTableUrl, readCommunicationConfig } from './config'
 
 describe('communication config', () => {
   it('defaults to mock mode in development and a relative API base', () => {
@@ -46,6 +46,23 @@ describe('communication config', () => {
     }).venue).toEqual({ venueId: 'venue-1', mqttUrl: 'ws://hub.local:9001', username: 'kiosk' })
     expect(communicationRoutes.mqttTableStatus('venue-1', 'table-1'))
       .toBe('venues/venue-1/tables/table-1/status')
+  })
+
+  it('points the QR code of a table at the absolute address of the player surface', () => {
+    const { playerUrl } = readCommunicationConfig({ VITE_PLAYER_URL: 'https://play.example.test/#/' })
+
+    expect(playerUrl).toBe('https://play.example.test')
+    expect(playerTableUrl(playerUrl!, 'DEMO 01')).toBe('https://play.example.test/#/table/DEMO%2001')
+    expect(readCommunicationConfig({}).playerUrl).toBeUndefined()
+    expect(() => readCommunicationConfig({ VITE_PLAYER_URL: '/player' })).toThrow('VITE_PLAYER_URL')
+    expect(() => readCommunicationConfig({ VITE_PLAYER_URL: 'play.example.test' })).toThrow('VITE_PLAYER_URL')
+  })
+
+  it('sends identity to the API base like the other services', () => {
+    expect(identityApiUrl({}, '')).toBe('/api/identity')
+    expect(identityApiUrl({}, 'https://api.example.test')).toBe('https://api.example.test/api/identity')
+    expect(identityApiUrl({ VITE_IDENTITY_API_URL: 'https://id.example.test' }, 'https://api.example.test'))
+      .toBe('https://id.example.test')
   })
 
   it('rejects invalid mock flags instead of silently selecting a mode', () => {

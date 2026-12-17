@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import type { UserConfig } from 'vite'
+import type { Plugin, UserConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -114,6 +114,34 @@ const SURFACE_METAS: Record<SurfaceName, SurfaceMeta> = {
   },
 }
 
+// ADR013: the kiosk and the console are served by the hub of the venue, over HTTP, under /kiosk/ and /console/.
+const HUB_SURFACES: readonly SurfaceName[] = ['kiosk', 'console']
+
+/** What a build of a hub surface lacks: an address that is not absolute would go to the Pi, not to AWS. */
+export function hubBuildProblems(surface: SurfaceName, env: Record<string, string | undefined>): string[] {
+  if (!HUB_SURFACES.includes(surface) || env.VITE_USE_MOCKS === 'true') return []
+  const problems: string[] = []
+  const https = (value: string | undefined) => /^https:\/\/[^/]/i.test(value ?? '')
+  if (!https(env.VITE_API_BASE_URL)) problems.push('VITE_API_BASE_URL is not an https:// address')
+  if (env.VITE_SSE_URL && !https(env.VITE_SSE_URL)) problems.push('VITE_SSE_URL is not an https:// address')
+  if (surface === 'kiosk' && !env.VITE_PLAYER_URL) {
+    problems.push('VITE_PLAYER_URL is not set: the kiosk shows no QR code')
+  }
+  return problems
+}
+
+function hubBuildCheck(surface: SurfaceName): Plugin {
+  return {
+    name: 'connected-games-hub-build-check',
+    apply: 'build',
+    configResolved(config) {
+      for (const problem of hubBuildProblems(surface, config.env)) {
+        config.logger.warn(`[${surface}] ${problem} (ADR013: this page is served by the hub)`)
+      }
+    },
+  }
+}
+
 export function createSurfaceConfig(surface: SurfaceName): UserConfig {
   const env = loadEnv('development', import.meta.dirname, '')
   const meta = SURFACE_METAS[surface]
@@ -123,6 +151,8 @@ export function createSurfaceConfig(surface: SurfaceName): UserConfig {
 
   return {
     root: surfaceRoot,
+    // The hub serves these pages under a folder of its own: every address in them must be relative.
+    base: HUB_SURFACES.includes(surface) ? './' : '/',
     envDir: import.meta.dirname,
     publicDir: publicPath,
 
@@ -145,6 +175,7 @@ export function createSurfaceConfig(surface: SurfaceName): UserConfig {
     },
 
     plugins: [
+      hubBuildCheck(surface),
       react(),
       tailwindcss(),
       VitePWA({

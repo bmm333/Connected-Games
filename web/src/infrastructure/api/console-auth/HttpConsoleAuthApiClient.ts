@@ -2,9 +2,10 @@ import createClient from 'openapi-fetch'
 import type { ConsoleLoginRequest } from '@domain/console/auth/AuthConsoleRepository'
 import type { paths } from '@shared/api/generated/identity'
 import type { ConsoleAuthApiClient } from './ConsoleAuthApiClient'
+import { identityBaseUrl } from '@shared/communication/config'
 
 export function createHttpConsoleAuthApiClient(
-  baseUrl = import.meta.env.VITE_IDENTITY_API_URL ?? '/api/identity',
+  baseUrl = identityBaseUrl,
 ): ConsoleAuthApiClient {
   const client = createClient<paths>({ baseUrl, credentials: 'include' })
 

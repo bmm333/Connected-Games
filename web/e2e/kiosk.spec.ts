@@ -10,6 +10,14 @@ test.describe('kiosk scoreboard', () => {
     await expect(page.getByText('5', { exact: true })).toBeVisible()
   })
 
+  test('shows the code and the QR code of the table, which point at the player surface', async ({ page }) => {
+    await page.goto(`${URLS.kiosk}/live?tableId=${DEMO.tableId}`)
+
+    await expect(page.getByText(DEMO.tableCode, { exact: true })).toBeVisible()
+    const qr = page.locator('svg').filter({ has: page.locator('title', { hasText: 'QR code del tavolo Tavolo Demo' }) })
+    await expect(qr).toBeVisible()
+  })
+
   test('asks for a table when the address has none', async ({ page }) => {
     await page.goto(`${URLS.kiosk}/live`)
 

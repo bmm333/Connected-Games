@@ -1,14 +1,12 @@
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { queryClient } from '@shared/api'
 import { ConsoleRouter } from './router'
-import { createConsoleDependencies } from './composition-root'
+import type { ConsoleDependencies } from './composition-root'
 import { ThemeProvider } from '@ui'
 import { ConsoleDependenciesContext } from './dependencies'
 import { ConsoleAuthProvider } from './auth/ConsoleAuthProvider'
 
-const dependencies = createConsoleDependencies()
-
-export function App() {
+export function App({ dependencies }: { dependencies: ConsoleDependencies }) {
   return (
     <PersistQueryClientProvider
       client={queryClient}

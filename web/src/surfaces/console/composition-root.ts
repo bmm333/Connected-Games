@@ -24,7 +24,7 @@ import { createUuidV7, type MatchRestClient, type MatchSseClient } from '@domain
 import { createMqttClientService } from '@infrastructure/realtime/MqttClientService'
 import { createMqttTableCommandPublisher } from '@infrastructure/realtime/MqttTableCommandPublisher'
 import { createMqttTableStatusClient } from '@infrastructure/realtime/MqttTableStatusClient'
-import { communicationConfig } from '@shared/communication/config'
+import { buildVenueConfig, type VenueBrokerConfig } from '@shared/communication/config'
 import {
   createTableCommandUseCase,
   type TableCommandUseCase,
@@ -51,7 +51,7 @@ export interface ConsoleDependencies {
     getCurrentSession: () => Promise<UserSession | undefined>
   }
   identityDevices: ReturnType<typeof createIdentityDeviceRepository>
-  // Present only when the console is configured for the venue broker (VITE_VENUE_*)
+  // Present only when the console knows its venue broker (config.json on the hub, or VITE_VENUE_*)
   venueCommands?: {
     readonly venueId: string
     readonly commands: TableCommandUseCase
@@ -59,8 +59,9 @@ export interface ConsoleDependencies {
   }
 }
 
-function createVenueCommands(): ConsoleDependencies['venueCommands'] {
-  const venue = communicationConfig.useMocks ? undefined : communicationConfig.venue
+function createVenueCommands(
+  venue: VenueBrokerConfig | undefined,
+): ConsoleDependencies['venueCommands'] {
   if (!venue) return undefined
   // One connection as the console user: it writes the commands and reads the status
   const mqtt = createMqttClientService()
@@ -77,7 +78,9 @@ function createVenueCommands(): ConsoleDependencies['venueCommands'] {
   }
 }
 
-export function createConsoleDependencies(): ConsoleDependencies {
+export function createConsoleDependencies(
+  venue: VenueBrokerConfig | undefined = buildVenueConfig,
+): ConsoleDependencies {
   const platformStore = createPlatformKeyValueStore()
   const consoleSessionStore = createConsoleSessionStore()
   const consoleAuthApiClient = createHttpConsoleAuthApiClient()
@@ -132,6 +135,6 @@ export function createConsoleDependencies(): ConsoleDependencies {
       getCurrentSession: () => consoleAuthRepository.getCurrentSession(),
     },
     identityDevices,
-    venueCommands: createVenueCommands(),
+    venueCommands: createVenueCommands(venue),
   }
 }
