@@ -7,6 +7,8 @@ import type { VenueBrokerConfig } from './config'
 
 export const VENUE_CONFIG_FILE = './config.json'
 export const VENUE_BROKER_WS_PORT = 9001
+// The file is on the machine that served the page: if it does not answer in this time, it never will.
+export const VENUE_CONFIG_TIMEOUT_MS = 5000
 
 export interface VenueConfigFile {
   readonly venueId: string
@@ -55,7 +57,8 @@ export function toVenueBrokerConfig(
 /**
  * Reads the venue of the page from config.json. Without the file (the development server, a page not served by a
  * hub) it keeps the venue of the build, from VITE_VENUE_*. A file that is there but wrong is an error of the
- * installation: it is reported and the page goes on without the venue broker.
+ * installation: it is reported and the page goes on without the venue broker. A file that does not answer is
+ * reported too, and the page goes on with the venue of the build instead of staying blank.
  */
 export async function loadVenueBrokerConfig({
   fallback,
@@ -64,20 +67,28 @@ export async function loadVenueBrokerConfig({
   // A wrong config.json is an error of the installation: the staff of the hub must see it in the console.
   // eslint-disable-next-line no-console
   report = console.warn,
+  timeoutMs = VENUE_CONFIG_TIMEOUT_MS,
 }: {
   fallback?: VenueBrokerConfig
   fetchFn?: typeof fetch
   location?: Pick<Location, 'hostname'>
   report?: (message: string) => void
+  timeoutMs?: number
 } = {}): Promise<VenueBrokerConfig | undefined> {
+  const signal = AbortSignal.timeout(timeoutMs)
+  const timedOut = () => {
+    report(`${VENUE_CONFIG_FILE} did not answer in ${timeoutMs / 1000} s`)
+    return fallback
+  }
   let response: Response
   try {
     response = await fetchFn(VENUE_CONFIG_FILE, {
       cache: 'no-store',
       headers: { Accept: 'application/json' },
+      signal,
     })
   } catch {
-    return fallback
+    return signal.aborted ? timedOut() : fallback
   }
   // The Vite development server answers a missing file with index.html: that is "no file" too.
   const contentType = response.headers.get('content-type') ?? ''
@@ -86,6 +97,7 @@ export async function loadVenueBrokerConfig({
   try {
     return toVenueBrokerConfig(parseVenueConfigFile(await response.json()), location)
   } catch (error) {
+    if (signal.aborted) return timedOut()
     report(`Venue configuration ignored: ${error instanceof Error ? error.message : String(error)}`)
     return undefined
   }

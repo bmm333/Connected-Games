@@ -74,6 +74,19 @@ describe('venue runtime configuration', () => {
     expect(report.mock.calls[0][0]).toContain('venueId')
   })
 
+  it('does not leave the page blank when config.json does not answer', async () => {
+    const report = vi.fn()
+    // Answers only when the request is given up, as a fetch does.
+    const hanging = vi.fn<typeof fetch>((_input, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+    }))
+
+    await expect(loadVenueBrokerConfig({
+      fallback, location: hub, report, fetchFn: hanging, timeoutMs: 50,
+    })).resolves.toBe(fallback)
+    expect(report).toHaveBeenCalledWith('./config.json did not answer in 0.05 s')
+  })
+
   it('refuses values of the wrong type', () => {
     expect(() => parseVenueConfigFile({ venueId: VENUE_ID, mqttPassword: 42 })).toThrow('mqttPassword')
     expect(() => parseVenueConfigFile(null)).toThrow('venueId')

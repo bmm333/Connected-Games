@@ -126,6 +126,8 @@ export function hubBuildProblems(surface: SurfaceName, env: Record<string, strin
   if (env.VITE_SSE_URL && !https(env.VITE_SSE_URL)) problems.push('VITE_SSE_URL is not an https:// address')
   if (surface === 'kiosk' && !env.VITE_PLAYER_URL) {
     problems.push('VITE_PLAYER_URL is not set: the kiosk shows no QR code')
+  } else if (surface === 'kiosk' && !https(env.VITE_PLAYER_URL)) {
+    problems.push('VITE_PLAYER_URL is not an https:// address: the player is on CloudFront')
   }
   return problems
 }
