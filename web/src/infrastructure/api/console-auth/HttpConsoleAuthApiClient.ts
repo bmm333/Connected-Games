@@ -7,7 +7,7 @@ import { identityBaseUrl } from '@shared/communication/config'
 export function createHttpConsoleAuthApiClient(
   baseUrl = identityBaseUrl,
 ): ConsoleAuthApiClient {
-  const client = createClient<paths>({ baseUrl, credentials: 'include' })
+  const client = createClient<paths>({ baseUrl })
 
   return {
     async login(payload: ConsoleLoginRequest) {
@@ -19,7 +19,7 @@ export function createHttpConsoleAuthApiClient(
     },
     async logout(accessToken, fetcher) {
       const requestClient = fetcher
-        ? createClient<paths>({ baseUrl, credentials: 'include', fetch: fetcher })
+        ? createClient<paths>({ baseUrl, fetch: fetcher })
         : client
       const result = await requestClient.DELETE('/sessions/current', {
         headers: accessToken
@@ -32,7 +32,7 @@ export function createHttpConsoleAuthApiClient(
     },
     async getCurrentUser(accessToken, fetcher) {
       const requestClient = fetcher
-        ? createClient<paths>({ baseUrl, credentials: 'include', fetch: fetcher })
+        ? createClient<paths>({ baseUrl, fetch: fetcher })
         : client
       const result = await requestClient.GET('/users/me', {
         headers: { Authorization: `Bearer ${accessToken}` },
