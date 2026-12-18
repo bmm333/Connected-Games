@@ -1,5 +1,6 @@
 import createClient from 'openapi-fetch'
 import type { paths } from '@shared/api/generated/identity'
+import { identityBaseUrl } from '@shared/communication/config'
 
 export interface DevicePairingCode {
   readonly code: string
@@ -8,7 +9,7 @@ export interface DevicePairingCode {
 
 export function createIdentityDeviceRepository(
   fetcher: typeof fetch,
-  baseUrl = import.meta.env.VITE_IDENTITY_API_URL ?? '/api/identity',
+  baseUrl = identityBaseUrl,
 ) {
   const client = createClient<paths>({ baseUrl, fetch: fetcher })
 

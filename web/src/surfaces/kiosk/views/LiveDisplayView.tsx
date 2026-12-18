@@ -3,11 +3,20 @@ import { Link, useSearchParams } from 'react-router'
 import type { Match, MatchSseClient, MatchStreamStatus } from '@domain/simulator'
 import { Badge, Card, ThemeToggle } from '@ui'
 import { useNetworkStatus } from '@shared/offline/useNetworkStatus'
+import type { SimulatorCatalogRepository } from '@domain/catalog/CatalogRepository'
+import { TableQrCard } from '../components/TableQrCard'
 
 export function LiveDisplayView({
   matches,
+  catalog,
+  venueId,
+  playerUrl,
 }: {
   matches: MatchSseClient
+  // With these the page shows the QR code of the table; without them, only the score.
+  catalog?: Pick<SimulatorCatalogRepository, 'listTables'>
+  venueId?: string
+  playerUrl?: string
 }) {
   const [searchParams] = useSearchParams()
   const tableId = searchParams.get('tableId') ?? ''
@@ -130,6 +139,14 @@ export function LiveDisplayView({
           </>
         )}
       </Card>
+      {catalog && tableId && (
+        <TableQrCard
+          catalog={catalog}
+          venueId={venueId ?? match?.venueId}
+          tableId={tableId}
+          playerUrl={playerUrl}
+        />
+      )}
       <Link to="/" className="mx-auto mt-8 block w-fit text-sm text-[var(--cg-color-accent-label)]">
         ← Torna alla schermata iniziale
       </Link>

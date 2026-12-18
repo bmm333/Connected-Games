@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 // The surfaces run on the Vite dev servers with the in-memory mock services: the E2E tests need
 // no backend, broker or hub. VITE_USE_MOCKS from the environment wins over any .env file.
-const env = { VITE_USE_MOCKS: 'true' }
+const env = { VITE_USE_MOCKS: 'true', VITE_PLAYER_URL: 'https://play.example.test' }
 const surfaces = [
   { name: 'player', port: 5173 },
   { name: 'kiosk', port: 5174 },
