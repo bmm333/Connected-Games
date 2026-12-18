@@ -1,0 +1,121 @@
+# the cloud images run together on one machine, as on aws. secrets from .env (make-env.sh).
+# open only the gateway (on this machine) and 8883 for the hubs.
+# not connected-games that is dev compose.
+name: connected-games-cloud
+
+x-java: &java
+  restart: unless-stopped
+  #limit per service
+  mem_limit: 512m
+  #flyway migrate at start db must be first
+  depends_on:
+    db:
+      condition: service_healthy
+
+#db container
+x-database: &database
+  SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/connectedgames
+
+# public keys to check tokens rd network
+x-tokens: &tokens
+  IDENTITY_JWKS_URI: http://identity:8101/api/identity/.well-known/jwks.json
+
+services:
+  db:
+    image: postgres:18.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: connectedgames
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?}
+      MATCH_DB_PASSWORD: ${MATCH_DB_PASSWORD:?}
+      TOURNAMENT_DB_PASSWORD: ${TOURNAMENT_DB_PASSWORD:?}
+      STATS_DB_PASSWORD: ${STATS_DB_PASSWORD:?}
+    volumes:
+      - db_data:/var/lib/postgresql
+      - ../docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d connectedgames"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  broker:
+    image: eclipse-mosquitto:2.0.22
+    restart: unless-stopped
+    ports:
+      - "8883:8883"
+    volumes:
+      - ./mosquitto:/mosquitto/config:ro
+      #certs
+      - ./certs:/mosquitto/certs:ro
+      - broker_data:/mosquitto/data
+
+  identity:
+    <<: *java
+    build: { context: ../../services, args: { SERVICE: identity } }
+    image: connected-games/identity
+    environment:
+      <<: *database
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?}
+      IDENTITY_JWT_PRIVATE_KEY: ${IDENTITY_JWT_PRIVATE_KEY:?}
+
+  catalog:
+    <<: *java
+    build: { context: ../../services, args: { SERVICE: catalog } }
+    image: connected-games/catalog
+    environment:
+      <<: [*database, *tokens]
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?}
+
+  match:
+    <<: *java
+    build: { context: ../../services, args: { SERVICE: match } }
+    image: connected-games/match
+    environment:
+      <<: [*database, *tokens]
+      MATCH_DB_PASSWORD: ${MATCH_DB_PASSWORD:?}
+      MQTT_URL: tcp://broker:1883
+
+  tournament:
+    <<: *java
+    build: { context: ../../services, args: { SERVICE: tournament } }
+    image: connected-games/tournament
+    environment:
+      <<: [*database, *tokens]
+      TOURNAMENT_DB_PASSWORD: ${TOURNAMENT_DB_PASSWORD:?}
+      MQTT_URL: tcp://broker:1883
+      CATALOG_URL: http://catalog:8102/api/catalog
+
+  stats:
+    <<: *java
+    build: { context: ../../services, args: { SERVICE: stats } }
+    image: connected-games/stats
+    environment:
+      <<: [*database, *tokens]
+      STATS_DB_PASSWORD: ${STATS_DB_PASSWORD:?}
+      MQTT_URL: tcp://broker:1883
+
+  #no db routes to service by name on net inside
+  gateway:
+    build: { context: ../../services, args: { SERVICE: gateway } }
+    image: connected-games/gateway
+    restart: unless-stopped
+    mem_limit: 512m
+    #only this machine. on aws https is done by the alb
+    ports:
+      - "127.0.0.1:8100:8100"
+    environment:
+      <<: *tokens
+      GATEWAY_IDENTITY_URL: http://identity:8101
+      GATEWAY_CATALOG_URL: http://catalog:8102
+      GATEWAY_MATCH_URL: http://match:8103
+      GATEWAY_TOURNAMENT_URL: http://tournament:8104
+      GATEWAY_STATS_URL: http://stats:8105
+      GATEWAY_ALLOWED_ORIGINS: ${GATEWAY_ALLOWED_ORIGINS:?}
+
+volumes:
+  db_data:
+  broker_data:
