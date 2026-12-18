@@ -6,7 +6,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -19,6 +21,7 @@ import static com.connectedgames.match.adapters.in.web.StubUseCases.FINISHED;
 import static com.connectedgames.match.adapters.in.web.StubUseCases.MATCH;
 import static com.connectedgames.match.adapters.in.web.StubUseCases.TABLE;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
@@ -32,6 +35,7 @@ class LiveControllerTest {
 
     @Autowired MockMvc mvc;
     @Autowired MatchChangeNotifier notifier;
+    @Autowired ApplicationContext context;
 
     private MvcResult open(UUID tableId) throws Exception {
         return mvc.perform(get("/tables/{id}/live", tableId).accept(MediaType.TEXT_EVENT_STREAM))
@@ -118,5 +122,15 @@ class LiveControllerTest {
         notifier.matchChanged(TABLE, FINISHED);
 
         waitFor(stream, "COMPLETED");
+    }
+
+    @Test
+    void theStreamsEndAsSoonAsTheServiceStartsToStop() throws Exception {
+        MvcResult stream = open(TABLE.value());
+        waitFor(stream, "IN_PROGRESS");
+
+        context.publishEvent(new ContextClosedEvent(context));
+
+        assertThatCode(() -> stream.getAsyncResult(5000)).doesNotThrowAnyException();
     }
 }

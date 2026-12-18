@@ -16,6 +16,8 @@ import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -124,6 +126,13 @@ class TableStreams implements MatchChangeNotifier{
         } catch (RejectedExecutionException e) {
             // shutting down
         }
+    }
+
+    // Service starts to stop: end the streams first. A stream lasts up to 30 min and the graceful shutdown waits for it until ECS kills the task.
+    // The browser reconnects by itself to another copy.
+    @EventListener(ContextClosedEvent.class)
+    void endStreams() {
+        emitters.values().forEach(list -> list.forEach(SseEmitter::complete));
     }
 
     @PreDestroy
