@@ -24,8 +24,8 @@ class MatchPersistenceAdapter implements MatchRepository {
     }
 
     @Override
-    public Optional<Match> findByIdForUpdate(MatchId id) {
-        return jpa.findByIdForUpdate(id.value()).map(MatchEntity::toDomain);
+    public void lock(MatchId id) {
+        jpa.lock(id.value());
     }
 
     @Override
