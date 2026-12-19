@@ -51,8 +51,9 @@ class MatchConfiguration{
     }
     @Bean
     PublishMatchCompletedUseCase publishMatchCompleted(MatchCompletedOutbox outbox, MatchCompletedPublisher publisher,
-                                                   Clock clock) {
-        return new PublishMatchCompletedService(outbox, publisher, clock);
+                                                   Clock clock, PlatformTransactionManager transactionManager) {
+        return new TransactionalPublishMatchCompleted(new PublishMatchCompletedService(outbox, publisher, clock),
+                transactionManager);
     }
     @Bean
     Clock clock() {

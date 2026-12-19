@@ -3,7 +3,6 @@ package com.connectedgames.match.adapters.out.persistence;
 import java.time.Instant;
 import java.util.List;
 
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
 import com.connectedgames.match.application.port.out.MatchCompleted;
@@ -26,7 +25,7 @@ public class OutboxPersistenceAdapter implements MatchCompletedOutbox{
     }
     @Override
     public List<MatchCompleted> unpublished(int limit){
-        return jpa.findByPublishedAtIsNullOrderBySeqAsc(PageRequest.of(0,limit)).stream().map(row -> OutboxPayloads.read(row.payload())).toList();
+        return jpa.lockUnpublished(limit).stream().map(row -> OutboxPayloads.read(row.payload())).toList();
     }
     @Override
     public void markPublished(EventId id,Instant at){
