@@ -14,7 +14,10 @@ public interface MatchCompletedOutbox {
      */
     void add(MatchCompleted message);
 
-    /** The messages not published yet, oldest first, at most limit. */
+    /**
+     * The messages not published yet, oldest first, at most limit. They stay locked until the transaction of the
+     * caller ends: another copy of the service skips them.
+     */
     List<MatchCompleted> unpublished(int limit);
 
     /** The broker has the message: it is not sent again. The row stays, for a backfill. */
