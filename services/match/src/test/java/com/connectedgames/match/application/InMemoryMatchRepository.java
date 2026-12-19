@@ -20,8 +20,8 @@ class InMemoryMatchRepository implements MatchRepository {
     }
 
     @Override
-    public Optional<Match> findByIdForUpdate(MatchId id) {
-        return findById(id);
+    public void lock(MatchId id) {
+        // one thread in the unit tests: nothing to wait for
     }
 
     @Override

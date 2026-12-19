@@ -21,17 +21,25 @@ import org.springframework.integration.mqtt.support.MqttHeaders;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageHandler;
 
+import java.util.UUID;
+
 @Configuration
 class MqttConfiguration {
 
     static final String EVENTS_TOPIC = "venues/+/tables/+/matches/+/events";
+    // All the copies are in the group "match": the broker gives each event to one of them, not to all.
+    static final String SHARED_EVENTS_TOPIC = "$share/match/" + EVENTS_TOPIC;
+
+    // A new id at every start: two copies with the same id would throw each other off the broker.
+    private final String copy = UUID.randomUUID().toString();
 
     @Bean
     MqttPahoClientFactory mqttClientFactory(@Value("${match.mqtt.url}") String url) {
         MqttConnectOptions options = new MqttConnectOptions();
         options.setServerURIs(new String[]{url});
-        // The broker keeps the QoS 1 messages of this client while the service is down
-        options.setCleanSession(false);
+        // Clean session: with a new id at every start nobody could take an old session back, it would only fill the broker.
+        // Nothing is lost while the service is down: the hub sends an event again until it gets the ack (ADR010).
+        options.setCleanSession(true);
         options.setAutomaticReconnect(true);
         DefaultMqttPahoClientFactory factory = new DefaultMqttPahoClientFactory();
         factory.setConnectionOptions(options);
@@ -47,9 +55,8 @@ class MqttConfiguration {
 
     @Bean
     MqttPahoMessageDrivenChannelAdapter matchEventsAdapter(MqttPahoClientFactory factory) {
-        //fixed id: presistent so broker recons even after restart
         MqttPahoMessageDrivenChannelAdapter adapter =
-                new MqttPahoMessageDrivenChannelAdapter("match-service-in", factory, EVENTS_TOPIC);
+                new MqttPahoMessageDrivenChannelAdapter("match-in-" + copy, factory, SHARED_EVENTS_TOPIC);
         adapter.setQos(1);
         adapter.setOutputChannel(matchEventsIn());
         return adapter;
@@ -77,7 +84,7 @@ class MqttConfiguration {
     @Bean
     @ServiceActivator(inputChannel = "matchOut")
     MessageHandler matchOutHandler(MqttPahoClientFactory factory) {
-        MqttPahoMessageHandler handler = new MqttPahoMessageHandler("match-service-out", factory);
+        MqttPahoMessageHandler handler = new MqttPahoMessageHandler("match-out-" + copy, factory);
         handler.setAsync(false);
         handler.setDefaultQos(1);
         return handler;
