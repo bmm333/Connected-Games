@@ -12,6 +12,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
+import com.connectedgames.tournament.adapters.in.mqtt.MatchCompletedListener;
 import com.connectedgames.tournament.adapters.out.catalog.CatalogGameTypes;
 import com.connectedgames.tournament.application.ApplyMatchCompletedService;
 import com.connectedgames.tournament.application.ManageRegistrationsService;
@@ -76,6 +77,11 @@ class TournamentConfiguration {
                                                    PlatformTransactionManager transactions) {
         return TransactionalUseCases.write(ApplyMatchCompletedUseCase.class,
                 new ApplyMatchCompletedService(tournaments, clock), transactions);
+    }
+
+    @Bean
+    MatchCompletedListener matchCompletedListener(ApplyMatchCompletedUseCase matches) {
+        return new MatchCompletedListener(matches);
     }
 
     @Bean
