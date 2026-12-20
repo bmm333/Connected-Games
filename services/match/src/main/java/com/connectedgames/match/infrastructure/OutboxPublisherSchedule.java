@@ -9,7 +9,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 
 /**
  * Sends what is waiting in the outbox, one pass after the other. A pass that fails (broker down) is tried again
- * at the next one: the messages are still in the table. One instance of the service only, as ADR011 says.
+ * at the next one: the messages are still in the table. Every copy of the service runs it: the copies share the rows
+ * (SKIP LOCKED), none sends what another one is sending.
  */
 @Configuration
 @EnableScheduling

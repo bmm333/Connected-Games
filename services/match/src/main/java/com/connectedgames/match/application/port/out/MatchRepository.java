@@ -10,10 +10,10 @@ public interface MatchRepository {
 
     Optional<Match> findById(MatchId id);
     /**
-     * Like findById, and keeps the match locked until the end of the transaction: two events of the same
-     * match are recorded one after the other, so none of them is lost. Needs a transaction.
+     * Waits until no other transaction holds this match, then holds it until the transaction ends.
+     * Works also for a match that is not saved yet. Needs a transaction.
      */
-    Optional<Match> findByIdForUpdate(MatchId id);
+    void lock(MatchId id);
     Optional<Match> findCurrentByTable(TableId tableId);
     void save(Match match);
 }

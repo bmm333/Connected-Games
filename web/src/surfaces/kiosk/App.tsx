@@ -1,12 +1,10 @@
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { queryClient } from '@shared/api'
 import { KioskRouter } from './router'
-import { createKioskDependencies } from './composition-root'
+import type { KioskDependencies } from './composition-root'
 import { ThemeProvider } from '@ui'
 
-const dependencies = createKioskDependencies()
-
-export function App() {
+export function App({ dependencies }: { dependencies: KioskDependencies }) {
   return (
     <PersistQueryClientProvider
       client={queryClient}
@@ -14,6 +12,9 @@ export function App() {
     >
       <ThemeProvider>
         <KioskRouter
+          auth={dependencies.auth}
+          catalog={dependencies.catalog}
+          venueId={dependencies.venueId}
           matches={dependencies.matches}
           matchEvents={dependencies.matchEvents}
           stats={dependencies.stats}

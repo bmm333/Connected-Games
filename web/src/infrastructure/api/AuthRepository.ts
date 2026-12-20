@@ -11,6 +11,7 @@ import type {
 } from '@domain/auth/Session'
 import type { paths } from '@shared/api/generated/identity'
 import createClient from 'openapi-fetch'
+import { identityBaseUrl as defaultIdentityBaseUrl } from '@shared/communication/config'
 
 interface AuthTokenDto {
   accessToken?: string
@@ -99,7 +100,7 @@ function mapSession(dto: SessionDto, surface: SurfaceType): Session {
 }
 
 export function createAuthRepository(
-  identityBaseUrl = import.meta.env.VITE_IDENTITY_API_URL ?? '/api/identity',
+  identityBaseUrl = defaultIdentityBaseUrl,
   fetcher: typeof fetch = fetch,
   authenticatedFetcher: typeof fetch = fetcher,
 ): DomainAuthRepository {

@@ -257,16 +257,11 @@ class MatchPersistenceAdaptersTest {
     @Test
     void anUnknownMatchIsEmpty() {
         assertThat(matches.findById(new MatchId(UUID.randomUUID()))).isEmpty();
-        assertThat(matches.findByIdForUpdate(new MatchId(UUID.randomUUID()))).isEmpty();
     }
 
     @Test
-    void theMatchCanBeLockedForAnUpdate() {
-        Match match = matchOf(started(1));
-        matches.save(match);
-        flushAndClear();
-
-        assertThat(matches.findByIdForUpdate(MATCH)).contains(match);
+    void aMatchCanBeLockedBeforeItIsSaved() {
+        matches.lock(new MatchId(UUID.randomUUID()));
     }
 
     @Test

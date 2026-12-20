@@ -1,6 +1,5 @@
 package com.connectedgames.match.adapters.out.persistence;
 
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -15,9 +14,19 @@ interface OutboxEventJpaRepository extends JpaRepository<OutboxEventEntity, Long
 
     boolean existsByTypeAndMatchId(String type, UUID matchId);
 
-    List<OutboxEventEntity> findByPublishedAtIsNullOrderBySeqAsc(Pageable page);
+    // Several copies of match read this table at the same time. FOR UPDATE keeps the rows locked until the publisher
+    // commits. SKIP LOCKED makes a copy pass over the rows another copy holds, instead of waiting for them.
+    // Native SQL, so the schema is written here: a native query does not use the default_schema of Hibernate.
+    @Query(value = """
+        select * from match.outbox_event
+        where published_at is null
+        order by seq
+        limit :limit
+        for update skip locked
+        """, nativeQuery = true)
+    List<OutboxEventEntity> lockUnpublished(@Param("limit") int limit);
 
-    /** Own transaction: the publisher calls it right after the broker took the message, outside any other. */
+    /** Joins the transaction of the publisher: the mark is saved together with the release of the lock. */
     @Transactional
     @Modifying
     @Query("update OutboxEventEntity e set e.publishedAt = :at where e.eventId = :eventId and e.publishedAt is null")

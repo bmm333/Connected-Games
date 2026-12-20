@@ -1,16 +1,14 @@
 import { QrPage as SharedQrPage } from '@surfaces/shared/pages/QrPage/QrPage'
-import { createKioskDependencies } from '../../composition-root'
+import type { KioskDependencies } from '../../composition-root'
 
-const dependencies = createKioskDependencies()
-
-export function KioskQrPage() {
+export function KioskQrPage({ auth }: { auth: KioskDependencies['auth'] }) {
   return (
     <SharedQrPage
       surface="kiosk"
       destination="/attract"
-      scanner={dependencies.auth.scanner}
-      createGuestSession={dependencies.auth.createGuestSession}
-      pairDevice={dependencies.auth.pairDevice}
+      scanner={auth.scanner}
+      createGuestSession={auth.createGuestSession}
+      pairDevice={auth.pairDevice}
     />
   )
 }

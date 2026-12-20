@@ -4,6 +4,8 @@ export interface CommunicationConfig {
   readonly sseUrl?: string
   readonly mqttUrl?: string
   readonly venue?: VenueBrokerConfig
+  // Absolute address of the player surface (CloudFront), for the QR code of a table on the kiosk.
+  readonly playerUrl?: string
 }
 
 export interface VenueBrokerConfig {
@@ -38,6 +40,20 @@ function normalizeBaseUrl(value: string | undefined): string {
   return (value ?? '').replace(/\/+$/, '')
 }
 
+// ADR013: the kiosk page comes from the hub, so a relative link would send the phone to the hub.
+function parsePlayerUrl(value: string | undefined): string | undefined {
+  if (!value) return undefined
+  if (!/^https?:\/\/[^/]/i.test(value)) {
+    throw new Error('VITE_PLAYER_URL must be an absolute http(s) address, such as https://play.example.com')
+  }
+  return normalizeBaseUrl(value.replace(/#.*$/, ''))
+}
+
+/** The page of a table on the player surface, which uses a hash router: `<player>/#/table/<code>`. */
+export function playerTableUrl(playerUrl: string, tableCode: string): string {
+  return `${playerUrl}/#/table/${encodeURIComponent(tableCode)}`
+}
+
 function parseUseMocks(value: string | undefined, isProduction: boolean): boolean {
   if (value === undefined || value === '') return !isProduction
   if (value === 'true') {
@@ -59,6 +75,7 @@ export function readCommunicationConfig(
     apiBaseUrl: normalizeBaseUrl(env.VITE_API_BASE_URL),
     sseUrl: env.VITE_SSE_URL ? normalizeBaseUrl(env.VITE_SSE_URL) : undefined,
     mqttUrl: env.VITE_MQTT_URL || undefined,
+    playerUrl: parsePlayerUrl(env.VITE_PLAYER_URL),
     venue: env.VITE_VENUE_ID && env.VITE_VENUE_MQTT_URL
       ? {
         venueId: env.VITE_VENUE_ID,
@@ -72,7 +89,17 @@ export function readCommunicationConfig(
 
 export const communicationConfig = readCommunicationConfig(import.meta.env, import.meta.env.PROD)
 
+/** The venue broker of the build (VITE_VENUE_*): none with the mock services. */
+export const buildVenueConfig = communicationConfig.useMocks ? undefined : communicationConfig.venue
+
 export function apiUrl(baseUrl: string, path: string): string {
   return `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`
 }
+
+/** Identity follows VITE_API_BASE_URL like the other APIs, unless VITE_IDENTITY_API_URL names it on its own. */
+export function identityApiUrl(env: Record<string, string | undefined>, apiBaseUrl: string): string {
+  return env.VITE_IDENTITY_API_URL || apiUrl(apiBaseUrl, communicationRoutes.identity)
+}
+
+export const identityBaseUrl = identityApiUrl(import.meta.env, communicationConfig.apiBaseUrl)
 

@@ -2,11 +2,12 @@ import createClient from 'openapi-fetch'
 import type { ConsoleLoginRequest } from '@domain/console/auth/AuthConsoleRepository'
 import type { paths } from '@shared/api/generated/identity'
 import type { ConsoleAuthApiClient } from './ConsoleAuthApiClient'
+import { identityBaseUrl } from '@shared/communication/config'
 
 export function createHttpConsoleAuthApiClient(
-  baseUrl = import.meta.env.VITE_IDENTITY_API_URL ?? '/api/identity',
+  baseUrl = identityBaseUrl,
 ): ConsoleAuthApiClient {
-  const client = createClient<paths>({ baseUrl, credentials: 'include' })
+  const client = createClient<paths>({ baseUrl })
 
   return {
     async login(payload: ConsoleLoginRequest) {
@@ -18,7 +19,7 @@ export function createHttpConsoleAuthApiClient(
     },
     async logout(accessToken, fetcher) {
       const requestClient = fetcher
-        ? createClient<paths>({ baseUrl, credentials: 'include', fetch: fetcher })
+        ? createClient<paths>({ baseUrl, fetch: fetcher })
         : client
       const result = await requestClient.DELETE('/sessions/current', {
         headers: accessToken
@@ -31,7 +32,7 @@ export function createHttpConsoleAuthApiClient(
     },
     async getCurrentUser(accessToken, fetcher) {
       const requestClient = fetcher
-        ? createClient<paths>({ baseUrl, credentials: 'include', fetch: fetcher })
+        ? createClient<paths>({ baseUrl, fetch: fetcher })
         : client
       const result = await requestClient.GET('/users/me', {
         headers: { Authorization: `Bearer ${accessToken}` },

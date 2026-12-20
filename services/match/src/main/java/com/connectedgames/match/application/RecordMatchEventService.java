@@ -38,6 +38,9 @@ public final class RecordMatchEventService implements RecordMatchEventUseCase {
         {
             return new RecordResult.Rejected(event.id(),"The event does not match its topic");
         }
+        // Two copies can get two events of the same match at the same time: the hub sends up to 20 together.
+        // The lock comes before the checks, so the second copy sees what the first one saved.
+        matches.lock(event.matchId());
         //already exists
         if(events.existsById(event.id())){
             return new RecordResult.Duplicate(event.id());
@@ -48,7 +51,7 @@ public final class RecordMatchEventService implements RecordMatchEventUseCase {
             return new RecordResult.Rejected(event.id(),"seq " + event.seq() + " is already used in this match");
         }
         // match exists and belongs to another venue or table
-        Optional<Match> curr=matches.findByIdForUpdate(event.matchId());
+        Optional<Match> curr=matches.findById(event.matchId());
         if(curr.isPresent() && !belongsToTheSamePlace(curr.get(),event)){
             return new RecordResult.Rejected(event.id(), "The match belongs to another venue or table");
         }
