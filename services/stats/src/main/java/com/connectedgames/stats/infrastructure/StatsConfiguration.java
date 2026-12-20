@@ -17,7 +17,7 @@ import com.connectedgames.stats.application.port.in.GetParticipantMatchesUseCase
 import com.connectedgames.stats.application.port.in.GetParticipantSummaryUseCase;
 import com.connectedgames.stats.application.port.in.GetVenueSummaryUseCase;
 import com.connectedgames.stats.application.port.out.StatsQueries;
-
+import com.connectedgames.stats.adapters.in.mqtt.MatchCompletedListener;
 
 @Configuration
 class StatsConfiguration {
@@ -25,6 +25,12 @@ class StatsConfiguration {
     RecordMatchCompletedUseCase recordMatchCompleted(MatchResultRepository results)
     {
         return new RecordMatchCompletedService(results);
+    }
+    // Here and not in MqttConfiguration: the broker on a laptop and the queue on AWS give it the same JSON
+    @Bean
+    MatchCompletedListener matchCompletedListener(RecordMatchCompletedUseCase record)
+    {
+        return new MatchCompletedListener(record);
     }
         @Bean
     GetLeaderboardUseCase getLeaderboard(StatsQueries queries)
