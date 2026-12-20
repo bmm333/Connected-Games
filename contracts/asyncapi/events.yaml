@@ -52,6 +52,8 @@ channels:
       It lives outside venues/..., so the broker can forbid hubs to publish under platform/.
       It is written to an outbox in the transaction that closes the match, so delivery is at least once:
       consumers must be idempotent on matchId.
+      On AWS (profile aws, ADR016) the same JSON goes to the SNS topic match-completed instead, and stats and
+      tournament read it from their SQS queues, delivered raw.
     messages:
       matchCompleted:
         $ref: '#/components/messages/MatchCompleted'
