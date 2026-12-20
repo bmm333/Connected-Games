@@ -22,6 +22,7 @@ class SqsConfiguration {
                 .sqsAsyncClient(sqs)
                 .queueNames(queue)
                 .configure(options -> options.maxConcurrentMessages(AT_ONCE).maxMessagesPerPoll(AT_ONCE)
+                        // Terraform makes the queue with its dead letter queue: one made here would have none
                         .queueNotFoundStrategy(QueueNotFoundStrategy.FAIL))
                 .messageListener(message -> listener.onQueueMessage(message.getPayload()))
                 .build();
