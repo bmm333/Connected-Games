@@ -1,6 +1,6 @@
 package com.connectedgames.match.adapters.in.web;
 
-import com.connectedgames.match.application.port.out.MatchChangeNotifier;
+import com.connectedgames.match.application.port.out.LiveScreens;
 import com.connectedgames.match.domain.TableId;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class LiveControllerTest {
 
     @Autowired MockMvc mvc;
-    @Autowired MatchChangeNotifier notifier;
+    @Autowired LiveScreens screens;
     @Autowired ApplicationContext context;
 
     private MvcResult open(UUID tableId) throws Exception {
@@ -83,7 +83,7 @@ class LiveControllerTest {
         MvcResult stream = open(TABLE.value());
         waitFor(stream, "IN_PROGRESS");
 
-        notifier.matchChanged(TABLE, FINISHED);
+        screens.show(TABLE, FINISHED);
 
         waitFor(stream, "\"status\":\"COMPLETED\"");
         assertThat(sent(stream)).contains("\"winnerSide\":\"RED\"");
@@ -94,7 +94,7 @@ class LiveControllerTest {
         MvcResult stream = open(TABLE.value());
         waitFor(stream, "IN_PROGRESS");
 
-        notifier.matchChanged(new TableId(UUID.randomUUID()), FINISHED);
+        screens.show(new TableId(UUID.randomUUID()), FINISHED);
         waitFor(stream, "keep-alive");
 
         assertThat(dataEvents(stream)).isEqualTo(1);
@@ -107,7 +107,7 @@ class LiveControllerTest {
         waitFor(first, "IN_PROGRESS");
         waitFor(second, "IN_PROGRESS");
 
-        notifier.matchChanged(TABLE, FINISHED);
+        screens.show(TABLE, FINISHED);
 
         waitFor(first, "COMPLETED");
         waitFor(second, "COMPLETED");
@@ -118,8 +118,8 @@ class LiveControllerTest {
         MvcResult stream = open(TABLE.value());
         waitFor(stream, "IN_PROGRESS");
 
-        notifier.matchChanged(TABLE, new com.connectedgames.match.domain.MatchId(UUID.randomUUID())); // not found
-        notifier.matchChanged(TABLE, FINISHED);
+        screens.show(TABLE, new com.connectedgames.match.domain.MatchId(UUID.randomUUID())); // not found
+        screens.show(TABLE, FINISHED);
 
         waitFor(stream, "COMPLETED");
     }

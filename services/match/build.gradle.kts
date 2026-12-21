@@ -32,7 +32,7 @@ dependencies {
 	implementation("org.springframework.integration:spring-integration-http")
 	implementation("org.springframework.integration:spring-integration-jpa")
 	runtimeOnly("io.micrometer:micrometer-registry-prometheus")
-	runtimeOnly("org.postgresql:postgresql")
+	implementation("org.postgresql:postgresql")
     implementation(platform(libs.spring.cloud.aws.dependencies))
 	implementation(libs.spring.cloud.aws.starter.sns)
 	testImplementation("software.amazon.awssdk:sqs")
