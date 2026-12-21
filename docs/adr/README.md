@@ -17,3 +17,4 @@
 | [ADR012](ADR012.md) | Game type, tournament link and tenant carried by match events |
 | [ADR013](ADR013.md) | Kiosk and console served by the venue hub |
 | [ADR014](ADR014.md) | Cloud broker with one certificate per hub |
+| [ADR015](ADR015.md) | Several copies of the match service: shared subscription and one lock per match |
