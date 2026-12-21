@@ -1,0 +1,4 @@
+# Outputs of local builds: the image builds from the sources only.
+**/build
+**/.gradle
+**/bin
