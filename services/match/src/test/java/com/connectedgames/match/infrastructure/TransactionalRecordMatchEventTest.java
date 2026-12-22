@@ -42,7 +42,7 @@ class TransactionalRecordMatchEventTest {
     private final RecordMatchEventUseCase useCase = new TransactionalRecordMatchEvent(delegate, transactions, notifier);
 
     @Test
-    void tellsWhoWatchesOnlyAfterTheCommit() {
+    void tellsWhoWatchesInTheTransactionOfTheEvent() {
         when(delegate.record(GOAL, TOPIC)).thenReturn(new RecordResult.Accepted(GOAL.id()));
 
         RecordResult result = useCase.record(GOAL, TOPIC);
@@ -50,8 +50,8 @@ class TransactionalRecordMatchEventTest {
         assertThat(result).isEqualTo(new RecordResult.Accepted(GOAL.id()));
         InOrder order = inOrder(delegate, transactions, notifier);
         order.verify(delegate).record(GOAL, TOPIC);
-        order.verify(transactions).commit(any());
         order.verify(notifier).matchChanged(TABLE, MATCH);
+        order.verify(transactions).commit(any());
     }
 
     @Test

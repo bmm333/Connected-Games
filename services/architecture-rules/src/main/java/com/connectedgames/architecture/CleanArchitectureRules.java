@@ -24,7 +24,8 @@ public final class CleanArchitectureRules {
             .applicationServices("..application..")
             .adapter("web", "..adapters.in.web..")
             .adapter("mqtt", "..adapters.in.mqtt..")
-            .adapter("mqttOut", "..adapters.out.mqtt..")
+            // One adapter in three packages: MQTT and SNS carry the same JSON of MatchCompleted, written in one place
+            .adapter("messagesOut", "..adapters.out.mqtt..", "..adapters.out.sns..", "..adapters.out.json..")
             .adapter("persistence", "..adapters.out.persistence..")
             .adapter("security", "..adapters.out.security..")
             .adapter("catalog","..adapters.out.catalog..")

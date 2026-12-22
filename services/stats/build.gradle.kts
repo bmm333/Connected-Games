@@ -33,6 +33,8 @@ dependencies {
 	implementation("org.springframework.integration:spring-integration-jpa")
 	runtimeOnly("io.micrometer:micrometer-registry-prometheus")
 	runtimeOnly("org.postgresql:postgresql")
+    implementation(platform(libs.spring.cloud.aws.dependencies))
+	implementation(libs.spring.cloud.aws.starter.sqs)
 	testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")

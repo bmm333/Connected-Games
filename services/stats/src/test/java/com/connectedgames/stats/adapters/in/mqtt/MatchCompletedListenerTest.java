@@ -57,4 +57,11 @@ class MatchCompletedListenerTest {
         assertThatThrownBy(() -> failing.onMessage(Messages.completed(UUID.randomUUID())))
                 .isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void fromAQueueAMessageNobodyCanReadGoesUpSoItEndsInTheDeadLetterQueue() {
+        assertThatThrownBy(() -> listener.onQueueMessage("not json")).isInstanceOf(UnreadableMessageException.class);
+
+        assertThat(recorded).isEmpty();
+    }
 }

@@ -11,6 +11,7 @@ import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.integration.annotation.ServiceActivator;
 import org.springframework.integration.channel.DirectChannel;
 import org.springframework.integration.mqtt.core.DefaultMqttPahoClientFactory;
@@ -95,7 +96,9 @@ class MqttConfiguration {
         return new MqttAckPublisher(matchOut());
     }
 
+    // On AWS MatchCompleted goes to SNS (AwsConfiguration): the queues keep it while stats or tournament are down.
     @Bean
+    @Profile("!aws")
     MatchCompletedPublisher matchCompletedPublisher() {
         return new MqttMatchCompletedPublisher(matchOut());
     }

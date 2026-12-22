@@ -21,13 +21,15 @@ public final class MatchCompletedListener {
     }
 
     public void onMessage(String payload) {
-        CompletedMatch event;
         try {
-            event = parser.parse(payload);
+            onQueueMessage(payload);
         } catch (UnreadableMessageException e) {
             log.warn("MatchCompleted dropped: {}", e.getMessage());
-            return;
         }
+    }
+
+    public void onQueueMessage(String payload) {
+        CompletedMatch event = parser.parse(payload);
         UUID match = event.matchId().value();
         switch (matches.apply(event)) {
             case MatchCompletedResult.Applied applied ->
