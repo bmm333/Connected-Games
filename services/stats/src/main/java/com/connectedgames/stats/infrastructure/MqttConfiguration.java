@@ -1,7 +1,6 @@
 package com.connectedgames.stats.infrastructure;
 
 import com.connectedgames.stats.adapters.in.mqtt.MatchCompletedListener;
-import com.connectedgames.stats.application.port.in.RecordMatchCompletedUseCase;
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -13,8 +12,11 @@ import org.springframework.integration.mqtt.core.MqttPahoClientFactory;
 import org.springframework.integration.mqtt.inbound.MqttPahoMessageDrivenChannelAdapter;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageHandler;
+import org.springframework.context.annotation.Profile;
 
+// Not on AWS: there MatchCompleted comes from an SQS queue (SqsConfiguration, ADR016)
 @Configuration
+@Profile("!aws")
 class MqttConfiguration {
     static final String MATCH_COMPLETED_TOPIC = "platform/matches/completed";
 
@@ -44,12 +46,6 @@ class MqttConfiguration {
         adapter.setOutputChannel(matchCompletedIn());
         return adapter;
     }
-    @Bean
-    MatchCompletedListener matchCompletedListener(RecordMatchCompletedUseCase record)
-    {
-        return new MatchCompletedListener(record);
-    }
-
     @Bean
     @ServiceActivator(inputChannel = "matchCompletedIn")
     MessageHandler matchCompletedHandler(MatchCompletedListener listener) {

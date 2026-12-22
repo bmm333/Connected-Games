@@ -4,6 +4,7 @@ import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.integration.annotation.ServiceActivator;
 import org.springframework.integration.channel.DirectChannel;
 import org.springframework.integration.mqtt.core.DefaultMqttPahoClientFactory;
@@ -13,11 +14,11 @@ import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageHandler;
 
 import com.connectedgames.tournament.adapters.in.mqtt.MatchCompletedListener;
-import com.connectedgames.tournament.application.port.in.ApplyMatchCompletedUseCase;
 
 
 
 @Configuration
+@Profile("!aws")
 class MqttConfiguration {
     private static final String TOPIC = "platform/matches/completed";
     private static final String CLIENT_ID = "tournament-service-in";
@@ -46,11 +47,6 @@ class MqttConfiguration {
         return adapter;
     }
     
-    @Bean
-    MatchCompletedListener matchCompletedListener(ApplyMatchCompletedUseCase matches) {
-        return new MatchCompletedListener(matches);
-    }
-
     @Bean
     @ServiceActivator(inputChannel = "matchCompletedIn")
     MessageHandler matchCompletedHandler(MatchCompletedListener listener) {

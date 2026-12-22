@@ -17,15 +17,20 @@ public class MatchCompletedListener {
     {
         this.record=record;
     }
+    /** From the broker: it has no place for a message nobody can read, it would send it again and again. */
     public void onMessage(String payload){
-        MatchResult result;
         try{
-            result=parser.parse(payload);
+            onQueueMessage(payload);
         } catch (UnreadableMessageException e){
-            //broker would send it again and again 
             log.warn("MatchCompleted dropped: {}", e.getMessage());
-            return;
         }
+    }
+    /**
+     * From an SQS queue (ADR016): every error goes up, also a message nobody can read. The queue does not delete it,
+     * and after the last try moves it to the dead letter queue, where it is kept to be looked at.
+     */
+    public void onQueueMessage(String payload){
+        MatchResult result=parser.parse(payload);
         RecordOutcome outcome=record.record(result);
         log.info("MatchCompleted of match {}: {}", result.id().value(),outcome);
         //others not caught. client disconect and broker send again.

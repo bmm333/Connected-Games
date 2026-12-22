@@ -108,4 +108,10 @@ class MatchCompletedListenerTest {
 
         assertThatThrownBy(() -> failing.onMessage(json(message()))).hasMessage("database is down");
     }
+
+    @Test
+    void fromAQueueAMessageNobodyCanReadGoesUpSoItEndsInTheDeadLetterQueue() {
+        assertThatThrownBy(() -> listener(new MatchCompletedResult.Applied(TOURNAMENT)).onQueueMessage("not json"))
+                .isInstanceOf(UnreadableMessageException.class);
+    }
 }
