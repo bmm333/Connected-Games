@@ -2,7 +2,7 @@
 #All built same way. so one file serves them
 
 #stg1 full jdk compile jar.
-FROM eclipse-temurin:25-jdk AS build
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS build
 WORKDIR /services
 COPY . .
 ARG SERVICE
