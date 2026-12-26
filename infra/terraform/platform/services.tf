@@ -111,7 +111,7 @@ resource "aws_ecs_task_definition" "app" {
   }])
 }
 resource "aws_ecs_service" "app" {
-  for_each = local.apps
+  for_each = { for name, app in local.apps : name => app if name != "gateway" }
 
   name            = each.key
   cluster         = aws_ecs_cluster.main.id
@@ -137,18 +137,31 @@ resource "aws_ecs_service" "app" {
     }
   }
 
-  dynamic "load_balancer" {
-    for_each = each.key == "gateway" ? [aws_lb_target_group.gateway.arn] : []
-
-    content {
-      target_group_arn = load_balancer.value
-      container_name   = each.key
-      container_port   = each.value.port
-    }
-  }
-
-  health_check_grace_period_seconds = each.key == "gateway" ? 120 : null
-
-  depends_on = [aws_ecs_cluster_capacity_providers.main, aws_lb_listener.https]
+  depends_on = [aws_ecs_cluster_capacity_providers.main]
 }
 
+resource "aws_ecs_service" "gateway" {
+  name            = "gateway"
+  cluster         = aws_ecs_cluster.main.id
+  task_definition = aws_ecs_task_definition.app["gateway"].arn
+  desired_count   = 1
+
+  capacity_provider_strategy {
+    capacity_provider = aws_ecs_capacity_provider.main.name
+    weight            = 1
+  }
+  service_connect_configuration {
+    enabled   = true
+    namespace = aws_service_discovery_http_namespace.main.arn
+  }
+
+  load_balancer {
+    target_group_arn = aws_lb_target_group.gateway.arn
+    container_name   = "gateway"
+    container_port   = local.apps.gateway.port
+  }
+
+  health_check_grace_period_seconds = 120
+
+  depends_on = [aws_ecs_service.app, aws_lb_listener.https]
+}
