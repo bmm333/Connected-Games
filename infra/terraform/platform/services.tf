@@ -28,6 +28,7 @@ locals {
         SPRING_DATASOURCE_URL     = local.database_url
         IDENTITY_JWKS_URI         = local.jwks_uri
         MATCH_COMPLETED_TOPIC_ARN = aws_sns_topic.match_completed.arn
+        MQTT_URL                  = "tcp://${aws_network_interface.broker.private_ip}:1883"
       }
       secrets = {
         MATCH_DB_PASSWORD = aws_ssm_parameter.db_password["match"].arn
