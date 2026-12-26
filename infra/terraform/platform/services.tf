@@ -1,0 +1,107 @@
+locals {
+  database_url = "jdbc:postgresql://${aws_db_instance.main.address}:5432/connectedgames"
+  apps = {
+    identity = {
+      port = 8101
+      environment = {
+        SPRING_DATASOURCE_URL = local.database_url
+      }
+      secrets = {
+        IDENTITY_DB_PASSWORD     = aws_ssm_parameter.db_password["identity"].arn
+        IDENTITY_JWT_PRIVATE_KEY = aws_ssm_parameter.jwt_private_key.arn
+      }
+    }
+    gateway = {
+      port = 8100
+      environment = {
+        IDENTITY_JWKS_URI       = "http://identity:8101/api/identity/.well-known/jwks.json"
+        GATEWAY_IDENTITY_URL    = "http://identity:8101"
+        GATEWAY_CATALOG_URL     = "http://catalog:8102"
+        GATEWAY_MATCH_URL       = "http://match:8103"
+        GATEWAY_TOURNAMENT_URL  = "http://tournament:8104"
+        GATEWAY_STATS_URL       = "http://stats:8105"
+        GATEWAY_ALLOWED_ORIGINS = "https://${var.domain}"
+      }
+      secrets = {}
+    }
+  }
+}
+data "aws_ecr_repository" "app" {
+  for_each = local.apps
+  name     = "connected-games/${each.key}"
+}
+resource "aws_ecs_task_definition" "app" {
+  for_each = local.apps
+
+  family                   = "connected-games-${each.key}"
+  network_mode             = "bridge"
+  requires_compatibilities = ["EC2"]
+  execution_role_arn       = aws_iam_role.execution.arn
+
+  container_definitions = jsonencode([{
+    name      = each.key
+    image     = "${data.aws_ecr_repository.app[each.key].repository_url}:${var.image_tag}"
+    cpu       = 256
+    memory    = 512
+    essential = true
+    portMappings = [{
+      name          = "http"
+      containerPort = each.value.port
+      hostPort      = 0
+      protocol      = "tcp"
+      appProtocol   = "http"
+    }]
+    environment = [for name, value in merge({ SPRING_PROFILES_ACTIVE = "aws" }, each.value.environment) : { name = name, value = value }]
+    secrets     = [for name, arn in each.value.secrets : { name = name, valueFrom = arn }]
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        awslogs-group         = aws_cloudwatch_log_group.ecs.name
+        awslogs-region        = "eu-central-1"
+        awslogs-stream-prefix = each.key
+      }
+    }
+  }])
+}
+resource "aws_ecs_service" "app" {
+  for_each = local.apps
+
+  name            = each.key
+  cluster         = aws_ecs_cluster.main.id
+  task_definition = aws_ecs_task_definition.app[each.key].arn
+  desired_count   = 1
+
+  capacity_provider_strategy {
+    capacity_provider = aws_ecs_capacity_provider.main.name
+    weight            = 1
+  }
+  service_connect_configuration {
+    enabled   = true
+    namespace = aws_service_discovery_http_namespace.main.arn
+
+    service {
+      port_name      = "http"
+      discovery_name = each.key
+
+      client_alias {
+        port     = each.value.port
+        dns_name = each.key
+      }
+    }
+  }
+
+  dynamic "load_balancer" {
+    for_each = each.key == "gateway" ? [aws_lb_target_group.gateway.arn] : []
+
+    content {
+      target_group_arn = load_balancer.value
+      container_name   = each.key
+      container_port   = each.value.port
+    }
+  }
+
+  health_check_grace_period_seconds = each.key == "gateway" ? 120 : null
+
+  depends_on = [aws_ecs_cluster_capacity_providers.main, aws_lb_listener.https]
+}
+
