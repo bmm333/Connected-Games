@@ -60,6 +60,12 @@ resource "aws_autoscaling_group" "ecs" {
   lifecycle {
     ignore_changes = [desired_capacity]
   }
+
+  depends_on = [
+    aws_iam_role_policy_attachment.ecs_instance,
+    aws_vpc_security_group_egress_rule.ecs_out,
+    aws_route_table_association.public,
+  ]
 }
 
 resource "aws_ecs_capacity_provider" "main" {
