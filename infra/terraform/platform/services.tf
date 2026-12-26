@@ -1,5 +1,6 @@
 locals {
   database_url = "jdbc:postgresql://${aws_db_instance.main.address}:5432/connectedgames"
+  jwks_uri     = "http://identity:8101/api/identity/.well-known/jwks.json"
   apps = {
     identity = {
       port = 8101
@@ -11,10 +12,54 @@ locals {
         IDENTITY_JWT_PRIVATE_KEY = aws_ssm_parameter.jwt_private_key.arn
       }
     }
+    catalog = {
+      port = 8102
+      environment = {
+        SPRING_DATASOURCE_URL = local.database_url
+        IDENTITY_JWKS_URI     = local.jwks_uri
+      }
+      secrets = {
+        CATALOG_DB_PASSWORD = aws_ssm_parameter.db_password["catalog"].arn
+      }
+    }
+    match = {
+      port = 8103
+      environment = {
+        SPRING_DATASOURCE_URL     = local.database_url
+        IDENTITY_JWKS_URI         = local.jwks_uri
+        MATCH_COMPLETED_TOPIC_ARN = aws_sns_topic.match_completed.arn
+      }
+      secrets = {
+        MATCH_DB_PASSWORD = aws_ssm_parameter.db_password["match"].arn
+      }
+    }
+    tournament = {
+      port = 8104
+      environment = {
+        SPRING_DATASOURCE_URL = local.database_url
+        IDENTITY_JWKS_URI     = local.jwks_uri
+        CATALOG_URL           = "http://catalog:8102/api/catalog"
+        TOURNAMENT_QUEUE      = aws_sqs_queue.match_completed["tournament"].name
+      }
+      secrets = {
+        TOURNAMENT_DB_PASSWORD = aws_ssm_parameter.db_password["tournament"].arn
+      }
+    }
+    stats = {
+      port = 8105
+      environment = {
+        SPRING_DATASOURCE_URL = local.database_url
+        IDENTITY_JWKS_URI     = local.jwks_uri
+        STATS_QUEUE           = aws_sqs_queue.match_completed["stats"].name
+      }
+      secrets = {
+        STATS_DB_PASSWORD = aws_ssm_parameter.db_password["stats"].arn
+      }
+    }
     gateway = {
       port = 8100
       environment = {
-        IDENTITY_JWKS_URI       = "http://identity:8101/api/identity/.well-known/jwks.json"
+        IDENTITY_JWKS_URI       = local.jwks_uri
         GATEWAY_IDENTITY_URL    = "http://identity:8101"
         GATEWAY_CATALOG_URL     = "http://catalog:8102"
         GATEWAY_MATCH_URL       = "http://match:8103"
@@ -37,6 +82,7 @@ resource "aws_ecs_task_definition" "app" {
   network_mode             = "bridge"
   requires_compatibilities = ["EC2"]
   execution_role_arn       = aws_iam_role.execution.arn
+  task_role_arn            = try(aws_iam_role.task[each.key].arn, null)
 
   container_definitions = jsonencode([{
     name      = each.key
@@ -51,7 +97,7 @@ resource "aws_ecs_task_definition" "app" {
       protocol      = "tcp"
       appProtocol   = "http"
     }]
-    environment = [for name, value in merge({ SPRING_PROFILES_ACTIVE = "aws" }, each.value.environment) : { name = name, value = value }]
+    environment = [for name, value in merge({ SPRING_PROFILES_ACTIVE = "aws", AWS_REGION = "eu-central-1" }, each.value.environment) : { name = name, value = value }]
     secrets     = [for name, arn in each.value.secrets : { name = name, valueFrom = arn }]
     logConfiguration = {
       logDriver = "awslogs"
