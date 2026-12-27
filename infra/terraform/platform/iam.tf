@@ -50,7 +50,7 @@ resource "aws_iam_role_policy_attachment" "execution" {
 data "aws_iam_policy_document" "read_secrets" {
   statement {
     actions   = ["ssm:GetParameters"]
-    resources = concat([for p in aws_ssm_parameter.db_password : p.arn], [aws_ssm_parameter.jwt_private_key.arn])
+    resources = concat([for p in aws_ssm_parameter.db_password : p.arn], [aws_ssm_parameter.jwt_private_key.arn, data.aws_ssm_parameter.demo_password_hash.arn])
   }
 
   statement {
