@@ -24,10 +24,12 @@ public class TransactionalRecordMatchEvent implements RecordMatchEventUseCase {
     @Override
     public RecordResult record(MatchEvent event,EventTopic topic)
     {
-        RecordResult result= transaction.execute(status -> delegate.record(event,topic));
-        if(result instanceof RecordResult.Accepted){
-            notifier.matchChanged(event.tableId(),event.matchId());
-        }
-        return result;
+        return transaction.execute(status -> {
+            RecordResult result = delegate.record(event, topic);
+            if (result instanceof RecordResult.Accepted) {
+                notifier.matchChanged(event.tableId(), event.matchId());
+            }
+            return result;
+        });
     }
 }

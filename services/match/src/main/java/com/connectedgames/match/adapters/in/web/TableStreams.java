@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,7 +27,7 @@ import com.connectedgames.match.adapters.in.web.WebResponses.MatchResponse;
 import com.connectedgames.match.application.MatchNotFoundException;
 import com.connectedgames.match.application.port.in.GetCurrentMatchUseCase;
 import com.connectedgames.match.application.port.in.GetMatchUseCase;
-import com.connectedgames.match.application.port.out.MatchChangeNotifier;
+import com.connectedgames.match.application.port.out.LiveScreens;
 import com.connectedgames.match.domain.MatchId;
 import com.connectedgames.match.domain.TableId;
 import com.connectedgames.match.domain.match.Match;
@@ -38,13 +39,14 @@ import jakarta.annotation.PreDestroy;
  * Client never sees a state that could still be rolled back.
  * */
 @Component
-class TableStreams implements MatchChangeNotifier{
+class TableStreams implements LiveScreens{
     private static final Logger log = LoggerFactory.getLogger(TableStreams.class);
     /**Browser reconnects by itself and gets curr match again*/
     private static final long TIMEOUT_MS = Duration.ofMinutes(30).toMillis();
     private final GetCurrentMatchUseCase getCurrentMatch;
     private final GetMatchUseCase getMatch;
     private final Map<TableId,List<SseEmitter>> emitters = new ConcurrentHashMap<>();
+    private final Map<TableId,MatchId> lastShown = new ConcurrentHashMap<>();
     //one thread for evth thats sent: updates leave in order of creation.
     //slow  client cnant stop thread that recives events from hub
     private final ExecutorService sender= Executors.newSingleThreadExecutor(
@@ -69,22 +71,40 @@ class TableStreams implements MatchChangeNotifier{
         emitter.onCompletion(() -> forget(tableId,emitter));
         emitter.onTimeout(emitter::complete);
         emitter.onError(error -> forget(tableId, emitter));
-        execute(() -> currentMatch(tableId).ifPresent(match -> send(tableId, emitter, match)));
+        execute(() -> currentMatch(tableId).ifPresent(match -> {
+            lastShown.put(tableId, match.id());
+            send(tableId, emitter, match);
+        }));
         return emitter;
     }
     @Override
-    public void matchChanged(TableId tableId, MatchId matchId) {
+    public void show(TableId tableId, MatchId matchId) {
         if (!emitters.containsKey(tableId)) {
             return;
         }
-        execute(() -> {
-            try {
-                Match match = getMatch.getMatch(matchId);
-                emitters.getOrDefault(tableId, List.of()).forEach(emitter -> send(tableId, emitter, match));
-            } catch (RuntimeException e) {
-                log.warn("Live update of table {} lost", tableId.value(), e);
+        execute(() -> sendToAll(tableId, () -> Optional.of(getMatch.getMatch(matchId))));
+    }
+
+    @Override
+    public void refresh() {
+        emitters.keySet().forEach(tableId -> execute(() -> {
+            MatchId last = lastShown.get(tableId);
+            if (last != null) {
+                sendToAll(tableId, () -> Optional.of(getMatch.getMatch(last)));
             }
-        });
+            sendToAll(tableId, () -> currentMatch(tableId).filter(match -> !match.id().equals(last)));
+        }));
+    }
+
+    private void sendToAll(TableId tableId, Supplier<Optional<Match>> read) {
+        try {
+            read.get().ifPresent(match -> {
+                lastShown.put(tableId, match.id());
+                emitters.getOrDefault(tableId, List.of()).forEach(emitter -> send(tableId, emitter, match));
+            });
+        } catch (RuntimeException e) {
+            log.warn("Live update of table {} lost", tableId.value(), e);
+        }
     }
 
     private Optional<Match> currentMatch(TableId tableId) {
@@ -116,7 +136,11 @@ class TableStreams implements MatchChangeNotifier{
     private void forget(TableId tableId, SseEmitter emitter) {
         emitters.computeIfPresent(tableId, (id, list) -> {
             list.remove(emitter);
-            return list.isEmpty() ? null : list;
+            if (list.isEmpty()) {
+                lastShown.remove(tableId);
+                return null;
+            }
+            return list;
         });
     }
 
