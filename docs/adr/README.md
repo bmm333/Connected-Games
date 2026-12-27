@@ -21,3 +21,4 @@
 | [ADR016](ADR016.md) | `MatchCompleted` through SNS and SQS on AWS, with a dead letter queue per service |
 | [ADR017](ADR017.md) | Live score shared between the copies of match with Postgres `NOTIFY` |
 | [ADR018](ADR018.md) | The platform on AWS: ECS on EC2, load balancer, RDS, broker on EC2, no NAT |
+| [ADR019](ADR019.md) | Deploy from GitHub Actions with OIDC |
