@@ -21,6 +21,9 @@ export const designTokens = {
     team: {
       red: 'var(--cg-color-team-red)',
       blue: 'var(--cg-color-team-blue)',
+      redFill: 'var(--cg-color-team-red-fill)',
+      blueFill: 'var(--cg-color-team-blue-fill)',
+      onFill: 'var(--cg-color-on-team)',
     },
     status: {
       success: 'var(--cg-color-status-success)',

@@ -22,8 +22,13 @@ import {
 } from '@domain/stats/LocalMatchHistory'
 import { loadVenueMatchHistory } from '@use-cases/stats/LoadVenueMatchHistory'
 import type { KeyValueStoreUseCases } from '@use-cases/storage/CreateKeyValueStoreUseCases'
+import type { SimulatorCatalogRepository } from '@domain/catalog/CatalogRepository'
+import { resultText, type GameRules } from '@domain/catalog/gameRules'
+import { MatchEventFeed } from '@match/ui/MatchEventFeed'
 import { useNetworkStatus } from '@shared/offline/useNetworkStatus'
-import { Badge, ThemeToggle } from '@ui'
+import { useGameRules } from '@surfaces/shared/useGameRules'
+import { formatDuration } from '@shared/lib/formatDuration'
+import { ThemeToggle } from '@ui'
 
 const HISTORY_KEY_PREFIX = 'PARTITA_KIOSK_MATCH_HISTORY_V1'
 const PARTICIPANT_HISTORY_KEY_PREFIX = 'PARTITA_KIOSK_PARTICIPANT_HISTORY_V1'
@@ -48,7 +53,7 @@ interface ParticipantHistorySnapshot {
 interface MatchHistoryRow {
   readonly matchId: string
   readonly endedAt: string
-  readonly tableId: string
+  readonly gameTypeId: string
   readonly redName: string
   readonly blueName: string
   readonly redScore: number
@@ -63,12 +68,6 @@ function messageFromError(error: unknown): string {
   return error instanceof Error ? error.message : 'Errore imprevisto'
 }
 
-function formatDuration(seconds: number): string {
-  const minutes = Math.floor(seconds / 60)
-  const remainingSeconds = seconds % 60
-  return `${minutes}:${String(remainingSeconds).padStart(2, '0')}`
-}
-
 function getResultLabel(replay: StoredMatchReplay): string {
   const { match } = replay
   if (match.reason === 'CANCELLED') return 'Annullata'
@@ -77,7 +76,7 @@ function getResultLabel(replay: StoredMatchReplay): string {
   const winnerSide = match.winnerSide ??
     (redScore === blueScore ? undefined : redScore > blueScore ? 'RED' : 'BLUE')
   if (!winnerSide) return 'Pareggio'
-  return `Vince ${winnerSide === 'RED' ? 'Rosso' : 'Blu'}`
+  return `Vince ${replaySideName(replay, winnerSide)}`
 }
 
 function replaySideName(replay: StoredMatchReplay, side: 'RED' | 'BLUE'): string {
@@ -94,13 +93,13 @@ function participantHistoryRow(entry: ParticipantHistoryEntry): MatchHistoryRow 
   const resultLabel = match.result === 'DRAW'
     ? 'Pareggio'
     : match.result === 'WIN'
-      ? `Vince ${match.side === 'RED' ? 'Rosso' : 'Blu'}`
-      : `Vince ${match.side === 'RED' ? 'Blu' : 'Rosso'}`
+      ? `Vince ${participantName}`
+      : `Vince ${opponentName}`
 
   return {
     matchId: match.matchId,
     endedAt: match.endedAt,
-    tableId: match.tableId,
+    gameTypeId: match.gameTypeId,
     redName,
     blueName,
     redScore: match.side === 'RED' ? match.pointsFor : match.pointsAgainst,
@@ -118,7 +117,7 @@ function replayHistoryRow(replay: StoredMatchReplay): MatchHistoryRow {
   return {
     matchId: match.matchId,
     endedAt: match.endedAt,
-    tableId: match.tableId,
+    gameTypeId: match.gameTypeId,
     redName: replaySideName(replay, 'RED'),
     blueName: replaySideName(replay, 'BLUE'),
     redScore: red?.score ?? 0,
@@ -190,27 +189,53 @@ function mergeParticipantHistory(
   return [...entries.values()].filter((entry) => kept.has(entry.match.matchId))
 }
 
+/** The goals of a match that is over. Its points say who scored and when, the score is counted here. */
+function ReplayGoals({ match, point }: {
+  match: Pick<MatchCompleted, 'startedAt' | 'endedAt' | 'reason' | 'sides' | 'points'>
+  point: GameRules['point']
+}) {
+  if (match.points.length === 0) {
+    return <p className="text-center text-[var(--cg-color-label-secondary)]">Nessun {point.one} registrato.</p>
+  }
+  const goalsUntil = (index: number, side: 'RED' | 'BLUE') =>
+    match.points.slice(0, index + 1).filter((item) => item.side === side).length
+  return (
+    <MatchEventFeed
+      point={point}
+      match={{ ...match, status: match.reason === 'CANCELLED' ? 'CANCELLED' : 'COMPLETED' }}
+      goals={match.points.map((item, index) => ({
+        side: item.side,
+        occurredAt: item.occurredAt,
+        red: goalsUntil(index, 'RED'),
+        blue: goalsUntil(index, 'BLUE'),
+      }))}
+    />
+  )
+}
+
 function StatsTile({ label, value, detail }: {
   label: string
   value: string
   detail: string
 }) {
   return (
-    <article className="rounded-2xl border border-[var(--cg-color-border-subtle)] bg-[var(--cg-color-bg-secondary-elevated)] p-4 sm:p-5">
-      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--cg-color-label-secondary)]">
+    <article className="cg-metric">
+      <p className="cg-metric-label">
         {label}
       </p>
-      <p className="mt-2 text-3xl font-bold tabular-nums sm:text-4xl">{value}</p>
-      <p className="mt-1 truncate text-xs text-[var(--cg-color-label-tertiary)]">{detail}</p>
+      <p className="cg-metric-value">{value}</p>
+      <p className="cg-metric-detail">{detail}</p>
     </article>
   )
 }
 
 export function StatisticsHistoryView({
+  catalog,
   stats,
   matchEvents,
   storage,
 }: {
+  catalog?: Pick<SimulatorCatalogRepository, 'listGameTypes'>
   stats: StatsRepository
   matchEvents: MatchEventPublisher
   storage: KeyValueStoreUseCases
@@ -218,6 +243,7 @@ export function StatisticsHistoryView({
   const [searchParams] = useSearchParams()
   const venueId = searchParams.get('venueId') ?? ''
   const networkOnline = useNetworkStatus()
+  const rulesOf = useGameRules(catalog)
   const queryClient = useQueryClient()
   const [mqttStatus, setMqttStatus] = useState<MqttConnectionStatus>('offline')
   const [realtimeError, setRealtimeError] = useState<string>()
@@ -423,28 +449,20 @@ export function StatisticsHistoryView({
     <main className="flex h-dvh w-screen flex-col overflow-hidden bg-[var(--cg-color-bg-primary)] p-4 sm:p-6 lg:p-8">
       <header className="mb-4 flex shrink-0 items-center justify-between gap-4 sm:mb-5">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--cg-color-accent-label)]">
-            Arena · Statistiche
-          </p>
-          <h1 className="mt-1 truncate text-2xl font-extrabold tracking-tight sm:text-4xl">
-            Statistiche &amp; storico partite
+          <h1 className="truncate text-2xl font-bold tracking-tight sm:text-3xl">
+            Statistiche e partite
           </h1>
-          <p className="mt-1 text-xs text-[var(--cg-color-label-secondary)] sm:text-sm">
-            {venueId
-              ? `Locale ${venueId} · classifica API e replay acquisiti da questa postazione`
-              : 'Seleziona il locale aggiungendo venueId all’indirizzo'}
-          </p>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          <Badge tone={isLive ? 'success' : 'warning'}>
-            {!networkOnline
-              ? 'Offline'
-              : mqttStatus === 'connected'
-                ? 'Live'
+          {!isLive && (
+            <span className="text-sm text-[var(--cg-color-status-warning)]">
+              {!networkOnline
+                ? 'Offline'
                 : mqttStatus === 'connecting' || mqttStatus === 'reconnecting'
                   ? 'Connessione…'
                   : 'Dati salvati'}
-          </Badge>
+            </span>
+          )}
           <ThemeToggle />
           <Link to={`/attract${venueQuery}`} className="cg-button cg-button-secondary hidden sm:inline-flex">
             Schermata iniziale
@@ -453,12 +471,11 @@ export function StatisticsHistoryView({
       </header>
 
       {!venueId ? (
-        <section className="grid min-h-0 flex-1 place-items-center rounded-2xl border border-[var(--cg-color-border-subtle)] bg-[var(--cg-color-bg-secondary-elevated)] p-8 text-center">
+        <section className="grid min-h-0 flex-1 place-items-center border-t-2 border-[var(--cg-color-label-primary)] p-8 text-center">
           <div>
             <h2 className="text-2xl font-bold">Locale non selezionato</h2>
             <p className="mt-3 max-w-xl text-[var(--cg-color-label-secondary)]">
-              Apri questa schermata con un identificativo venue, ad esempio
-              {' '}<code>?venueId=&lt;uuid&gt;</code>, per caricare statistiche e classifica.
+              Aggiungi <code>?venueId=…</code> all’indirizzo di questa pagina.
             </p>
           </div>
         </section>
@@ -466,13 +483,13 @@ export function StatisticsHistoryView({
         <>
           {(leaderboard.isError || summary.isError || history.isError ||
             participantHistory.isError || participantHistoryWarning || realtimeError) && (
-            <p role="alert" className="mb-3 shrink-0 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-[var(--cg-color-status-warning)]">
+            <p role="alert" className="mb-3 shrink-0 py-2 text-sm text-[var(--cg-color-status-warning)]">
               {realtimeError ?? participantHistoryWarning ??
-                'Connessione ai servizi non riuscita: mostro i dati disponibili in cache.'}
+                'Connessione non riuscita: questi sono gli ultimi dati salvati.'}
             </p>
           )}
 
-          <section aria-label="Riepilogo statistiche" className="mb-4 grid shrink-0 grid-cols-2 gap-3 sm:mb-5 sm:grid-cols-4">
+          <section aria-label="Riepilogo statistiche" className="cg-metrics is-inline mb-4 shrink-0 sm:mb-5">
             <StatsTile
               label="Partite concluse"
               value={String(totals.matches)}
@@ -486,26 +503,26 @@ export function StatisticsHistoryView({
             <StatsTile
               label="Durata media"
               value={formatDuration(totals.averageDurationSeconds)}
-              detail="Minuti : secondi"
+              detail="Minuti e secondi"
             />
             <StatsTile
-              label="Replay disponibili"
+              label="Partite in elenco"
               value={String(historyRows.length)}
-              detail="Storico API e replay locali"
+              detail="Concluse o annullate"
             />
           </section>
 
-          <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:grid-rows-1">
-            <section aria-labelledby="leaderboard-title" className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-[var(--cg-color-border-subtle)] bg-[var(--cg-color-bg-secondary-elevated)]">
-              <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--cg-color-border-subtle)] px-4 py-3 sm:px-5">
+          <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-4 lg:gap-x-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:grid-rows-1">
+            <section aria-labelledby="leaderboard-title" className="flex min-h-0 flex-col overflow-hidden border-t-2 border-[var(--cg-color-label-primary)]">
+              <header className="flex shrink-0 items-center justify-between gap-3 py-3">
                 <div>
                   <h2 id="leaderboard-title" className="text-lg font-bold sm:text-xl">Classifica</h2>
                   <p className="text-xs text-[var(--cg-color-label-secondary)]">
                     {leaderboard.data?.length
-                      ? 'Statistiche aggregate del servizio'
+                      ? 'Tutte le partite del locale'
                       : participantLeaderboard.length
                         ? 'Calcolata dallo storico dei partecipanti'
-                        : 'Calcolata dai replay locali'}
+                        : 'Dalle partite viste da questo schermo'}
                   </p>
                 </div>
                 <Link to={`/leaderboard${venueQuery}`} className="text-sm font-semibold text-[var(--cg-color-accent-label)]">
@@ -514,16 +531,16 @@ export function StatisticsHistoryView({
               </header>
               <div className="min-h-0 flex-1 overflow-auto">
                 {leaderboard.isPending && !leaderboardEntries.length ? (
-                  <p role="status" className="p-5 text-sm text-[var(--cg-color-label-secondary)]">
+                  <p role="status" className="text-sm text-[var(--cg-color-label-secondary)]">
                     Caricamento classifica…
                   </p>
                 ) : leaderboardEntries.length === 0 ? (
-                  <p className="p-5 text-sm text-[var(--cg-color-label-secondary)]">
+                  <p className="text-sm text-[var(--cg-color-label-secondary)]">
                     Nessun risultato disponibile per questo locale.
                   </p>
                 ) : (
                   <table className="w-full text-left text-sm">
-                    <thead className="sticky top-0 bg-[var(--cg-color-bg-secondary-elevated)] text-xs uppercase tracking-wider text-[var(--cg-color-label-tertiary)]">
+                    <thead className="sticky top-0 bg-[var(--cg-color-bg-primary)] text-sm text-[var(--cg-color-label-secondary)]">
                       <tr>
                         <th className="px-4 py-3">Pos.</th>
                         <th className="px-2 py-3">Giocatore</th>
@@ -534,14 +551,14 @@ export function StatisticsHistoryView({
                     <tbody className="divide-y divide-[var(--cg-color-border-subtle)]">
                       {leaderboardEntries.slice(0, 20).map((entry) => (
                         <tr key={entry.participantId}>
-                          <td className="px-4 py-3 font-mono text-[var(--cg-color-label-secondary)]">
-                            #{entry.rank}
+                          <td className="px-4 py-3 font-bold tabular-nums">
+                            {entry.rank}
                           </td>
                           <td className="max-w-0 truncate px-2 py-3 font-semibold">
                             {entry.displayName ?? entry.participantId}
                           </td>
-                          <td className="px-2 py-3 text-right font-mono">{entry.wins}</td>
-                          <td className="px-4 py-3 text-right font-mono">
+                          <td className="px-2 py-3 text-right tabular-nums">{entry.wins}</td>
+                          <td className="px-4 py-3 text-right tabular-nums">
                             {entry.pointsFor - entry.pointsAgainst}
                           </td>
                         </tr>
@@ -552,8 +569,8 @@ export function StatisticsHistoryView({
               </div>
             </section>
 
-            <section aria-labelledby="history-title" className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-[var(--cg-color-border-subtle)] bg-[var(--cg-color-bg-secondary-elevated)]">
-              <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--cg-color-border-subtle)] px-4 py-3 sm:px-5">
+            <section aria-labelledby="history-title" className="flex min-h-0 flex-col overflow-hidden border-t-2 border-[var(--cg-color-label-primary)]">
+              <header className="flex shrink-0 items-center justify-between gap-3 py-3">
                 <div>
                   <h2 id="history-title" className="text-lg font-bold sm:text-xl">Partite concluse</h2>
                   <p className="text-xs text-[var(--cg-color-label-secondary)]">
@@ -568,162 +585,78 @@ export function StatisticsHistoryView({
                   </span>
                 )}
               </header>
-              <div className="min-h-0 flex-1 space-y-3 overflow-auto p-3 sm:p-4">
+              <div className="min-h-0 flex-1 overflow-auto">
                 {history.isPending || participantHistory.isPending ? (
-                  <p role="status" className="p-3 text-sm text-[var(--cg-color-label-secondary)]">
+                  <p role="status" className="text-sm text-[var(--cg-color-label-secondary)]">
                     Caricamento storico partite…
                   </p>
                 ) : historyRows.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-[var(--cg-color-border-subtle)] p-5 text-sm text-[var(--cg-color-label-secondary)]">
-                    Nessuna partita trovata per i partecipanti in classifica o ricevuta da questo kiosk.
+                  <p className="text-sm text-[var(--cg-color-label-secondary)]">
+                    Ancora nessuna partita conclusa.
                   </p>
                 ) : historyRows.slice(0, 100).map((row) => {
+                  const rules = rulesOf(row.gameTypeId)
+                  const { point } = rules
                   const metrics = row.replay ? getReplayMetrics(row.replay) : undefined
                   const expanded = expandedMatchId === row.matchId
                   const localReplay = expanded ? row.replay : undefined
                   return (
                     <article
                       key={row.matchId}
-                      className="rounded-xl border border-[var(--cg-color-border-subtle)] bg-[var(--cg-color-bg-primary)] p-3 sm:p-4"
+                      className="border-t border-[var(--cg-color-border-subtle)] py-4"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="truncate text-xs text-[var(--cg-color-label-tertiary)]">
-                            {new Date(row.endedAt).toLocaleString()}
-                            {' · Tavolo '}
-                            {row.tableId.slice(0, 8)}
-                          </p>
-                          <h3 className="mt-1 truncate text-sm font-bold sm:text-base">
-                            {row.redName} vs {row.blueName}
-                          </h3>
-                          <p className="text-xs text-[var(--cg-color-label-secondary)]">
-                            {row.resultLabel}
-                          </p>
-                        </div>
-                        <Badge tone={row.cancelled ? 'warning' : 'neutral'}>
-                          {row.cancelled ? 'Annullata' : 'Conclusa'}
-                        </Badge>
-                      </div>
-                      <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
-                        <div className="min-w-0">
-                          <p className="truncate text-xs text-[var(--cg-color-label-secondary)]">
-                            {row.redName}
-                          </p>
-                          <p className="text-2xl font-extrabold tabular-nums text-red-400">
-                            {row.redScore}
-                          </p>
-                        </div>
-                        <span className="text-sm text-[var(--cg-color-label-tertiary)]">—</span>
-                        <div className="min-w-0">
-                          <p className="truncate text-xs text-[var(--cg-color-label-secondary)]">
-                            {row.blueName}
-                          </p>
-                          <p className="text-2xl font-extrabold tabular-nums text-blue-400">
-                            {row.blueScore}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-[var(--cg-color-border-subtle)] pt-2 text-xs text-[var(--cg-color-label-secondary)]">
-                        <span>Durata {formatDuration(row.durationSeconds)}</span>
-                        {row.replay && metrics ? (
-                          <>
-                            <span>Cambi di vantaggio {metrics.leadChanges}</span>
+                      <h3 className={`cg-result${rules.resultOnly ? ' is-neutral' : ''}`}>
+                        <span>{row.redName}</span>
+                        <span className="cg-result-score">{resultText(row.redScore, row.blueScore, rules)}</span>
+                        <span>{row.blueName}</span>
+                      </h3>
+                      <p className="mt-1 text-center text-sm text-[var(--cg-color-label-secondary)]">
+                        <span>{row.resultLabel}</span>
+                        {', '}
+                        {new Date(row.endedAt).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}
+                        {', durata '}
+                        {formatDuration(row.durationSeconds)}
+                      </p>
+                      {row.replay && metrics && !rules.resultOnly && (
+                        <p className="mt-1 flex flex-wrap justify-center gap-x-4 text-sm text-[var(--cg-color-label-secondary)]">
+                          <span>Cambi di vantaggio {metrics.leadChanges}</span>
+                          {metrics.longestStreak && (
                             <span>
-                              Striscia max {metrics.longestStreak
-                                ? `${replaySideName(row.replay, metrics.longestStreak.side)} ×${metrics.longestStreak.length}`
-                                : '—'}
+                              {metrics.longestStreak.length} {metrics.longestStreak.length === 1 ? point.one : point.many} di fila per {replaySideName(row.replay, metrics.longestStreak.side)}
                             </span>
-                          </>
-                        ) : (
-                          <span>Replay punto per punto disponibile su richiesta</span>
-                        )}
-                      </div>
-                      <button
+                          )}
+                        </p>
+                      )}
+                      {!rules.resultOnly && <button
                         type="button"
-                        className="mt-3 text-sm font-semibold text-[var(--cg-color-accent-label)]"
+                        className="mx-auto mt-2 block min-h-11 cursor-pointer text-sm font-semibold text-[var(--cg-color-accent-label)]"
                         aria-expanded={expanded}
                         onClick={() => setExpandedMatchId(expanded ? undefined : row.matchId)}
                       >
-                        {expanded ? 'Chiudi replay dettagliato' : 'Apri replay dettagliato'}
-                      </button>
+                        {expanded ? 'Nascondi' : 'Vedi'} i {point.many}
+                      </button>}
                       {expanded && (
-                        <div className="mt-3 rounded-lg border border-[var(--cg-color-border-subtle)] p-3 text-sm">
+                        <div className="mt-3 text-sm">
                           {localReplay ? (
-                            <>
-                              <p className="font-semibold">
-                                Durata {formatDuration(metrics?.durationSeconds ?? 0)}
-                                {' · Cambi di vantaggio '}
-                                {metrics?.leadChanges ?? 0}
-                                {' · Striscia massima '}
-                                {metrics?.longestStreak
-                                  ? `${metrics.longestStreak.side === 'RED' ? row.redName : row.blueName} ×${metrics.longestStreak.length}`
-                                  : '—'}
-                              </p>
-                              {localReplay.match.points.length === 0 ? (
-                                <p className="mt-2 text-[var(--cg-color-label-secondary)]">
-                                  Nessun punto registrato nel replay.
-                                </p>
-                              ) : (
-                                <ol className="mt-2 max-h-40 space-y-1 overflow-auto">
-                                  {localReplay.match.points.map((point) => (
-                                    <li key={point.seq} className="flex justify-between gap-3">
-                                      <span>
-                                        {point.side === 'RED' ? row.redName : row.blueName} segna
-                                      </span>
-                                      <time dateTime={point.occurredAt} className="shrink-0 text-[var(--cg-color-label-secondary)]">
-                                        {new Date(point.occurredAt).toLocaleTimeString()}
-                                      </time>
-                                    </li>
-                                  ))}
-                                </ol>
-                              )}
-                            </>
+                            <ReplayGoals point={point} match={localReplay.match} />
                           ) : matchDetails.isFetching ? (
-                            <p role="status">Caricamento replay dettagliato…</p>
+                            <p role="status">Caricamento dei {point.many}…</p>
                           ) : matchDetails.isError ? (
                             <p role="alert" className="text-[var(--cg-color-status-warning)]">
-                              Replay dettagliato non disponibile: {messageFromError(matchDetails.error)}
+                              Dettaglio non disponibile: {messageFromError(matchDetails.error)}
                             </p>
                           ) : matchDetails.data ? (
-                            <>
-                              <p className="font-semibold">
-                                Durata {formatDuration(matchDetails.data.durationSeconds)}
-                                {' · Cambi di vantaggio '}
-                                {matchDetails.data.leadChanges}
-                                {' · Striscia massima '}
-                                {matchDetails.data.longestStreak
-                                  ? `${matchDetails.data.longestStreak.side === 'RED' ? row.redName : row.blueName} ×${matchDetails.data.longestStreak.length}`
-                                  : '—'}
-                              </p>
-                              {matchDetails.data.points.length === 0 ? (
-                                <p className="mt-2 text-[var(--cg-color-label-secondary)]">
-                                  Nessun punto registrato nel replay.
-                                </p>
-                              ) : (
-                                <ol className="mt-2 max-h-40 space-y-1 overflow-auto">
-                                  {matchDetails.data.points.map((point) => (
-                                    <li key={point.seq} className="flex justify-between gap-3">
-                                      <span>
-                                        {point.side === 'RED' ? row.redName : row.blueName} segna
-                                      </span>
-                                      <time dateTime={point.occurredAt} className="shrink-0 text-[var(--cg-color-label-secondary)]">
-                                        {new Date(point.occurredAt).toLocaleTimeString()}
-                                      </time>
-                                    </li>
-                                  ))}
-                                </ol>
-                              )}
-                            </>
+                            <ReplayGoals point={point} match={matchDetails.data} />
                           ) : (
-                            <p>Seleziona una partita per caricare il replay.</p>
+                            <p>Il dettaglio di questa partita non è disponibile.</p>
                           )}
                         </div>
                       )}
                     </article>
                   )
                 })}
-                <p className="px-2 pb-2 text-xs text-[var(--cg-color-label-tertiary)]">
-                  Storico ricostruito dagli incontri dei primi 100 partecipanti in classifica e dagli eventi MQTT ricevuti da questo kiosk. Gli incontri anonimi/non associati a quei partecipanti non sono enumerabili tramite le API disponibili.
+                <p className="py-3 text-xs text-[var(--cg-color-label-tertiary)]">
+                  Le partite dei primi 100 in classifica e quelle viste da questo schermo. Mancano quelle giocate da altri senza account.
                 </p>
               </div>
             </section>

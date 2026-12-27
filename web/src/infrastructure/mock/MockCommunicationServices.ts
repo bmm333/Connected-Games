@@ -47,6 +47,24 @@ const table: Table = {
   status: 'FREE',
 }
 
+// A game with only a winner, on a table without a hub.
+const chess: GameType = {
+  id: '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f15',
+  name: 'Scacchi',
+  mode: 'INDIVIDUAL',
+  participantsPerSide: 1,
+  pointsToWin: 1,
+}
+
+const chessTable: Table = {
+  id: '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f16',
+  venueId: venue.id,
+  name: 'Scacchiera Demo',
+  code: 'DEMO02',
+  gameTypeId: chess.id,
+  status: 'FREE',
+}
+
 const demoMatch: Match = {
   id: '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f14',
   tableId: table.id,
@@ -62,6 +80,18 @@ const demoMatch: Match = {
   startedAt: '2026-11-25T18:00:00.000Z',
 }
 
+// The goals of the demo match, one every 40 seconds: they add up to its score.
+const demoTimeline: MatchTimelineEntry[] = [
+  { seq: 1, type: 'MatchStarted', occurredAt: demoMatch.startedAt },
+  ...(['RED', 'BLUE', 'RED', 'RED', 'BLUE', 'BLUE', 'RED', 'BLUE', 'RED', 'RED', 'BLUE', 'RED'] as const)
+    .map((side, index): MatchTimelineEntry => ({
+      seq: index + 2,
+      type: 'GoalScored',
+      side,
+      occurredAt: new Date(Date.parse(demoMatch.startedAt) + (index + 1) * 40_000).toISOString(),
+    })),
+]
+
 function createMockCatalog(): SimulatorCatalogRepository {
   const venueSummary: VenueSummary = {
     id: venue.id,
@@ -69,12 +99,14 @@ function createMockCatalog(): SimulatorCatalogRepository {
     city: venue.city,
     type: venue.type,
   }
-  const lookup: TableLookup = { table, venue: venueSummary, gameType }
+  const lookups: readonly TableLookup[] = [
+    { table, venue: venueSummary, gameType },
+    { table: chessTable, venue: venueSummary, gameType: chess },
+  ]
   return {
     async resolveTableByCode(code) {
-      if (code.trim().toUpperCase() !== table.code) {
-        throw new Error('Table code was not found in the mock catalog')
-      }
+      const lookup = lookups.find((item) => item.table.code === code.trim().toUpperCase())
+      if (!lookup) throw new Error('Table code was not found in the mock catalog')
       return lookup
     },
     async listVenues() {
@@ -86,10 +118,10 @@ function createMockCatalog(): SimulatorCatalogRepository {
     },
     async listTables(venueId) {
       if (venueId !== venue.id) throw new Error('Venue was not found in the mock catalog')
-      return [table]
+      return [table, chessTable]
     },
     async listGameTypes() {
-      return [gameType]
+      return [gameType, chess]
     },
   }
 }
@@ -102,7 +134,7 @@ function createMockMatchServices(): CommunicationServices['matches'] & {
   const listeners = new Map<string, Set<(match: Match) => void>>()
   const completedListeners = new Set<(match: MatchCompleted) => void>()
   const pointsByTable = new Map<string, MatchCompleted['points'][number][]>()
-  const timelinesByMatchId = new Map<string, MatchTimelineEntry[]>()
+  const timelinesByMatchId = new Map<string, MatchTimelineEntry[]>([[demoMatch.id, demoTimeline]])
 
   function emit(tableId: string, match: Match) {
     matches.set(tableId, match)
@@ -118,7 +150,7 @@ function createMockMatchServices(): CommunicationServices['matches'] & {
     },
     async getMatchTimeline(matchId) {
       if (![...matches.values()].some((match) => match.id === matchId)) return undefined
-      return timelinesByMatchId.get(matchId) ?? []
+      return [...(timelinesByMatchId.get(matchId) ?? [])]
     },
     subscribe(tableId, onMatch, onStatus) {
       const callbacks = listeners.get(tableId) ?? new Set<(match: Match) => void>()

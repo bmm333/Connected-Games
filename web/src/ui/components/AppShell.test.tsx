@@ -11,7 +11,7 @@ describe('AppShell kiosk network status', () => {
     try {
       render(
         <MemoryRouter initialEntries={['/']}>
-          <AppShell surface="kiosk" title="Kiosk">
+          <AppShell surface="kiosk">
             <p>Pairing</p>
           </AppShell>
         </MemoryRouter>,
@@ -35,7 +35,7 @@ describe('AppShell kiosk network status', () => {
   it('keeps the statistics route full-bleed while preserving the kiosk network status', () => {
     render(
       <MemoryRouter initialEntries={['/statistics']}>
-        <AppShell surface="kiosk" title="Kiosk">
+        <AppShell surface="kiosk">
           <p>Statistics screen</p>
         </AppShell>
       </MemoryRouter>,

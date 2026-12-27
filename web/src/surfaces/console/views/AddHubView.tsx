@@ -27,10 +27,10 @@ export function AddHubView() {
 
   return (
     <AdminSectionShell title="Aggiungi hub" description="Collega un nuovo hub o display al locale generando un codice di associazione.">
-      <Card elevated className="mx-auto max-w-2xl">
+      <Card elevated className="max-w-md">
         <form className="space-y-5" onSubmit={(event) => void handleSubmit(event)}>
-          <Input label="ID Locale (UUID)" value={venueId} onChange={(e) => setVenueId(e.target.value)} placeholder="018f..." required />
-          <Input label="ID Tavolo (UUID)" value={tableId} onChange={(e) => setTableId(e.target.value)} placeholder="018f..." required />
+          <Input label="ID del locale" value={venueId} onChange={(e) => setVenueId(e.target.value)} placeholder="018f..." required />
+          <Input label="ID del tavolo" value={tableId} onChange={(e) => setTableId(e.target.value)} placeholder="018f..." required />
           {error && <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">{error}</p>}
           {pairingCode && (
             <p role="status" className="text-sm text-[var(--cg-color-status-success)]">

@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../composition-root', () => ({
   getPlayerDependencies: () => ({
+    catalog: { listTables: async () => [] },
     matches: {
       getCurrentMatch: mocks.getCurrentMatch,
       getMatch: mocks.getMatch,
@@ -77,8 +78,11 @@ describe('MatchView', () => {
       </QueryClientProvider>,
     )
 
-    expect(await screen.findByText('Partita conclusa')).toBeInTheDocument()
-    expect(screen.getByText('Rosso ha segnato')).toBeInTheDocument()
+    expect(await screen.findByText(/Partita conclusa/)).toBeInTheDocument()
+    expect(await screen.findByText('Gol di Rosso')).toBeInTheDocument()
+    expect(screen.getByText('1–0')).toBeInTheDocument()
+    expect(screen.getByText(/^1:00, ore/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Torna alla lobby' })).toHaveAttribute('href', '/lobby')
     expect(mocks.getMatch).toHaveBeenCalledWith('match-id')
     expect(mocks.getMatchTimeline).toHaveBeenCalledWith('match-id')
   })

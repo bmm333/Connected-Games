@@ -4,7 +4,8 @@ test.describe('kiosk scoreboard', () => {
   test('shows the live match of the table given in the address', async ({ page }) => {
     await page.goto(`${URLS.kiosk}/live?tableId=${DEMO.tableId}`)
 
-    await expect(page.getByText('Rossi')).toBeVisible()
+    await expect(page.getByText('Rossi', { exact: true })).toBeVisible()
+    await expect(page.getByText('Gol di Rossi').first()).toBeVisible()
     await expect(page.getByText('Blu', { exact: true })).toBeVisible()
     await expect(page.getByText('7', { exact: true })).toBeVisible()
     await expect(page.getByText('5', { exact: true })).toBeVisible()

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { gameRules } from '@domain/catalog/gameRules'
 import { Button, Card } from '@ui'
 import { useConsoleDependencies } from '../dependencies'
 import { useConsoleCatalogTables } from '../hooks/useConsoleCatalogTables'
@@ -20,10 +21,7 @@ export function GameTypesView() {
   }
 
   return (
-    <AdminSectionShell
-      title="Tipi di gioco"
-      description="Consulta le tipologie, le regole e dove sono installate."
-    >
+    <AdminSectionShell title="Tipi di gioco">
       {gameTypesQuery.isPending ? (
         <Card elevated><p role="status">Caricamento tipi di gioco…</p></Card>
       ) : gameTypesQuery.isError ? (
@@ -51,8 +49,8 @@ export function GameTypesView() {
                     <dd>{gameType.participantsPerSide}</dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt>Punti per vincere</dt>
-                    <dd>{gameType.pointsToWin}</dd>
+                    <dt>{gameRules(gameType).resultOnly ? 'Risultato' : 'Punti per vincere'}</dt>
+                    <dd>{gameRules(gameType).resultOnly ? 'Vittoria o patta' : gameType.pointsToWin}</dd>
                   </div>
                   <div className="flex justify-between gap-3">
                     <dt>Tavoli installati</dt>

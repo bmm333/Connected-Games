@@ -1,3 +1,4 @@
+import { ROLE_LABELS } from '../roleLabels'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card } from '@ui'
 import { useConsoleDependencies } from '../dependencies'
@@ -22,8 +23,7 @@ export function UsersView() {
 
   return (
     <AdminSectionShell
-      title="Profilo utente"
-      description="Consulta i dati del tuo account Identity."
+      title="Profilo"
     >
       {currentUserQuery.isPending ? (
         <Card elevated><p role="status">Caricamento profilo…</p></Card>
@@ -46,7 +46,7 @@ export function UsersView() {
             </div>
             <div className="flex flex-wrap justify-between gap-2">
               <dt className="text-[var(--cg-color-label-secondary)]">Ruolo Console</dt>
-              <dd>{currentUserQuery.data.role.replaceAll('_', ' ')}</dd>
+              <dd>{ROLE_LABELS[currentUserQuery.data.role] ?? currentUserQuery.data.role}</dd>
             </div>
             {currentUserQuery.data.user.playerId && (
               <div className="flex flex-wrap justify-between gap-2">

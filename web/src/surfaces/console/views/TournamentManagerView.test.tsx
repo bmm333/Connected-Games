@@ -3,19 +3,22 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '@ui'
-import type { TournamentRepository } from '@domain/tournament/TournamentRepository'
+import type { Tournament, TournamentRepository } from '@domain/tournament/TournamentRepository'
 import type { ConsoleDependencies } from '../composition-root'
 import { ConsoleDependenciesContext } from '../dependencies'
 import { TournamentManagerView } from './TournamentManagerView'
 
-function renderView(tournaments: TournamentRepository) {
+function renderView(
+  tournaments: TournamentRepository,
+  game = { id: 'game-type-1', name: 'Calcio balilla', pointsToWin: 10 },
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   const dependencies = {
     tournaments,
     catalog: {
-      listGameTypes: vi.fn().mockResolvedValue([{ id: 'game-type-1', name: 'Calcio balilla' }]),
+      listGameTypes: vi.fn().mockResolvedValue([game]),
       listVenues: vi.fn().mockResolvedValue([]),
     },
     consoleAuth: { getCurrentSession: vi.fn().mockResolvedValue(undefined) },
@@ -138,9 +141,9 @@ describe('TournamentManagerView', () => {
     expect(tournaments.getStandings).toHaveBeenCalledWith('tournament-1')
 
     fireEvent.click(screen.getByRole('button', { name: 'Partite' }))
-    fireEvent.click(await screen.findByRole('button', { name: /Turno 1 · COMPLETED/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Turno 1 · Conclusa/ }))
 
-    expect(await screen.findByText('Risultato: 5 – 3 · fonte MATCH'))
+    expect(await screen.findByText('Risultato: 5 – 3, giocata al tavolo'))
       .toBeInTheDocument()
     expect(tournaments.getMatch)
       .toHaveBeenCalledWith('tournament-1', 'bracket-match-1')
@@ -191,16 +194,16 @@ describe('TournamentManagerView', () => {
     fireEvent.change(await screen.findByLabelText('Nome squadra'), {
       target: { value: 'Le Tigri' },
     })
-    fireEvent.change(screen.getByLabelText('Player ID membro 1'), {
+    fireEvent.change(screen.getByLabelText('ID giocatore 1'), {
       target: { value: 'player-1' },
     })
-    fireEvent.change(screen.getByLabelText('Nome membro 1'), {
+    fireEvent.change(screen.getByLabelText('Nome giocatore 1'), {
       target: { value: 'Giocatore Uno' },
     })
-    fireEvent.change(screen.getByLabelText('Player ID membro 2'), {
+    fireEvent.change(screen.getByLabelText('ID giocatore 2'), {
       target: { value: 'player-2' },
     })
-    fireEvent.change(screen.getByLabelText('Nome membro 2'), {
+    fireEvent.change(screen.getByLabelText('Nome giocatore 2'), {
       target: { value: 'Giocatore Due' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Iscrivi partecipante' }))
@@ -240,7 +243,7 @@ describe('TournamentManagerView', () => {
     renderView(tournaments)
     fireEvent.click(await screen.findByRole('button', { name: 'Crea torneo' }))
 
-    fireEvent.change(await screen.findByLabelText('Organization ID'), {
+    fireEvent.change(await screen.findByLabelText('ID organizzazione'), {
       target: { value: 'organization-1' },
     })
     fireEvent.change(screen.getByLabelText('Tipologia di gioco'), {
@@ -295,7 +298,7 @@ describe('TournamentManagerView', () => {
 
     renderView(tournaments)
     fireEvent.click(await screen.findByRole('button', { name: 'Crea torneo' }))
-    fireEvent.change(await screen.findByLabelText('Organization ID'), {
+    fireEvent.change(await screen.findByLabelText('ID organizzazione'), {
       target: { value: 'organization-1' },
     })
     fireEvent.change(screen.getByLabelText('Tipologia di gioco'), {
@@ -361,14 +364,14 @@ describe('TournamentManagerView', () => {
     }
 
     renderView(tournaments)
-    fireEvent.click(await screen.findByRole('button', { name: /Turno 1 · READY/ }))
-    fireEvent.change(await screen.findByLabelText('Punteggio rosso'), {
+    fireEvent.click(await screen.findByRole('button', { name: /Turno 1 · Da giocare/ }))
+    fireEvent.change(await screen.findByLabelText('Punteggio di Rosso'), {
       target: { value: '2' },
     })
-    fireEvent.change(screen.getByLabelText('Punteggio blu'), {
+    fireEvent.change(screen.getByLabelText('Punteggio di Blu'), {
       target: { value: '2' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Registra risultato manuale' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Registra risultato' }))
 
     await waitFor(() => expect(tournaments.setMatchResult).toHaveBeenCalledWith(
       'round-robin-cup',
@@ -385,7 +388,7 @@ describe('TournamentManagerView', () => {
 
     renderView(tournaments)
     fireEvent.click(await screen.findByRole('button', { name: 'Crea torneo' }))
-    fireEvent.change(await screen.findByLabelText('Organization ID'), {
+    fireEvent.change(await screen.findByLabelText('ID organizzazione'), {
       target: { value: 'organization-1' },
     })
     fireEvent.change(screen.getByLabelText('Tipologia di gioco'), { target: { value: 'game-type-1' } })
@@ -424,7 +427,7 @@ describe('TournamentManagerView', () => {
 
     renderView(tournaments)
     fireEvent.click(await screen.findByRole('button', { name: 'Crea torneo' }))
-    fireEvent.change(await screen.findByLabelText('Organization ID'), {
+    fireEvent.change(await screen.findByLabelText('ID organizzazione'), {
       target: { value: 'organization-1' },
     })
     fireEvent.change(screen.getByLabelText('Tipologia di gioco'), { target: { value: 'game-type-1' } })
@@ -462,6 +465,57 @@ describe('TournamentManagerView', () => {
       startsAt: new Date('2027-02-01T21:00').toISOString(),
       registrationClosesAt: null,
     }))
+  })
+
+  describe('result of a chess match', () => {
+    const chess = { id: 'game-type-1', name: 'Scacchi', pointsToWin: 1 }
+    const match = {
+      id: 'chess-match',
+      tournamentId: 'open-cup',
+      round: 1,
+      slot: 0,
+      status: 'READY' as const,
+      sides: [
+        { side: 'RED' as const, participantId: 'player-1', displayName: 'Anna' },
+        { side: 'BLUE' as const, participantId: 'player-2', displayName: 'Bruno' },
+      ],
+    }
+
+    async function openMatch(format: Tournament['format']) {
+      const tournament: Tournament = { ...openTournament(), status: 'IN_PROGRESS', format }
+      const tournaments = repository({
+        listTournaments: vi.fn().mockResolvedValue([tournament]),
+        getTournament: vi.fn().mockResolvedValue(tournament),
+        listMatches: vi.fn().mockResolvedValue([match]),
+        getMatch: vi.fn().mockResolvedValue(match),
+        setMatchResult: vi.fn().mockResolvedValue(match),
+      })
+      renderView(tournaments, chess)
+      fireEvent.click(await screen.findByRole('button', { name: /Turno 1 · Da giocare/ }))
+      await screen.findByRole('group', { name: 'Chi ha vinto?' })
+      return tournaments
+    }
+
+    it.each([
+      ['Anna', { redScore: 1, blueScore: 0, winnerSide: 'RED' }],
+      ['Bruno', { redScore: 0, blueScore: 1, winnerSide: 'BLUE' }],
+      ['Patta', { redScore: 0, blueScore: 0 }],
+    ])('records %s in a round robin', async (choice, result) => {
+      const tournaments = await openMatch({ type: 'ROUND_ROBIN', legs: 1 })
+
+      expect(screen.queryByLabelText(/Punteggio/)).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: choice }))
+
+      await waitFor(() => expect(tournaments.setMatchResult)
+        .toHaveBeenCalledWith('open-cup', 'chess-match', result))
+    })
+
+    it('has no draw in a single elimination', async () => {
+      await openMatch({ type: 'SINGLE_ELIMINATION', seeding: 'RANDOM', thirdPlaceMatch: false })
+
+      expect(screen.getByRole('button', { name: 'Anna' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Patta' })).not.toBeInTheDocument()
+    })
   })
 
   it('cancels a tournament only after the manager confirms', async () => {

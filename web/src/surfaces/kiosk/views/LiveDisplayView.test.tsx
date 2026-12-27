@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -52,13 +53,13 @@ function renderLiveDisplay(
   initialEntry = `/?tableId=${tableId}`,
 ) {
   return render(
-    <ThemeProvider>
+    <QueryClientProvider client={new QueryClient()}><ThemeProvider>
       <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
           <Route path="/" element={<LiveDisplayView matches={matches} />} />
         </Routes>
       </MemoryRouter>
-    </ThemeProvider>,
+    </ThemeProvider></QueryClientProvider>,
   )
 }
 
@@ -79,7 +80,7 @@ describe('LiveDisplayView', () => {
 
     expect(screen.getByText('Rossi')).toBeInTheDocument()
     expect(screen.getByText('2')).toBeInTheDocument()
-    expect(screen.getByText('LIVE')).toBeInTheDocument()
+    expect(screen.getByText('In diretta')).toBeInTheDocument()
   })
 
   it('shows a match that starts after the board is open', () => {
@@ -121,6 +122,18 @@ describe('LiveDisplayView', () => {
     expect(screen.getByText('Neri')).toBeInTheDocument()
     expect(screen.getByText('In diretta')).toBeInTheDocument()
     expect(stream.matches.subscribe).toHaveBeenCalledTimes(1)
+  })
+
+  it('says who scored each goal and the score after it', () => {
+    const stream = createStream()
+
+    renderLiveDisplay(stream.matches)
+    stream.emitStatus('connected')
+    stream.emitMatch(match)
+    stream.emitMatch({ ...match, sides: [match.sides[0], { ...match.sides[1], score: 2 }] })
+
+    expect(screen.getByText('Gol di Blu')).toBeInTheDocument()
+    expect(screen.getByText('2–2')).toBeInTheDocument()
   })
 
   it('preserves the last state while reconnecting and accepts the refreshed full state', () => {

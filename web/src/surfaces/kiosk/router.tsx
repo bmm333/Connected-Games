@@ -47,7 +47,7 @@ export function KioskRouter({
   )
   return (
     <HashRouter>
-      <AppShell surface="kiosk" title="Arena display" subtitle="Stato del locale e partite in tempo reale">
+      <AppShell surface="kiosk">
         <Routes>
           <Route path="/" element={<KioskQrPage auth={auth} />} />
           <Route path="/attract" element={<AttractView />} />
@@ -57,6 +57,7 @@ export function KioskRouter({
             path="/tournaments"
             element={
               <TournamentsStandingsView
+                catalog={catalog}
                 tournaments={tournaments}
                 matchEvents={matchEvents}
               />
@@ -66,6 +67,7 @@ export function KioskRouter({
             path="/statistics"
             element={
               <StatisticsHistoryView
+                catalog={catalog}
                 matchEvents={matchEvents}
                 stats={stats}
                 storage={storage}

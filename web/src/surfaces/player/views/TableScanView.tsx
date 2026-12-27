@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { Button, Card, Input } from '@ui'
+import { useNavigate } from 'react-router'
+import { Button, Card, Input, PageHeader } from '@ui'
 import { getPlayerDependencies } from '../composition-root'
 
 const dependencies = getPlayerDependencies()
@@ -47,13 +47,10 @@ export function TableScanView() {
 
   return (
     <div className="cg-mobile-page space-y-6">
-      <header>
-        <Link to="/lobby" className="text-sm text-[var(--cg-color-accent-label)]">← Lobby</Link>
-        <h1 className="mt-3 text-2xl font-bold">Apri un tavolo</h1>
-        <p className="mt-2 text-sm text-[var(--cg-color-label-secondary)]">
-          Scansiona il QR del tavolo o inserisci il suo codice. Questo passaggio usa Catalog e non crea una sessione.
-        </p>
-      </header>
+      <PageHeader
+        title="Apri un tavolo"
+        description="Scansiona il QR del tavolo o scrivi il codice stampato sotto."
+      />
       <Card elevated className="space-y-4">
         <Button
           type="button"
@@ -72,7 +69,7 @@ export function TableScanView() {
             required
           />
           {error && <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">{error}</p>}
-          <Button type="submit" className="w-full" disabled={!code.trim()}>
+          <Button type="submit" variant="secondary" className="w-full" disabled={!code.trim()}>
             Cerca tavolo
           </Button>
         </form>

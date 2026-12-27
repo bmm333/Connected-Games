@@ -44,11 +44,7 @@ function PlayerRoutes() {
   }
 
   return (
-    <AppShell
-      surface="player"
-      title="Player arena"
-      subtitle="Gioca, controlla i risultati e migliora il tuo punteggio"
-    >
+    <AppShell surface="player">
       {routes}
     </AppShell>
   )

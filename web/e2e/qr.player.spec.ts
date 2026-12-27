@@ -19,6 +19,14 @@ test.describe('QR code of a table', () => {
     await expect(page.getByRole('heading', { name: 'Arena Demo' })).toBeVisible()
   })
 
+  test('a chess board has no live match to watch', async ({ page }) => {
+    await page.goto(`${URLS.player}/table/DEMO02`)
+
+    await expect(page.getByText('Scacchiera Demo · Scacchi')).toBeVisible()
+    await expect(page.getByText('Questo tavolo non ha una partita da seguire in diretta.')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Guarda la partita' })).toBeHidden()
+  })
+
   test('a code of no table says so and leads back', async ({ page }) => {
     await page.goto(`${URLS.player}/table/NOPE00`)
 
@@ -35,8 +43,29 @@ test.describe('QR code of a table', () => {
     await page.getByRole('button', { name: 'Continua come guest' }).click()
 
     await expect(page.getByRole('heading', { name: 'Ciao, Tester' })).toBeVisible()
-    await page.getByRole('link', { name: 'Dettagli' }).click()
+    await page.getByRole('link', { name: 'Dettagli' }).first().click()
     await expect(page).toHaveURL(new RegExp(`#/table/${DEMO.tableCode}$`))
     await expect(page.getByText('Tavolo Demo · Calciobalilla')).toBeVisible()
+  })
+
+  test('a guest who watches a match goes back to the lobby still signed in', async ({ page }) => {
+    await mockGuestIdentity(page)
+    await page.goto(`${URLS.player}/`)
+    await page.getByLabel('Nickname').fill('Tester')
+    await page.getByRole('button', { name: 'Continua come guest' }).click()
+
+    await page.getByRole('link', { name: 'Dettagli' }).first().click()
+    await page.getByRole('link', { name: 'Torna alla lobby' }).click()
+    await expect(page.getByRole('heading', { name: 'Ciao, Tester' })).toBeVisible()
+
+    await page.getByRole('link', { name: 'Dettagli' }).first().click()
+    await page.getByRole('link', { name: 'Guarda la partita' }).click()
+    await expect(page.getByTestId('home-points')).toHaveText('7')
+    await page.getByRole('link', { name: 'Torna alla lobby' }).click()
+    await expect(page.getByRole('heading', { name: 'Ciao, Tester' })).toBeVisible()
+
+    // The entry page does not ask again for a nickname to who has a session.
+    await page.goto(`${URLS.player}/`)
+    await expect(page.getByRole('heading', { name: 'Ciao, Tester' })).toBeVisible()
   })
 })

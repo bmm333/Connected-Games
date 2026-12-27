@@ -28,21 +28,18 @@
 .cg-tournaments-board {
   display: grid;
   flex: 1;
-  gap: clamp(16px, 2vw, 28px);
+  gap: clamp(16px, 3vw, 48px);
   grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.9fr);
   min-height: 0;
 }
 
 .cg-tournament-panel {
-  background: var(--cg-color-bg-elevated);
-  border: 1px solid var(--cg-color-border-subtle);
-  border-radius: var(--cg-radius-lg);
-  box-shadow: var(--cg-shadow-sm);
+  border-top: 2px solid var(--cg-color-label-primary);
   display: flex;
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  padding: clamp(16px, 2vw, 28px);
+  padding-top: 1rem;
 }
 
 .cg-tournament-table-wrap,

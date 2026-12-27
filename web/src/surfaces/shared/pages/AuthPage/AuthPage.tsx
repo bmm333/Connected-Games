@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Eye, EyeOff, ShieldCheck, Sparkles } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button, Input } from '@ui'
 import type { LoginUserRequest, RegisterUserRequest } from '@domain/auth/AuthRepository'
@@ -58,46 +58,13 @@ export function AuthPage({
 
   return (
     <main className="cg-auth-page">
-      <div className="cg-auth-orb cg-auth-orb-one" aria-hidden="true" />
-      <div className="cg-auth-orb cg-auth-orb-two" aria-hidden="true" />
       <div className="cg-auth-frame">
-        <section className="cg-auth-intro" aria-label="Connected Games">
-          <div className="cg-auth-brand">
-            <span className="cg-auth-brand-mark"><Sparkles size={19} /></span>
-            <span>Connected Games</span>
-          </div>
-          <div className="cg-auth-intro-copy">
-            <p className="cg-auth-kicker">Il gioco, connesso</p>
-            <h1>Entra nel tuo mondo di gioco.</h1>
-            <p className="cg-auth-description">
-              Un accesso sicuro per i tuoi risultati, il tuo locale e la tua
-              community.
-            </p>
-          </div>
-          <div className="cg-auth-trust">
-            <span className="cg-auth-trust-icon"><ShieldCheck size={17} /></span>
-            <span>Account protetto da Connected Games Identity</span>
-          </div>
-          <div className="cg-auth-decoration" aria-hidden="true">
-            <span className="cg-auth-decoration-ring" />
-            <span className="cg-auth-decoration-core" />
-            <span className="cg-auth-decoration-dot" />
-          </div>
-        </section>
-
         <section className="cg-auth-form-panel">
-          <div className="cg-auth-mobile-brand">
-            <span className="cg-auth-brand-mark"><Sparkles size={19} /></span>
+          <div className="cg-brand">
             Connected Games
           </div>
           <header className="cg-auth-heading">
-            <p className="cg-auth-kicker">{isRegistering ? 'Nuovo account' : 'Bentornato'}</p>
-            <h2>{isRegistering ? 'Crea il tuo account' : 'Accedi al tuo account'}</h2>
-            <p>
-              {isRegistering
-                ? 'Salva i tuoi progressi e ritrovali ovunque.'
-                : 'Inserisci le tue credenziali per continuare.'}
-            </p>
+            <h1>{isRegistering ? 'Crea un account' : 'Accedi'}</h1>
           </header>
 
           <form className="cg-auth-form" onSubmit={(event) => void handleSubmit(event)}>
@@ -182,7 +149,6 @@ export function AuthPage({
               assegnati dagli amministratori.
             </p>
           )}
-          <p className="cg-auth-footer">Accesso sicuro · Connected Games</p>
         </section>
       </div>
     </main>
