@@ -136,6 +136,58 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
+  /tables/{tableId}:
+    patch:
+      tags: [Tables]
+      operationId: updateTable
+      summary: A manager renames a table, changes its game or its status
+      description: >-
+        Only a VENUE_MANAGER of the venue of the table (ADR022). OCCUPIED is set only by the matches, and a
+        table in use cannot change game.
+      parameters:
+        - $ref: '#/components/parameters/TableId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TableChanges'
+      responses:
+        '200':
+          description: Table changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Table'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Tables]
+      operationId: deleteTable
+      summary: A manager removes a table
+      description: Only a VENUE_MANAGER of the venue of the table (ADR022). A table in use cannot be deleted.
+      parameters:
+        - $ref: '#/components/parameters/TableId'
+      responses:
+        '204':
+          description: Table deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
   /game-types:
     get:
       tags: [Game Types]
@@ -163,6 +215,13 @@ components:
   parameters:
     VenueId:
       name: venueId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TableId:
+      name: tableId
       in: path
       required: true
       schema:
@@ -208,6 +267,10 @@ components:
     TableStatus:
       type: string
       enum: [FREE, OCCUPIED, OFFLINE, MAINTENANCE]
+    ManagedTableStatus:
+      type: string
+      enum: [FREE, OFFLINE, MAINTENANCE]
+      description: The statuses a manager can set; OCCUPIED is set by the matches
     GameMode:
       type: string
       enum: [INDIVIDUAL, TEAM]
@@ -294,6 +357,21 @@ components:
         gameTypeId:
           type: string
           format: uuid
+
+    TableChanges:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: Unique among the tables of the venue, without leading or trailing spaces
+        gameTypeId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ManagedTableStatus'
 
     TableLookup:
       type: object

@@ -40,6 +40,28 @@ class TableTest {
     }
 
     @Test
+    void changesKeepTheOtherFields() {
+        Table table = tableWith("Tavolo 1", TableStatus.FREE);
+        GameTypeId other = new GameTypeId(UUID.randomUUID());
+
+        Table changed = table.renamed("Tavolo 9").withGameType(other).withStatus(TableStatus.OFFLINE);
+
+        assertThat(changed.id()).isEqualTo(table.id());
+        assertThat(changed.code()).isEqualTo(table.code());
+        assertThat(changed.venueId()).isEqualTo(table.venueId());
+        assertThat(changed.name()).isEqualTo("Tavolo 9");
+        assertThat(changed.gameTypeId()).isEqualTo(other);
+        assertThat(changed.status()).isEqualTo(TableStatus.OFFLINE);
+        assertThat(table.name()).isEqualTo("Tavolo 1");
+    }
+
+    @Test
+    void onlyAnOccupiedTableIsInUse() {
+        assertThat(tableWith("Tavolo 1", TableStatus.OCCUPIED).isInUse()).isTrue();
+        assertThat(tableWith("Tavolo 1", TableStatus.MAINTENANCE).isInUse()).isFalse();
+    }
+
+    @Test
     void isAvailableOnlyWhenFree() {
         assertThat(tableWith("Calciobalilla verde - Tavolo 2", TableStatus.FREE).isAvailable()).isTrue();
     }

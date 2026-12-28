@@ -91,6 +91,19 @@ class PersistenceAdaptersTest {
     }
 
     @Test
+    void savesTheChangesOfATableAndDeletesIt() {
+        Table table = tables.findByCode(new QrCode("belvedere-t1")).orElseThrow();
+        Table changed = table.renamed("Calciobalilla verde - Vetrina").withStatus(TableStatus.MAINTENANCE);
+
+        tables.save(changed);
+
+        assertThat(tables.findByIdForUpdate(table.id())).contains(changed);
+        tables.delete(table.id());
+        assertThat(tables.findByIdForUpdate(table.id())).isEmpty();
+        assertThat(tables.findByVenue(new VenueId(BELVEDERE))).hasSize(1);
+    }
+
+    @Test
     void twoTablesOfAVenueCannotHaveTheSameName() {
         Table twin = new Table(new TableId(UUID.randomUUID()), new VenueId(BELVEDERE), "Calciobalilla verde - Tavolo 1",
                 new QrCode("k3v9x2m8q1w7"), new GameTypeId(FOOSBALL), TableStatus.FREE);

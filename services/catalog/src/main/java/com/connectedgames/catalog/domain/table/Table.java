@@ -26,4 +26,20 @@ public record Table(TableId id,VenueId venueId,String name,QrCode code,GameTypeI
     {
         return status==TableStatus.FREE;
     }
+
+    public boolean isInUse() {
+        return status == TableStatus.OCCUPIED;
+    }
+
+    public Table renamed(String newName) {
+        return new Table(id, venueId, newName, code, gameTypeId, status);
+    }
+
+    public Table withGameType(GameTypeId newGameTypeId) {
+        return new Table(id, venueId, name, code, newGameTypeId, status);
+    }
+
+    public Table withStatus(TableStatus newStatus) {
+        return new Table(id, venueId, name, code, gameTypeId, newStatus);
+    }
 }

@@ -3,6 +3,7 @@ package com.connectedgames.catalog.adapters.out.persistence;
 import com.connectedgames.catalog.application.port.out.TableRepository;
 import com.connectedgames.catalog.domain.table.QrCode;
 import com.connectedgames.catalog.domain.table.Table;
+import com.connectedgames.catalog.domain.table.TableId;
 import com.connectedgames.catalog.domain.venue.VenueId;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +18,11 @@ class TablePersistenceAdapter implements TableRepository {
 
     TablePersistenceAdapter(GameTableJpaRepository jpa) {
         this.jpa = jpa;
+    }
+
+    @Override
+    public Optional<Table> findByIdForUpdate(TableId id) {
+        return jpa.findByIdForUpdate(id.value()).map(GameTableEntity::toDomain);
     }
 
     @Override
@@ -37,5 +43,11 @@ class TablePersistenceAdapter implements TableRepository {
     @Override
     public void save(Table table) {
         jpa.saveAndFlush(GameTableEntity.from(table));
+    }
+
+    @Override
+    public void delete(TableId id) {
+        jpa.deleteById(id.value());
+        jpa.flush();
     }
 }

@@ -7,6 +7,7 @@ import java.util.random.RandomGenerator;
 import com.connectedgames.catalog.application.port.in.Caller;
 import com.connectedgames.catalog.application.port.in.ManageTablesUseCase;
 import com.connectedgames.catalog.application.port.in.NewTable;
+import com.connectedgames.catalog.application.port.in.TableChanges;
 import com.connectedgames.catalog.application.port.out.GameTypeRepository;
 import com.connectedgames.catalog.application.port.out.TableRepository;
 import com.connectedgames.catalog.application.port.out.VenueRepository;
@@ -48,6 +49,57 @@ public final class ManageTablesService implements ManageTablesUseCase {
         }
         tables.save(table);
         return table;
+    }
+
+    @Override
+    public Table update(Caller caller, TableId tableId, TableChanges changes) {
+        Table table = managedTable(caller, tableId);
+        if (changes.isEmpty()) {
+            throw new InvalidRequestException("Nothing to change");
+        }
+        if (changes.status().filter(status -> status == TableStatus.OCCUPIED).isPresent()) {
+            throw new InvalidRequestException("A table becomes OCCUPIED only through a match");
+        }
+        Table changed = changed(table, changes);
+        if (!changed.gameTypeId().equals(table.gameTypeId())) {
+            if (gameTypes.findById(changed.gameTypeId()).isEmpty()) {
+                throw new InvalidRequestException("Game type " + changed.gameTypeId().value() + " does not exist");
+            }
+            if (table.isInUse()) {
+                throw new ConflictException("A table in use cannot change game");
+            }
+        }
+        if (!changed.name().equals(table.name()) && tables.existsByVenueAndName(table.venueId(), changed.name())) {
+            throw new ConflictException("The venue already has a table named " + changed.name());
+        }
+        tables.save(changed);
+        return changed;
+    }
+
+    @Override
+    public void delete(Caller caller, TableId tableId) {
+        Table table = managedTable(caller, tableId);
+        if (table.isInUse()) {
+            throw new ConflictException("A table in use cannot be deleted");
+        }
+        tables.delete(table.id());
+    }
+
+    private Table managedTable(Caller caller, TableId tableId) {
+        Table table = tables.findByIdForUpdate(tableId)
+                .orElseThrow(() -> new NotFoundException("Table " + tableId.value() + " does not exist"));
+        Access.requireManagerOf(caller, table.venueId());
+        return table;
+    }
+
+    private static Table changed(Table table, TableChanges changes) {
+        try {
+            Table changed = changes.name().map(table::renamed).orElse(table);
+            changed = changes.gameTypeId().map(changed::withGameType).orElse(changed);
+            return changes.status().map(changed::withStatus).orElse(changed);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidRequestException(e.getMessage());
+        }
     }
 
     private Table newTable(VenueId venueId, NewTable request) {
