@@ -1,12 +1,11 @@
-import { Capacitor, registerPlugin } from '@capacitor/core'
+import { Capacitor } from '@capacitor/core'
 import type { QrScannerRepository as DomainQrScannerRepository } from '@domain/qr/QrScannerRepository'
 
-interface NativeBarcodeScanner {
-  scan(): Promise<{ barcodes: Array<{ rawValue?: string }> }>
-  stop(): Promise<void>
-}
+const SCAN_TIMEOUT_MS = 30_000
+// Enough to read a QR code, and small enough to look at every frame on a phone.
+const FRAME_WIDTH = 640
 
-const nativeScanner = registerPlugin<NativeBarcodeScanner>('BarcodeScanner')
+type ReadQr = (video: HTMLVideoElement) => Promise<string | undefined>
 
 interface BarcodeDetectorConstructor {
   new (options?: { formats: string[] }): {
@@ -18,74 +17,76 @@ interface BarcodeDetectorWindow extends Window {
   BarcodeDetector?: BarcodeDetectorConstructor
 }
 
-export function createQrScannerRepository(): DomainQrScannerRepository {
-  if (Capacitor.isNativePlatform()) {
-    return {
-      isAvailable: async () => true,
-      scan: async () => {
-        const result = await nativeScanner.scan()
-        const value = result.barcodes[0]?.rawValue?.trim()
-        if (value === undefined || value.length === 0) {
-          throw new Error('No QR code was detected')
-        }
-        return value
-      },
-      stop: () => nativeScanner.stop(),
-    }
+/** Reads with the detector of the browser or, where there is none as in Safari on iPhone, with jsQR. */
+async function createReader(): Promise<ReadQr> {
+  const Detector = (window as BarcodeDetectorWindow).BarcodeDetector
+  if (Detector !== undefined) {
+    const detector = new Detector({ formats: ['qr_code'] })
+    return async (video) => (await detector.detect(video))[0]?.rawValue
   }
 
+  const { default: jsQR } = await import('jsqr')
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  if (context === null) throw new Error('Canvas is not available')
+  return async (video) => {
+    if (video.videoWidth === 0) return undefined
+    canvas.width = Math.min(FRAME_WIDTH, video.videoWidth)
+    canvas.height = Math.round(video.videoHeight * canvas.width / video.videoWidth)
+    context.drawImage(video, 0, 0, canvas.width, canvas.height)
+    const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height)
+    return jsQR(data, width, height)?.data
+  }
+}
+
+export function createQrScannerRepository(): DomainQrScannerRepository {
   let stream: MediaStream | undefined
-  let video: HTMLVideoElement | undefined
+  // Every scan has its number: a stopped one finds a different number and ends.
+  let currentScan = 0
+
+  function stopCamera() {
+    currentScan += 1
+    stream?.getTracks().forEach((track) => track.stop())
+    stream = undefined
+  }
 
   return {
+    // The apps have no scanner plugin yet: there the code is typed by hand.
     isAvailable: async () =>
-      typeof navigator.mediaDevices?.getUserMedia === 'function' &&
-      typeof (window as BarcodeDetectorWindow).BarcodeDetector === 'function',
-    scan: async () => {
-      const Detector = (window as BarcodeDetectorWindow).BarcodeDetector
-      if (
-        Detector === undefined ||
-        typeof navigator.mediaDevices?.getUserMedia !== 'function'
-      ) {
-        throw new Error('QR scanning is not supported by this browser')
-      }
-
-      stream = await navigator.mediaDevices.getUserMedia({
+      !Capacitor.isNativePlatform() &&
+      typeof navigator.mediaDevices?.getUserMedia === 'function',
+    scan: async (preview) => {
+      stopCamera()
+      const scan = currentScan
+      const read = await createReader()
+      const camera = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: 'environment' } },
       })
-      video = document.createElement('video')
-      video.srcObject = stream
-      video.setAttribute('playsinline', '')
-      await video.play()
-      const detector = new Detector({ formats: ['qr_code'] })
+      if (scan !== currentScan) {
+        camera.getTracks().forEach((track) => track.stop())
+        throw new Error('QR scan stopped')
+      }
+      stream = camera
+      try {
+        const video = preview ?? document.createElement('video')
+        // Without these Safari on iPhone does not play the camera inside the page.
+        video.muted = true
+        video.setAttribute('playsinline', '')
+        video.srcObject = camera
+        await video.play()
 
-      return new Promise<string>((resolve, reject) => {
         const startedAt = Date.now()
-        const detect = async () => {
-          try {
-            const barcode = (await detector.detect(video!))[0]?.rawValue
-            if (barcode !== undefined && barcode.trim().length > 0) {
-              resolve(barcode.trim())
-              return
-            }
-            if (Date.now() - startedAt > 30_000) {
-              reject(new Error('QR scan timed out'))
-              return
-            }
-            window.requestAnimationFrame(() => {
-              void detect()
-            })
-          } catch (error) {
-            reject(error)
-          }
+        while (scan === currentScan) {
+          const value = (await read(video))?.trim()
+          if (value) return value
+          if (Date.now() - startedAt > SCAN_TIMEOUT_MS) throw new Error('QR scan timed out')
+          await new Promise((resolve) => window.requestAnimationFrame(resolve))
         }
-        void detect()
-      })
+        throw new Error('QR scan stopped')
+      } finally {
+        if (scan === currentScan) stopCamera()
+      }
     },
-    stop: async () => {
-      stream?.getTracks().forEach((track) => track.stop())
-      stream = undefined
-      video = undefined
-    },
+    stop: async () => stopCamera(),
   }
 }

@@ -15,7 +15,7 @@ describe('AuthPage', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByRole('link', { name: 'Continua come guest' }))
+    expect(screen.getByRole('link', { name: 'Continua come ospite' }))
       .toHaveAttribute('href', '/')
   })
 

@@ -38,6 +38,7 @@ describe('Caching Strategy - Level 3: State Caching', () => {
 
       expect(retryFn(1, { status: 404 })).toBe(false)
       expect(retryFn(1, { status: 401 })).toBe(false)
+      expect(retryFn(1, { status: 429 })).toBe(true)
       expect(retryFn(1, { status: 500 })).toBe(true)
       expect(retryFn(3, { status: 500 })).toBe(false)
     })

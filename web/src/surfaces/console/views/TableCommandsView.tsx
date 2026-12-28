@@ -23,12 +23,12 @@ export function TableCommandsView() {
   return (
     <AdminSectionShell
       title="Comandi tavolo"
-      description="Invia i comandi ai tavoli tramite il broker del locale: l’hub gestisce la partita e aggiorna i tabelloni."
+      description="Avvia una partita, segna un gol o annulla. Il tabellone si aggiorna da solo."
     >
       {!venueCommands ? (
         <Card elevated>
           <p className="text-sm text-[var(--cg-color-label-secondary)]">
-            Broker del locale non configurato: imposta VITE_VENUE_ID e VITE_VENUE_MQTT_URL.
+            Broker del locale non configurato: controlla il file config.json di questa console.
           </p>
         </Card>
       ) : tablesQuery.isPending ? (
@@ -38,7 +38,7 @@ export function TableCommandsView() {
       ) : tablesQuery.data.length === 0 ? (
         <p className="text-sm text-[var(--cg-color-label-secondary)]">Nessun tavolo in questo locale.</p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 gap-x-8 lg:grid-cols-2">
           {tablesQuery.data.map((table) => (
             <TableCommandCard
               key={table.table.id}
@@ -96,7 +96,7 @@ function TableCommandCard({
           <p className="text-xs text-[var(--cg-color-label-tertiary)]">{table.gameType.name}</p>
         </div>
         <Badge tone={connection !== 'connected' ? 'warning' : live ? 'success' : 'neutral'}>
-          {connection !== 'connected' ? 'Hub non raggiungibile' : live ? 'Partita live' : 'Libero'}
+          {connection !== 'connected' ? 'Hub non raggiungibile' : live ? 'In corso' : 'Libero'}
         </Badge>
       </div>
       {match && (
@@ -108,8 +108,8 @@ function TableCommandCard({
       <div className="flex flex-wrap gap-2">
         {live ? (
           <>
-            <button type="button" className="cg-button cg-button-secondary text-sm" disabled={disabled} onClick={() => void send(() => commands.scoreGoal(table, 'RED'))}>Gol rosso</button>
-            <button type="button" className="cg-button cg-button-secondary text-sm" disabled={disabled} onClick={() => void send(() => commands.scoreGoal(table, 'BLUE'))}>Gol blu</button>
+            <button type="button" className="cg-button cg-button-red" disabled={disabled} onClick={() => void send(() => commands.scoreGoal(table, 'RED'))}>Gol rosso</button>
+            <button type="button" className="cg-button cg-button-blue" disabled={disabled} onClick={() => void send(() => commands.scoreGoal(table, 'BLUE'))}>Gol blu</button>
             <button type="button" className="cg-button cg-button-secondary text-sm" disabled={disabled} onClick={() => void send(() => commands.cancelMatch(table))}>Annulla partita</button>
           </>
         ) : (

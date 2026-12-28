@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { formatDuration } from '@shared/lib/formatDuration'
 import { Card } from '@ui'
 import { useConsoleDependencies } from '../dependencies'
 import { AdminMetric, AdminSectionShell } from './AdminSectionShell'
@@ -32,7 +33,7 @@ export function StatisticsView() {
   ]))
 
   return (
-    <AdminSectionShell title="Statistiche" description="Analizza utilizzo, partite e performance del locale.">
+    <AdminSectionShell title="Statistiche">
       {venuesQuery.isPending ? (
         <Card elevated><p className="text-sm text-[var(--cg-color-label-secondary)]">Caricamento statistiche…</p></Card>
       ) : venuesQuery.isError ? (
@@ -41,7 +42,7 @@ export function StatisticsView() {
         <Card elevated><p className="text-sm text-[var(--cg-color-label-secondary)]">Nessun locale disponibile.</p></Card>
       ) : (
         <>
-          <label className="block space-y-2 text-sm">
+          <label className="block max-w-md space-y-2 text-sm">
             <span className="font-medium">Locale</span>
             <select
               className="cg-input w-full"
@@ -62,15 +63,15 @@ export function StatisticsView() {
             <Card elevated><p className="text-sm text-[var(--cg-color-label-secondary)]">Nessuna statistica disponibile per questo locale.</p></Card>
           ) : (
             <>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <AdminMetric label="Partite giocate" value={String(summary.matches)} detail="Partite completate" />
-                <AdminMetric label="Punti totali" value={String(summary.totalPoints)} detail="Somma punti segnati" />
-                <AdminMetric label="Durata media" value={`${summary.averageDurationSeconds}s`} detail="Per partita" />
+              <div className="cg-metrics">
+                <AdminMetric label="Partite giocate" value={String(summary.matches)} />
+                <AdminMetric label="Punti totali" value={String(summary.totalPoints)} />
+                <AdminMetric label="Durata media" value={`${formatDuration(summary.averageDurationSeconds)} minuti`} />
               </div>
 
               {summary.byGameType.length > 0 && (
                 <Card elevated>
-                  <h2 className="text-lg font-semibold">Dettaglio per tipologia di gioco</h2>
+                  <h2 className="text-lg font-semibold">Per gioco</h2>
                   {gameTypesQuery.isError && (
                     <p role="alert" className="mt-2 text-sm text-[var(--cg-color-status-warning)]">
                       Impossibile caricare i nomi delle tipologie.
@@ -80,7 +81,7 @@ export function StatisticsView() {
                     {summary.byGameType.map((gameType) => (
                       <div key={gameType.gameTypeId} className="flex items-center justify-between border-b border-[var(--cg-color-border-subtle)] pb-2 text-sm last:border-0">
                         <span>{gameTypeNames.get(gameType.gameTypeId) ?? gameType.gameTypeId}</span>
-                        <span>{gameType.matches} partite · {gameType.totalPoints} punti · media {gameType.averageDurationSeconds}s</span>
+                        <span>{gameType.matches} partite, {gameType.totalPoints} punti, durata media {formatDuration(gameType.averageDurationSeconds)}</span>
                       </div>
                     ))}
                   </div>

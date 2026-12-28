@@ -11,6 +11,7 @@ import type {
 } from '@domain/auth/Session'
 import type { paths } from '@shared/api/generated/identity'
 import createClient from 'openapi-fetch'
+import { TokenRefreshHttpError } from './AuthenticatedFetch'
 import { identityBaseUrl as defaultIdentityBaseUrl } from '@shared/communication/config'
 
 interface AuthTokenDto {
@@ -20,6 +21,7 @@ interface AuthTokenDto {
   refresh_token?: string
   expiresAt?: string
   expires_at?: string
+  refreshExpiresAt?: string
 }
 
 interface SessionDto extends AuthTokenDto {
@@ -90,6 +92,7 @@ function mapSession(dto: SessionDto, surface: SurfaceType): Session {
       ...(token.expiresAt ?? token.expires_at
         ? { expiresAt: token.expiresAt ?? token.expires_at }
         : {}),
+      ...(token.refreshExpiresAt === undefined ? {} : { refreshExpiresAt: token.refreshExpiresAt }),
     },
     surface: dto.surface ?? deviceSurface ?? surface,
     ...(deviceId === undefined
@@ -156,8 +159,9 @@ export function createAuthRepository(
       const result = await identityClient.POST('/sessions/refresh', {
         body: { refreshToken },
       })
-      if (result.error !== undefined) {
-        throw new Error(`Identity token refresh failed (HTTP ${result.response.status})`)
+      // An answer without a body has no `error`, only its status.
+      if (result.error !== undefined || !result.response.ok) {
+        throw new TokenRefreshHttpError(result.response.status)
       }
       return mapSession(result.data, 'player').token
     },

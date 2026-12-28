@@ -27,13 +27,10 @@ export function RoleProtectedRoute({
     (permission !== undefined && !canAccess(permission))
   ) {
     return (
-      <section className="mx-auto max-w-xl space-y-3 p-8 text-center">
-        <p className="text-sm font-semibold text-[var(--cg-color-status-danger)]">
-          Errore 403
-        </p>
-        <h1 className="text-2xl font-bold">Accesso negato</h1>
+      <section className="space-y-3">
+        <h1 className="text-2xl font-bold">Non puoi aprire questa pagina</h1>
         <p className="text-[var(--cg-color-label-secondary)]">
-          Il ruolo corrente non dispone dei permessi richiesti.
+          Il tuo ruolo non ha i permessi. Chiedi a chi gestisce il locale.
         </p>
       </section>
     )

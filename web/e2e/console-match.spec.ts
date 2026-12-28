@@ -16,7 +16,7 @@ test.describe('console match and statistics', () => {
   test('a venue with no completed match has no statistics', async ({ page }) => {
     const menu = await signIn(page)
 
-    await menu.getByRole('link', { name: 'Statistics' }).click()
+    await menu.getByRole('link', { name: 'Statistiche' }).click()
 
     await expect(page.getByText('Nessuna statistica disponibile per questo locale.')).toBeVisible()
   })
@@ -25,10 +25,10 @@ test.describe('console match and statistics', () => {
     const menu = await signIn(page)
 
     // The mock services live in the page: move with the menu, a reload would lose the match.
-    await menu.getByRole('link', { name: 'Simulator' }).click()
-    await page.getByRole('button', { name: 'Start match' }).click()
-    const goalRed = page.getByRole('button', { name: 'Goal red' })
-    const goalBlue = page.getByRole('button', { name: 'Goal blue' })
+    await menu.getByRole('link', { name: 'Simulatore' }).click()
+    await page.getByRole('button', { name: 'Avvia partita' }).first().click()
+    const goalRed = page.getByRole('button', { name: 'Gol rosso' })
+    const goalBlue = page.getByRole('button', { name: 'Gol blu' })
     for (let goal = 0; goal < 2; goal += 1) {
       await expect(goalBlue).toBeEnabled()
       await goalBlue.click()
@@ -38,10 +38,10 @@ test.describe('console match and statistics', () => {
       await goalRed.click()
     }
     // At 10 the simulator ends the match and the table can start a new one.
-    await expect(page.getByRole('button', { name: 'Start match' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Avvia partita' })).toHaveCount(2)
     await expect(goalRed).toBeHidden()
 
-    await menu.getByRole('link', { name: 'Statistics' }).click()
+    await menu.getByRole('link', { name: 'Statistiche' }).click()
     await expect(page.getByText('Partite giocate').locator('..')).toContainText('1')
     await expect(page.getByText('Punti totali').locator('..')).toContainText('12')
     await expect(page.getByText('Calciobalilla')).toBeVisible()

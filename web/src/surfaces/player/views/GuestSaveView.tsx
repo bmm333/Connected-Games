@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
-import { Button, Card, Input } from '@ui'
+import { Button, Card, Input, PageHeader } from '@ui'
 import { getPlayerDependencies } from '../composition-root'
 
 const dependencies = getPlayerDependencies()
@@ -33,12 +32,12 @@ export function GuestSaveView() {
   }
 
   return (
-    <div className="space-y-6">
-      <header>
-        <Link to="/lobby" className="text-sm text-[var(--cg-color-accent-label)]">← Lobby</Link>
-        <h1 className="mt-3 text-2xl font-bold">Salva il tuo profilo</h1>
-        <p className="mt-2 text-sm text-[var(--cg-color-label-secondary)]">Conserva risultati e statistiche anche su altri dispositivi.</p>
-      </header>
+    <div className="cg-mobile-page space-y-6">
+      <PageHeader
+        back={{ to: '/lobby', label: 'Torna alla lobby' }}
+        title="Salva il tuo profilo"
+        description="Conserva risultati e statistiche anche su altri dispositivi."
+      />
       <Card elevated>
         <form className="space-y-4" onSubmit={(event) => void handleSubmit(event)}>
           <Input label="Nome" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Come vuoi essere chiamato?" required />

@@ -29,6 +29,24 @@ describe('TableScanView', () => {
     vi.clearAllMocks()
   })
 
+  it('takes the code out of the link in the QR code of the kiosk', async () => {
+    mocks.scan.mockResolvedValue('https://play.example.test/#/table/belvedere-t1')
+    const { user } = renderWithProviders(<MemoryRouter><TableScanView /></MemoryRouter>)
+
+    await user.click(await screen.findByRole('button', { name: 'Scansiona QR del tavolo' }))
+
+    expect(await screen.findByDisplayValue('belvedere-t1')).toBeInTheDocument()
+  })
+
+  it('does not let the phone change the letters of a typed code', () => {
+    renderWithProviders(<MemoryRouter><TableScanView /></MemoryRouter>)
+
+    const input = screen.getByLabelText('Codice tavolo')
+    expect(input).toHaveAttribute('autocapitalize', 'none')
+    expect(input).toHaveAttribute('autocorrect', 'off')
+    expect(input).toHaveAttribute('spellcheck', 'false')
+  })
+
   it('scans a table code and navigates to the separate Catalog lookup route', async () => {
     mocks.scan.mockResolvedValue('DEMO01')
     const { user } = renderWithProviders(

@@ -229,12 +229,31 @@ describe('StatisticsHistoryView', () => {
 
     renderStatistics({ stats, storage })
 
-    expect(await screen.findByText('Statistiche aggregate del servizio')).toBeInTheDocument()
+    expect(await screen.findByText('Tutte le partite del locale')).toBeInTheDocument()
     expect(screen.getByText('20')).toBeInTheDocument()
     expect(screen.getAllByText('Rossi')).toHaveLength(2)
     expect(screen.getByText('Cambi di vantaggio 1')).toBeInTheDocument()
     expect(stats.getLeaderboard).toHaveBeenCalledWith({ venueId, limit: 100 })
     expect(stats.getVenueSummary).toHaveBeenCalledWith(venueId)
+  })
+
+  it('shows a match cancelled at 0–0 as cancelled, not as a draw', async () => {
+    const { storage } = createStorage([{
+      match: {
+        ...completedMatch,
+        reason: 'CANCELLED',
+        winnerSide: undefined,
+        sides: completedMatch.sides.map((side) => ({ ...side, score: 0 })),
+        points: [],
+      },
+      timeline: [],
+    }])
+
+    renderStatistics({ storage })
+
+    const card = (await screen.findByRole('heading', { name: /0–0/ })).closest('article') as HTMLElement
+    expect(within(card).getByText('Annullata')).toBeInTheDocument()
+    expect(within(card).queryByText(/Pareggio/)).not.toBeInTheDocument()
   })
 
   it('loads historical participant matches and fetches a selected match replay', async () => {
@@ -244,14 +263,15 @@ describe('StatisticsHistoryView', () => {
     })
     renderStatistics({ stats })
 
-    const pastMatchTitle = await screen.findByText('Rossi vs Blu')
+    const pastMatchTitle = await screen.findByRole('heading', { name: /Rossi.*Blu/ })
     const pastMatchCard = pastMatchTitle.closest('article')
     expect(pastMatchCard).not.toBeNull()
     fireEvent.click(within(pastMatchCard as HTMLElement).getByRole('button', {
-      name: 'Apri replay dettagliato',
+      name: 'Vedi i gol',
     }))
 
-    expect(await screen.findByText('Rossi segna')).toBeInTheDocument()
+    expect(await screen.findByText('Gol di Rossi')).toBeInTheDocument()
+    expect(within(pastMatchCard as HTMLElement).getByText('Cambi di vantaggio 1')).toBeInTheDocument()
     expect(stats.getParticipantMatches).toHaveBeenCalledWith('player-red', {
       venueId,
       limit: 100,
@@ -298,7 +318,7 @@ describe('StatisticsHistoryView', () => {
     expect(await screen.findByText('Cambi di vantaggio 1')).toBeInTheDocument()
     expect(screen.getByText('Offline')).toBeInTheDocument()
     expect(screen.getByText('Cambi di vantaggio 1')).toBeInTheDocument()
-    expect(screen.getAllByText('Vince Rosso')).toHaveLength(2)
+    expect(screen.getAllByText('Vince Rossi')).toHaveLength(2)
     expect(screen.getByRole('alert')).toHaveTextContent('Impossibile aggiornare lo storico')
     expect(stats.getLeaderboard).not.toHaveBeenCalled()
     expect(stats.getVenueSummary).not.toHaveBeenCalled()

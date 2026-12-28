@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apiUrl, communicationRoutes, identityApiUrl, playerTableUrl, readCommunicationConfig } from './config'
+import { apiUrl, communicationRoutes, identityApiUrl, playerTableUrl, readCommunicationConfig, tableCodeFromQr } from './config'
 
 describe('communication config', () => {
   it('defaults to mock mode in development and a relative API base', () => {
@@ -68,5 +68,16 @@ describe('communication config', () => {
   it('rejects invalid mock flags instead of silently selecting a mode', () => {
     expect(() => readCommunicationConfig({ VITE_USE_MOCKS: 'yes' }))
       .toThrow('VITE_USE_MOCKS must be "true" or "false"')
+  })
+})
+
+describe('tableCodeFromQr', () => {
+  it.each([
+    ['the link of the kiosk', 'https://play.example.test/#/table/belvedere-t1', 'belvedere-t1'],
+    ['an encoded code', playerTableUrl('https://play.example.test', 'DEMO 01'), 'DEMO 01'],
+    ['a link with something after the code', 'https://play.example.test/#/table/belvedere-t1?from=qr', 'belvedere-t1'],
+    ['a code alone', ' belvedere-t1 ', 'belvedere-t1'],
+  ])('reads %s', (_case, text, code) => {
+    expect(tableCodeFromQr(text)).toBe(code)
   })
 })

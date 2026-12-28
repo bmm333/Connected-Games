@@ -263,4 +263,18 @@ describe('AuthRepository', () => {
     expect(request.url).toBe('https://identity.example.test/api/identity/sessions/current')
     expect(request.method).toBe('DELETE')
   })
+
+  it.each([401, 429])('tells the status of a refresh refused with %i and no body', async (status) => {
+    const repository = createAuthRepository(
+      'https://identity.example.test/api/identity',
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(null, { status, headers: { 'Content-Length': '0' } }),
+      ),
+    )
+
+    await expect(repository.refreshToken('refresh')).rejects.toMatchObject({
+      name: 'TokenRefreshHttpError',
+      status,
+    })
+  })
 })

@@ -78,7 +78,7 @@ describe('StatisticsView', () => {
       <ThemeProvider><MemoryRouter><StatisticsView /></MemoryRouter></ThemeProvider>,
     )
 
-    expect(await screen.findByText(/Crea una sessione guest o accedi/i))
+    expect(await screen.findByText(/Crea una sessione ospite o accedi/i))
       .toBeInTheDocument()
     expect(mocks.getParticipantSummary).not.toHaveBeenCalled()
   })

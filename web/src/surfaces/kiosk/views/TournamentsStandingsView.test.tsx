@@ -140,6 +140,21 @@ describe('TournamentsStandingsView', () => {
     expect(repository.listMatches).toHaveBeenCalledWith(tournamentId, { limit: 100 })
   })
 
+  it('shows a bye as a passed round, not as a 0–0 match', async () => {
+    const repository = createTournaments({
+      listMatches: vi.fn().mockResolvedValue([{
+        ...match,
+        sides: [match.sides[0], { side: 'BLUE' }],
+        result: { source: 'BYE', winnerSide: 'RED', redScore: 0, blueScore: 0, completedAt: '2026-12-01T11:00:00.000Z' },
+      }]),
+    })
+
+    renderTournaments(repository, createMatchEvents().matchEvents)
+
+    expect(await screen.findByText('Passa il turno')).toBeInTheDocument()
+    expect(screen.queryByText('0 – 0')).not.toBeInTheDocument()
+  })
+
   it('loads the newly selected tournament and shows an empty state when none are available', async () => {
     const repository = createTournaments({
       getTournament: vi.fn().mockImplementation(async (id: string) => ({

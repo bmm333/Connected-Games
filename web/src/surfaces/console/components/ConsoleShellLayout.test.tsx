@@ -36,12 +36,12 @@ describe('ConsoleShellLayout', () => {
       </ConsoleAuthContext.Provider>,
     )
 
-    await waitFor(() => expect(screen.getAllByText('Local Overview')).not.toHaveLength(0))
-    expect(screen.getAllByText('Tables')).not.toHaveLength(0)
+    await waitFor(() => expect(screen.getAllByText('Panoramica')).not.toHaveLength(0))
+    expect(screen.getAllByText('Tavoli')).not.toHaveLength(0)
     expect(screen.getAllByText('Tipi di gioco')).not.toHaveLength(0)
     expect(screen.getAllByText('Locali')).not.toHaveLength(0)
-    expect(screen.getAllByText('Profilo utente')).not.toHaveLength(0)
+    expect(screen.getAllByText('Profilo')).not.toHaveLength(0)
     expect(screen.getAllByText('Tornei')).not.toHaveLength(0)
-    expect(screen.queryByText('Devices')).not.toBeInTheDocument()
+    expect(screen.queryByText('Dispositivi')).not.toBeInTheDocument()
   })
 })

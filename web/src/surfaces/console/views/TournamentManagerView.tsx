@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { tournamentResultText, TOURNAMENT_MATCH_STATUS_LABELS, TOURNAMENT_STATUS_LABELS } from '@shared/lib/tournamentStatus'
 import { Button, Card, Input } from '@ui'
 import type {
   Tournament,
@@ -173,17 +174,11 @@ export function TournamentManagerView() {
 
   return (
     <AdminSectionShell
-      title="Gestione Tornei"
-      description="Consulta e gestisci tornei, iscrizioni, partite e classifiche."
+      title="Tornei"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[var(--cg-color-label-secondary)]">
-          I comandi richiedono un ruolo autorizzato per l’organizzazione.
-        </p>
-        <Button type="button" onClick={() => setCreating((current) => !current)}>
-          {creating ? 'Chiudi' : 'Crea torneo'}
-        </Button>
-      </div>
+      {!creating && (
+        <Button type="button" className="self-start" onClick={() => setCreating(true)}>Crea torneo</Button>
+      )}
       {creating && (
         <TournamentCreateForm
           tournaments={tournaments}
@@ -202,7 +197,7 @@ export function TournamentManagerView() {
       )}
       {commandError && <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">{commandError}</p>}
       {commandSuccess && <p role="status" className="text-sm text-[var(--cg-color-status-success)]">{commandSuccess}</p>}
-      {tournamentsQuery.isPending ? (
+      {creating ? null : tournamentsQuery.isPending ? (
         <Card elevated><p className="text-sm text-[var(--cg-color-label-secondary)]">Caricamento tornei…</p></Card>
       ) : tournamentsQuery.isError ? (
         <Card elevated className="space-y-3">
@@ -220,10 +215,9 @@ export function TournamentManagerView() {
           </p>
         </Card>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.5fr)]">
-          <Card elevated className="space-y-3">
-            <h2 className="text-lg font-semibold">Tornei</h2>
-            <ul className="space-y-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.5fr)]">
+          <Card elevated>
+            <ul>
               {tournamentsQuery.data.map((tournament) => (
                 <li key={tournament.id}>
                   <button
@@ -233,15 +227,15 @@ export function TournamentManagerView() {
                       setSelectedId(tournament.id)
                       setSelectedMatchId('')
                     }}
-                    className={`w-full rounded-xl border p-3 text-left transition ${
+                    className={`cg-list-choice ${
                       activeTournamentId === tournament.id
-                        ? 'border-[var(--cg-color-accent)] bg-[var(--cg-color-accent-tinted)]'
-                        : 'border-[var(--cg-color-border-subtle)] bg-[var(--cg-color-bg-grouped)]'
+                        ? 'is-active'
+                        : ''
                     }`}
                   >
                     <span className="block font-semibold">{tournament.name}</span>
                     <span className="mt-1 block text-xs text-[var(--cg-color-label-secondary)]">
-                      {tournament.status} · {tournament.registeredCount} iscritti
+                      {TOURNAMENT_STATUS_LABELS[tournament.status]} · {tournament.registeredCount} iscritti
                     </span>
                   </button>
                 </li>
@@ -268,28 +262,24 @@ export function TournamentManagerView() {
                 <Card elevated className="space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--cg-color-accent-label)]">
-                        {tournamentQuery.data.status}
-                      </p>
-                      <h2 className="mt-1 text-xl font-bold">{tournamentQuery.data.name}</h2>
+                      <h2 className="text-xl font-bold">{tournamentQuery.data.name}</h2>
                       {tournamentQuery.data.description && (
                         <p className="mt-1 text-sm text-[var(--cg-color-label-secondary)]">
                           {tournamentQuery.data.description}
                         </p>
                       )}
                     </div>
-                    <span className="rounded-full bg-[var(--cg-color-bg-grouped)] px-3 py-1 text-xs">
-                      {formatLabel(tournamentQuery.data.format.type)}
+                    <span className="text-sm text-[var(--cg-color-label-secondary)]">
+                      {TOURNAMENT_STATUS_LABELS[tournamentQuery.data.status]} · {FORMAT_LABELS[tournamentQuery.data.format.type]}
                     </span>
                   </div>
                   <p className="text-sm text-[var(--cg-color-label-secondary)]">
-                    {tournamentQuery.data.registeredCount} / {tournamentQuery.data.maxParticipants ?? '∞'} partecipanti
-                    {' · '}minimo {tournamentQuery.data.minParticipants}
+                    {tournamentQuery.data.registeredCount} iscritti
+                    {tournamentQuery.data.maxParticipants !== undefined && ` su ${tournamentQuery.data.maxParticipants}`}
+                    {`, minimo ${tournamentQuery.data.minParticipants}`}
                     {tournamentQuery.data.currentRound !== undefined &&
-                      ` · turno ${tournamentQuery.data.currentRound}`}
+                      `, turno ${tournamentQuery.data.currentRound}`}
                   </p>
-                </Card>
-                <Card elevated>
                   <TournamentActions
                     key={activeTournamentId}
                     tournament={tournamentQuery.data}
@@ -303,7 +293,7 @@ export function TournamentManagerView() {
                 </Card>
 
                 <Card elevated className="space-y-4">
-                  <nav aria-label="Dati torneo" className="flex flex-wrap gap-2">
+                  <nav aria-label="Dati torneo" className="cg-tabs">
                     {([
                       ['matches', 'Partite'],
                       ['registrations', 'Iscrizioni'],
@@ -314,7 +304,7 @@ export function TournamentManagerView() {
                         type="button"
                         aria-pressed={activePanel === panel}
                         onClick={() => setActivePanel(panel)}
-                        className={activePanel === panel ? 'cg-button cg-button-primary' : 'cg-button cg-button-secondary'}
+                        className="cg-tab"
                       >
                         {label}
                       </button>
@@ -370,11 +360,12 @@ export function TournamentManagerView() {
           </div>
         </div>
       )}
-      <p className="text-xs text-[var(--cg-color-label-secondary)]">
-        Il servizio supporta eliminazione singola e Round Robin. Swiss è definito dal contratto ma non è ancora supportato dal backend.
-      </p>
     </AdminSectionShell>
   )
+}
+
+function sideName(match: TournamentMatch, side: 'RED' | 'BLUE'): string {
+  return match.sides.find((item) => item.side === side)?.displayName ?? 'Da definire'
 }
 
 function TournamentPanelContent({
@@ -460,7 +451,7 @@ function TournamentPanelContent({
       <div className="space-y-4">
         {tournamentStatus === 'REGISTRATION_OPEN' && (
           <form
-            className="space-y-3 rounded-xl bg-[var(--cg-color-bg-grouped)] p-3"
+            className="space-y-3 border-t border-[var(--cg-color-border-subtle)] py-3"
             onSubmit={(event) => {
               event.preventDefault()
               onRegister()
@@ -475,13 +466,13 @@ function TournamentPanelContent({
             {Array.from({ length: participantKind === 'SQUAD' ? squadSize : 1 }, (_, index) => (
               <div key={index} className="grid gap-3 sm:grid-cols-2">
                 <Input
-                  label={`Player ID membro ${index + 1}`}
+                  label={`ID giocatore ${index + 1}`}
                   value={registrationMembers[index]?.playerId ?? ''}
                   onChange={(event) => onRegistrationMemberChange(index, 'playerId', event.target.value)}
                   required
                 />
                 <Input
-                  label={`Nome membro ${index + 1}`}
+                  label={`Nome giocatore ${index + 1}`}
                   value={registrationMembers[index]?.displayName ?? ''}
                   onChange={(event) => onRegistrationMemberChange(index, 'displayName', event.target.value)}
                   required
@@ -499,12 +490,12 @@ function TournamentPanelContent({
               <li key={registration.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                 <span className="font-medium">{registration.displayName}</span>
                 <span className="text-[var(--cg-color-label-secondary)]">
-                  {registration.seed === undefined ? 'Seed non assegnato' : `Seed ${registration.seed}`}
+                  {registration.seed === undefined ? 'Non è testa di serie' : `Testa di serie ${registration.seed}`}
                 </span>
                 {(tournamentStatus === 'DRAFT' || tournamentStatus === 'REGISTRATION_OPEN') && (
-                  <div className="flex gap-2">
+                  <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] gap-2 sm:w-auto">
                     <Input
-                      aria-label={`Seed per ${registration.displayName}`}
+                      aria-label={`Testa di serie per ${registration.displayName}`}
                       type="number"
                       min={1}
                       value={registrationSeed[registration.id] ?? registration.seed ?? ''}
@@ -519,7 +510,7 @@ function TournamentPanelContent({
                         onUpdateSeed(registration.id, value.trim() ? Number(value) : null)
                       }}
                     >
-                      Imposta seed
+                      Salva
                     </Button>
                     {tournamentStatus === 'REGISTRATION_OPEN' && (
                       <Button
@@ -545,30 +536,34 @@ function TournamentPanelContent({
     const matches = matchesQuery.data
     return matches?.length ? (
       <>
-        <ul className="space-y-2">
+        <ul>
           {matches.map((match) => (
-            <li key={match.id} className="rounded-xl bg-[var(--cg-color-bg-grouped)] p-3 text-sm">
+            <li key={match.id} className="border-t border-[var(--cg-color-border-subtle)] py-3 text-sm">
               <button
                 type="button"
                 aria-expanded={selectedMatchId === match.id}
                 onClick={() => onSelectMatch(selectedMatchId === match.id ? '' : match.id)}
-                className="w-full text-left"
+                className="w-full cursor-pointer text-left"
               >
                 <span className="flex flex-wrap justify-between gap-2">
-                  <span className="font-medium">Turno {match.round} · {match.status}</span>
-                  {match.result && <span>{match.result.redScore} – {match.result.blueScore}</span>}
+                  <span className="font-semibold">
+                    {sideName(match, 'RED')}
+                    {' – '}
+                    {sideName(match, 'BLUE')}
+                  </span>
+                  {match.result && (
+                    <span className="font-semibold tabular-nums">{tournamentResultText(match.result)}</span>
+                  )}
                 </span>
                 <span className="mt-1 block text-[var(--cg-color-label-secondary)]">
-                  {match.sides.find((side) => side.side === 'RED')?.displayName ?? 'Rosso'}
-                  {' vs '}
-                  {match.sides.find((side) => side.side === 'BLUE')?.displayName ?? 'Blu'}
+                  Turno {match.round} · {TOURNAMENT_MATCH_STATUS_LABELS[match.status]}
                 </span>
               </button>
             </li>
           ))}
         </ul>
         {selectedMatchId && (
-          <div className="rounded-xl border border-[var(--cg-color-border-subtle)] p-3">
+          <div className="border-t border-[var(--cg-color-border-subtle)] py-3">
             {tournamentMatchQuery.isPending ? (
               <p className="text-sm text-[var(--cg-color-label-secondary)]">Caricamento incontro…</p>
             ) : tournamentMatchQuery.isError ? (
@@ -585,12 +580,12 @@ function TournamentPanelContent({
             ) : (
               <>
                 <p className="font-semibold">
-                  Turno {tournamentMatchQuery.data.round} · {tournamentMatchQuery.data.status}
+                  Turno {tournamentMatchQuery.data.round} · {TOURNAMENT_MATCH_STATUS_LABELS[tournamentMatchQuery.data.status]}
                 </p>
                 {tournamentMatchQuery.data.result && (
                   <p className="mt-1 text-sm text-[var(--cg-color-label-secondary)]">
-                    Risultato: {tournamentMatchQuery.data.result.redScore} – {tournamentMatchQuery.data.result.blueScore}
-                    {' · '}fonte {tournamentMatchQuery.data.result.source}
+                    Risultato: {tournamentResultText(tournamentMatchQuery.data.result)}
+                    {RESULT_SOURCE_LABELS[tournamentMatchQuery.data.result.source]}
                   </p>
                 )}
                 {tournamentMatchQuery.data.status === 'READY' && (
@@ -610,7 +605,7 @@ function TournamentPanelContent({
                     }}
                   >
                     <Input
-                      label="Punteggio rosso"
+                      label={`Punteggio di ${sideName(tournamentMatchQuery.data, 'RED')}`}
                       type="number"
                       min={0}
                       value={manualResult.redScore}
@@ -621,7 +616,7 @@ function TournamentPanelContent({
                       required
                     />
                     <Input
-                      label="Punteggio blu"
+                      label={`Punteggio di ${sideName(tournamentMatchQuery.data, 'BLUE')}`}
                       type="number"
                       min={0}
                       value={manualResult.blueScore}
@@ -633,6 +628,7 @@ function TournamentPanelContent({
                     />
                     <Button
                       type="submit"
+                      className="justify-self-start"
                       disabled={pending || (
                         !allowDraws &&
                         manualResult.redScore !== '' &&
@@ -640,7 +636,7 @@ function TournamentPanelContent({
                         Number(manualResult.redScore) === Number(manualResult.blueScore)
                       )}
                     >
-                      Registra risultato manuale
+                      Registra risultato
                     </Button>
                     {!allowDraws &&
                       manualResult.redScore !== '' &&
@@ -730,11 +726,13 @@ function TournamentActions({
   }
 
   return (
-    <div className="space-y-3 border-t border-[var(--cg-color-border-subtle)] pt-3">
+    <div className="space-y-3">
       {editable && (
+        <details>
+        <summary className="cg-summary">Modifica dati del torneo</summary>
         <form
           aria-label="Modifica torneo"
-          className="grid gap-3 sm:grid-cols-2"
+          className="grid gap-3 py-3 sm:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault()
             const limitsError = tournamentLimitsError({
@@ -804,8 +802,9 @@ function TournamentActions({
             onChange={(event) => setRegistrationClosesAt(event.target.value)}
           />
           {error && <p role="alert" className="text-sm text-[var(--cg-color-status-warning)] sm:col-span-2">{error}</p>}
-          <Button type="submit" variant="secondary" disabled={pending}>Salva modifiche</Button>
+          <Button type="submit" variant="secondary" className="justify-self-start" disabled={pending}>Salva modifiche</Button>
         </form>
+        </details>
       )}
       <div className="flex flex-wrap gap-2">
         {tournament.status === 'DRAFT' && (
@@ -825,6 +824,15 @@ function TournamentActions({
   )
 }
 
-function formatLabel(value: string): string {
-  return value.toLowerCase().replaceAll('_', ' ')
-}
+const FORMAT_LABELS = {
+  SINGLE_ELIMINATION: 'Eliminazione singola',
+  ROUND_ROBIN: 'Girone all’italiana',
+  SWISS: 'Sistema svizzero',
+} as const
+
+/** Where the result of a match comes from. */
+const RESULT_SOURCE_LABELS = {
+  MATCH: ', giocata al tavolo',
+  MANUAL: ', inserito a mano',
+  BYE: '',
+} as const

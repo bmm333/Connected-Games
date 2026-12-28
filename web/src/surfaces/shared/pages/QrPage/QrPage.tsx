@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ScanLine, ShieldCheck, Sparkles } from 'lucide-react'
+import { ScanLine } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { Button, Input } from '@ui'
 import type { QrScannerRepository } from '@domain/qr/QrScannerRepository'
@@ -71,61 +71,33 @@ export function QrPage({
 
   return (
     <main className="cg-auth-page">
-      <div className="cg-auth-orb cg-auth-orb-one" aria-hidden="true" />
-      <div className="cg-auth-orb cg-auth-orb-two" aria-hidden="true" />
       <div className="cg-auth-frame">
-        <section className="cg-auth-intro" aria-label="Connected Games">
-          <div className="cg-auth-brand">
-            <span className="cg-auth-brand-mark"><Sparkles size={19} /></span>
-            <span>Connected Games</span>
-          </div>
-          <div className="cg-auth-intro-copy">
-            <p className="cg-auth-kicker">Il gioco, connesso</p>
-            <h1>{isKiosk ? 'Collega il tuo locale.' : 'Entra in partita, a modo tuo.'}</h1>
-            <p className="cg-auth-description">
-              {isKiosk
-                ? 'Associa il dispositivo alla tua arena Connected Games.'
-                : 'Crea una sessione ospite e scopri i locali e i tavoli disponibili.'}
-            </p>
-          </div>
-          <div className="cg-auth-trust">
-            <span className="cg-auth-trust-icon"><ShieldCheck size={17} /></span>
-            <span>{isKiosk ? 'Connessione sicura al tuo locale' : 'Puoi creare un account anche in seguito'}</span>
-          </div>
-          <div className="cg-auth-decoration" aria-hidden="true">
-            <span className="cg-auth-decoration-ring" />
-            <span className="cg-auth-decoration-core" />
-            <span className="cg-auth-decoration-dot" />
-          </div>
-        </section>
-
         <section className="cg-auth-form-panel">
-          <div className="cg-auth-mobile-brand">
-            <span className="cg-auth-brand-mark"><Sparkles size={19} /></span>
+          <div className="cg-brand">
             Connected Games
           </div>
           <header className="cg-auth-heading">
-            <p className="cg-auth-kicker">{isKiosk ? 'Configura dispositivo' : 'Accesso ospite'}</p>
-            <h2>{isKiosk ? 'Associa il Kiosk' : 'Entra come guest'}</h2>
+            <h1>{isKiosk ? 'Collega questo schermo' : 'Entra come ospite'}</h1>
             <p>
               {isKiosk
-                ? 'Scansiona il codice di associazione mostrato nella Console.'
-                : 'Scegli un nickname per creare il tuo profilo giocatore temporaneo.'}
+                ? 'Usa il codice generato nella console, in Dispositivi.'
+                : 'Scegli il nome con cui giocare. Non serve un account.'}
             </p>
           </header>
 
           {isKiosk && (
             <Button
               type="button"
+              variant="secondary"
               onClick={() => void scanQrCode()}
               disabled={!scannerAvailable || login.isLoading}
-              className="mb-5 flex min-h-44 w-full flex-col items-center justify-center gap-3 border-2 border-dashed border-[var(--cg-color-accent)] bg-[var(--cg-color-accent-tinted)] text-[var(--cg-color-accent-label)]"
+              className="mb-5 flex min-h-32 w-full flex-col items-center justify-center gap-3"
             >
-              <ScanLine size={42} />
+              <ScanLine size={28} />
               <span className="font-semibold">
                 {scannerAvailable ? 'Inquadra il QR Code' : 'Fotocamera non disponibile'}
               </span>
-              <span className="text-xs text-neutral-500">Puoi usare il codice manuale qui sotto</span>
+              <span className="text-sm">Puoi usare il codice manuale qui sotto</span>
             </Button>
           )}
 
@@ -166,7 +138,7 @@ export function QrPage({
             >
               {login.isLoading
                 ? 'Accesso in corso...'
-                : isKiosk ? 'Associa dispositivo' : 'Continua come guest'}
+                : isKiosk ? 'Associa dispositivo' : 'Continua come ospite'}
             </Button>
           </form>
 
@@ -175,9 +147,6 @@ export function QrPage({
               Hai già un account? <Link to="/login">Accedi</Link>
             </p>
           )}
-          <p className="cg-auth-footer">
-            {isKiosk ? 'Associazione sicura · Connected Games' : 'Accesso ospite · Connected Games'}
-          </p>
         </section>
       </div>
     </main>

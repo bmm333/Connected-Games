@@ -121,7 +121,7 @@ describe('SimulatorView tournament match wiring', () => {
     fireEvent.change(screen.getByLabelText('Partita pronta'), {
       target: { value: 'tournament-match-1' },
     })
-    fireEvent.click(await screen.findByRole('button', { name: 'Start match' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Avvia partita' }))
 
     expect(startMatch).toHaveBeenCalledWith(
       simulatorTable,
