@@ -10,4 +10,6 @@ import java.util.Optional;
 public interface TableRepository{
     Optional<Table> findByCode(QrCode code);
     List<Table> findByVenue(VenueId venueId);
+    boolean existsByVenueAndName(VenueId venueId, String name);
+    void save(Table table);
 }

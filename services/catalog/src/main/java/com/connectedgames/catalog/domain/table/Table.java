@@ -6,6 +6,8 @@ import com.connectedgames.catalog.domain.venue.VenueId;
 import java.util.Objects;
 
 public record Table(TableId id,VenueId venueId,String name,QrCode code,GameTypeId gameTypeId,TableStatus status) {
+    public static final int MAX_NAME_LENGTH = 60;
+
     public Table{
         Objects.requireNonNull(id,"id");
         Objects.requireNonNull(venueId,"venueId");
@@ -13,6 +15,11 @@ public record Table(TableId id,VenueId venueId,String name,QrCode code,GameTypeI
         Objects.requireNonNull(gameTypeId,"gameTypeId");
         Objects.requireNonNull(status,"status");
         if(name==null||name.isBlank()) throw new IllegalArgumentException("Name of table is mandatory");
+        name = name.strip();
+        if(name.length() > MAX_NAME_LENGTH)
+            throw new IllegalArgumentException("Name of table is longer than " + MAX_NAME_LENGTH + " characters");
+        if(name.chars().anyMatch(Character::isISOControl))
+            throw new IllegalArgumentException("Name of table has control characters");
     }
 
     public boolean isAvailable()

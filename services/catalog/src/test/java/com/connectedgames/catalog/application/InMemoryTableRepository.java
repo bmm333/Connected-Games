@@ -12,15 +12,25 @@ import java.util.Optional;
 class InMemoryTableRepository implements TableRepository{
     private final List<Table> tables=new ArrayList<>();
     void add(Table table) { tables.add(table); }
-    @Override 
+    @Override
     public Optional<Table> findByCode(QrCode code)
     {
         return tables.stream().filter(t -> t.code().equals(code)).findFirst();
     }
-    @Override 
+    @Override
     public List<Table> findByVenue(VenueId venueId)
     {
         return tables.stream().filter( t -> t.venueId().equals(venueId)).toList();
+    }
+    @Override
+    public boolean existsByVenueAndName(VenueId venueId, String name)
+    {
+        return tables.stream().anyMatch(t -> t.venueId().equals(venueId) && t.name().equals(name));
+    }
+    @Override
+    public void save(Table table)
+    {
+        tables.add(table);
     }
 
 }

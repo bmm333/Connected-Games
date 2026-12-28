@@ -35,6 +35,17 @@ class GameTableEntity {
         // required by JPA
     }
 
+    static GameTableEntity from(Table table) {
+        GameTableEntity entity = new GameTableEntity();
+        entity.id = table.id().value();
+        entity.venueId = table.venueId().value();
+        entity.gameTypeId = table.gameTypeId().value();
+        entity.name = table.name();
+        entity.qrCode = table.code().value();
+        entity.status = table.status();
+        return entity;
+    }
+
     Table toDomain() {
         return new Table(new TableId(id), new VenueId(venueId), name, new QrCode(qrCode),
                 new GameTypeId(gameTypeId), status);

@@ -9,4 +9,5 @@ import java.util.UUID;
 interface GameTableJpaRepository extends JpaRepository<GameTableEntity, UUID> {
     Optional<GameTableEntity> findByQrCode(String qrCode);
     List<GameTableEntity> findByVenueIdOrderByName(UUID venueId);
+    boolean existsByVenueIdAndName(UUID venueId, String name);
 }

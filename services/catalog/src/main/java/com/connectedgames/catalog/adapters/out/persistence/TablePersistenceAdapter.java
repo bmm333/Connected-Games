@@ -28,4 +28,14 @@ class TablePersistenceAdapter implements TableRepository {
     public List<Table> findByVenue(VenueId venueId) {
         return jpa.findByVenueIdOrderByName(venueId.value()).stream().map(GameTableEntity::toDomain).toList();
     }
+
+    @Override
+    public boolean existsByVenueAndName(VenueId venueId, String name) {
+        return jpa.existsByVenueIdAndName(venueId.value(), name);
+    }
+
+    @Override
+    public void save(Table table) {
+        jpa.saveAndFlush(GameTableEntity.from(table));
+    }
 }

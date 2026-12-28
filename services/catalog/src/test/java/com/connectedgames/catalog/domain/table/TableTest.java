@@ -24,6 +24,22 @@ class TableTest {
     }
 
     @Test
+    void stripsTheSpacesAroundTheName() {
+        assertThat(tableWith("  Tavolo 5 ", TableStatus.FREE).name()).isEqualTo("Tavolo 5");
+    }
+
+    @Test
+    void rejectsANameLongerThanSixtyCharacters() {
+        assertThat(tableWith("x".repeat(60), TableStatus.FREE).name()).hasSize(60);
+        assertThatIllegalArgumentException().isThrownBy(() -> tableWith("x".repeat(61), TableStatus.FREE));
+    }
+
+    @Test
+    void rejectsControlCharactersInTheName() {
+        assertThatIllegalArgumentException().isThrownBy(() -> tableWith("Tavolo\u00005", TableStatus.FREE));
+    }
+
+    @Test
     void isAvailableOnlyWhenFree() {
         assertThat(tableWith("Calciobalilla verde - Tavolo 2", TableStatus.FREE).isAvailable()).isTrue();
     }

@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Connected Games - Catalog API
   version: 0.1.0
-  description: Locals, tables and game types. Ver minimal for M1, only read.
+  description: Locals, tables and game types. Any valid token reads them; each write needs its own role (ADR022).
   license:
     name: MIT
     identifier: MIT
@@ -105,6 +105,36 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Tables]
+      operationId: createTable
+      summary: A manager adds a table to its venue
+      description: Only a VENUE_MANAGER of the venue (ADR022). The table starts FREE and catalog generates its QR code.
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewTable'
+      responses:
+        '201':
+          description: Table created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Table'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /game-types:
     get:
@@ -148,6 +178,24 @@ components:
             $ref: '#/components/schemas/Problem'
     Unauthorized:
       description: Token missing or invalid
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    BadRequest:
+      description: The request is not valid
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The caller does not have the role for this write
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: The write clashes with the current catalog
       content:
         application/problem+json:
           schema:
@@ -232,6 +280,20 @@ components:
         pointsToWin:
           type: integer
           minimum: 1
+
+    NewTable:
+      type: object
+      required: [name, gameTypeId]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: Unique among the tables of the venue, without leading or trailing spaces
+          examples: [Calciobalilla verde - Tavolo 5]
+        gameTypeId:
+          type: string
+          format: uuid
 
     TableLookup:
       type: object

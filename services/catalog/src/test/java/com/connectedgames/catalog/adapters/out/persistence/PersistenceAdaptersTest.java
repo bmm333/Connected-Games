@@ -6,6 +6,7 @@ import com.connectedgames.catalog.domain.gametype.GameType;
 import com.connectedgames.catalog.domain.gametype.GameTypeId;
 import com.connectedgames.catalog.domain.table.QrCode;
 import com.connectedgames.catalog.domain.table.Table;
+import com.connectedgames.catalog.domain.table.TableId;
 import com.connectedgames.catalog.domain.table.TableStatus;
 import com.connectedgames.catalog.domain.venue.Venue;
 import com.connectedgames.catalog.domain.venue.VenueId;
@@ -16,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
@@ -23,6 +25,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Runs the adapters against a real PostgreSQL migrated by Flyway). */
 @DataJpaTest
@@ -73,6 +76,26 @@ class PersistenceAdaptersTest {
         assertThat(tables.findByVenue(new VenueId(BELVEDERE)))
                 .extracting(Table::name)
                 .containsExactly("Calciobalilla verde - Tavolo 1", "Calciobalilla verde - Tavolo 2");
+    }
+
+    @Test
+    void savesANewTable() {
+        Table table = new Table(new TableId(UUID.randomUUID()), new VenueId(BELVEDERE), "Calciobalilla verde - Tavolo 5",
+                new QrCode("k3v9x2m8q1w7"), new GameTypeId(FOOSBALL), TableStatus.FREE);
+
+        tables.save(table);
+
+        assertThat(tables.findByCode(table.code())).contains(table);
+        assertThat(tables.existsByVenueAndName(new VenueId(BELVEDERE), "Calciobalilla verde - Tavolo 5")).isTrue();
+        assertThat(tables.existsByVenueAndName(new VenueId(AURORA), "Calciobalilla verde - Tavolo 5")).isFalse();
+    }
+
+    @Test
+    void twoTablesOfAVenueCannotHaveTheSameName() {
+        Table twin = new Table(new TableId(UUID.randomUUID()), new VenueId(BELVEDERE), "Calciobalilla verde - Tavolo 1",
+                new QrCode("k3v9x2m8q1w7"), new GameTypeId(FOOSBALL), TableStatus.FREE);
+
+        assertThatThrownBy(() -> tables.save(twin)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
