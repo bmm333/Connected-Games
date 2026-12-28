@@ -12,10 +12,10 @@ test.describe('QR code of a table', () => {
   test('the code printed under the QR code can be typed by hand', async ({ page }) => {
     await page.goto(`${URLS.player}/scan-table`)
 
-    await page.getByLabel('Codice tavolo').fill('demo01')
+    await page.getByLabel('Codice tavolo').fill(DEMO.tableCode)
     await page.getByRole('button', { name: 'Cerca tavolo' }).click()
 
-    await expect(page).toHaveURL(/#\/table\/demo01$/)
+    await expect(page).toHaveURL(new RegExp(`#/table/${DEMO.tableCode}$`))
     await expect(page.getByRole('heading', { name: 'Arena Demo' })).toBeVisible()
   })
 
@@ -36,8 +36,8 @@ test.describe('QR code of a table', () => {
 
     await expect(page.getByRole('heading', { name: 'Ciao, Tester' })).toBeVisible()
     await page.getByRole('link', { name: 'Dettagli' }).click()
-    await expect(page).toHaveURL(new RegExp(`#/table/${DEMO.tableCode}$`))
-    await expect(page.getByText('Tavolo Demo · Calciobalilla')).toBeVisible()
+    await expect(page).toHaveURL(/#\/table\/demo-t2$/)
+    await expect(page.getByText('Tavolo 2 · Calciobalilla')).toBeVisible()
   })
 
   test('a guest who watches a match goes back to the lobby still signed in', async ({ page }) => {
@@ -50,8 +50,7 @@ test.describe('QR code of a table', () => {
     await page.getByRole('link', { name: 'Torna alla lobby' }).click()
     await expect(page.getByRole('heading', { name: 'Ciao, Tester' })).toBeVisible()
 
-    await page.getByRole('link', { name: 'Dettagli' }).click()
-    await page.getByRole('link', { name: 'Guarda la partita' }).click()
+    await page.getByRole('link', { name: 'Apri partita' }).click()
     await expect(page.getByTestId('home-points')).toHaveText('7')
     await page.getByRole('link', { name: 'Torna alla lobby' }).click()
     await expect(page.getByRole('heading', { name: 'Ciao, Tester' })).toBeVisible()

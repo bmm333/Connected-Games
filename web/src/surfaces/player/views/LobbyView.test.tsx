@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LobbyView } from './LobbyView'
@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   getStoredSession: vi.fn(),
   listVenues: vi.fn(),
   listTables: vi.fn(),
+  getCurrentMatch: vi.fn(),
 }))
 
 vi.mock('../composition-root', () => ({
@@ -17,6 +18,7 @@ vi.mock('../composition-root', () => ({
       listVenues: mocks.listVenues,
       listTables: mocks.listTables,
     },
+    matches: { getCurrentMatch: mocks.getCurrentMatch },
   }),
 }))
 
@@ -36,21 +38,17 @@ describe('LobbyView', () => {
       { id: 'venue-2', name: 'Locale Due', city: 'Roma', type: 'PRIVATE' },
     ])
     mocks.listTables.mockImplementation(async (venueId: string) => venueId === 'venue-2'
-      ? [{
-        id: 'table-2',
-        venueId,
-        name: 'Tavolo Due',
-        code: 'TABLE2',
-        gameTypeId: 'game-type-2',
-        status: 'OCCUPIED',
-      }]
+      ? [
+        // The status is the one of the seed: it says the opposite of what is being played.
+        { id: 'table-2', venueId, name: 'Tavolo Due', code: 'due-t2', gameTypeId: 'game', status: 'FREE' },
+        { id: 'table-3', venueId, name: 'Tavolo Tre', code: 'due-t3', gameTypeId: 'game', status: 'OCCUPIED' },
+      ]
       : [])
+    mocks.getCurrentMatch.mockResolvedValue(undefined)
   })
 
-  it('loads tables for every venue and links occupied tables to Match', async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    })
+  function renderLobby() {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
@@ -58,12 +56,34 @@ describe('LobbyView', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
+  }
 
-    expect(await screen.findAllByText('Locale Due')).toHaveLength(2)
+  const row = (name: string) => screen.getAllByText(name).at(-1)!.closest('li') as HTMLElement
+
+  it('takes the matches being played from the match service, not from the catalog', async () => {
+    mocks.getCurrentMatch.mockImplementation(async (tableId: string) =>
+      tableId === 'table-2' ? { id: 'match-1', tableId, status: 'IN_PROGRESS' } : undefined)
+    renderLobby()
+
+    expect(await screen.findByRole('link', { name: 'Apri partita' })).toHaveAttribute('href', '/match/table-2')
     expect(screen.getAllByText('Tavolo Due')).toHaveLength(2)
+    expect(screen.getAllByText('Tavolo Tre')).toHaveLength(1)
+    expect(within(row('Tavolo Due')).getByRole('link', { name: 'Partita' })).toHaveAttribute('href', '/match/table-2')
+    expect(within(row('Tavolo Tre')).getByRole('link', { name: 'Dettagli' })).toHaveAttribute('href', '/table/due-t3')
+    expect(within(row('Tavolo Tre')).getByText('Libero')).toBeInTheDocument()
     expect(mocks.listTables).toHaveBeenCalledTimes(2)
-    expect(mocks.listTables).toHaveBeenCalledWith('venue-1')
-    expect(mocks.listTables).toHaveBeenCalledWith('venue-2')
-    expect(screen.getByRole('link', { name: 'Apri partita' })).toHaveAttribute('href', '/match/table-2')
+  })
+
+  it.each([
+    ['no table has a match', undefined],
+    ['the last match is over', { id: 'match-1', status: 'COMPLETED' }],
+  ])('has no section of matches when %s', async (_case, match) => {
+    mocks.getCurrentMatch.mockResolvedValue(match)
+    renderLobby()
+
+    expect(await screen.findAllByRole('link', { name: 'Dettagli' })).toHaveLength(2)
+    await waitFor(() => expect(mocks.getCurrentMatch).toHaveBeenCalledTimes(2))
+    expect(screen.queryByText('Partite in corso')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

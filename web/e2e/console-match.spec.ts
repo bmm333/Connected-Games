@@ -26,7 +26,7 @@ test.describe('console match and statistics', () => {
 
     // The mock services live in the page: move with the menu, a reload would lose the match.
     await menu.getByRole('link', { name: 'Simulatore' }).click()
-    await page.getByRole('button', { name: 'Avvia partita' }).click()
+    await page.getByRole('button', { name: 'Avvia partita' }).first().click()
     const goalRed = page.getByRole('button', { name: 'Gol rosso' })
     const goalBlue = page.getByRole('button', { name: 'Gol blu' })
     for (let goal = 0; goal < 2; goal += 1) {
@@ -38,7 +38,7 @@ test.describe('console match and statistics', () => {
       await goalRed.click()
     }
     // At 10 the simulator ends the match and the table can start a new one.
-    await expect(page.getByRole('button', { name: 'Avvia partita' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Avvia partita' })).toHaveCount(2)
     await expect(goalRed).toBeHidden()
 
     await menu.getByRole('link', { name: 'Statistiche' }).click()

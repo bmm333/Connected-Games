@@ -31,10 +31,24 @@ export function LobbyView() {
     enabled: venuesQuery.data !== undefined,
   })
 
-  const isLive = (table: Table) => table.status === 'OCCUPIED'
-
   const venueTables = tablesQuery.data ?? []
-  const occupiedTables = venueTables.flatMap(({ venue, tables }) =>
+  const tableIds = venueTables.flatMap(({ tables }) => tables.map((table) => table.id))
+  // The status in the catalog does not follow the matches: only the match service knows what is being played.
+  const liveQuery = useQuery({
+    queryKey: ['match', 'live-tables', tableIds],
+    queryFn: async () => {
+      const matches = await Promise.all(tableIds.map((id) => dependencies.matches.getCurrentMatch(id)))
+      return tableIds.filter((_id, index) => matches[index]?.status === 'IN_PROGRESS')
+    },
+    enabled: tableIds.length > 0,
+    staleTime: 0,
+    refetchInterval: 10_000,
+  })
+  const isLive = (table: Table) => liveQuery.data?.includes(table.id) ?? false
+  const shownStatus = (table: Table): Table['status'] =>
+    isLive(table) ? 'OCCUPIED' : table.status === 'OCCUPIED' ? 'FREE' : table.status
+
+  const liveTables = venueTables.flatMap(({ venue, tables }) =>
     tables
       .filter(isLive)
       .map((table) => ({ venue, table })),
@@ -55,11 +69,11 @@ export function LobbyView() {
         Scansiona QR tavolo
       </Link>
 
-      {occupiedTables.length > 0 && (
+      {liveTables.length > 0 && (
         <section aria-labelledby="live-title" className="space-y-3">
           <h2 id="live-title" className="text-xl font-bold">Partite in corso</h2>
           <ul className="space-y-3">
-            {occupiedTables.map(({ venue, table }) => (
+            {liveTables.map(({ venue, table }) => (
               <li key={table.id}>
                 <Card elevated className="flex items-center justify-between gap-4">
                   <div className="min-w-0">
@@ -74,6 +88,10 @@ export function LobbyView() {
             ))}
           </ul>
         </section>
+      )}
+
+      {liveQuery.isError && (
+        <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">Impossibile sapere quali partite sono in corso.</p>
       )}
 
       <section aria-labelledby="venues-title" className="space-y-3">
@@ -104,7 +122,7 @@ export function LobbyView() {
                       <li key={table.id} className="flex items-center justify-between gap-3 py-3 last:pb-0">
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                           <p className="font-medium">{table.name}</p>
-                          <Badge tone={TABLE_STATUS_TONES[table.status]}>{TABLE_STATUS_LABELS[table.status]}</Badge>
+                          <Badge tone={TABLE_STATUS_TONES[shownStatus(table)]}>{TABLE_STATUS_LABELS[shownStatus(table)]}</Badge>
                         </div>
                         <Link
                           to={isLive(table) ? `/match/${table.id}` : `/table/${table.code}`}

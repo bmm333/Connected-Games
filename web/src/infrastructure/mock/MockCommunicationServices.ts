@@ -1,5 +1,5 @@
 import type { SimulatorCatalogRepository } from '@domain/catalog/CatalogRepository'
-import type { GameType, Table, TableLookup, Venue, VenueSummary } from '@domain/catalog/TableLookup'
+import type { GameType, Table, Venue, VenueSummary } from '@domain/catalog/TableLookup'
 import type { StatsRepository } from '@domain/stats/StatsRepository'
 import type {
   Tournament,
@@ -47,6 +47,16 @@ const table: Table = {
   status: 'FREE',
 }
 
+// As in the seed of the catalog: "occupied" for good, although nobody plays on it.
+const idleTable: Table = {
+  id: '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f16',
+  venueId: venue.id,
+  name: 'Tavolo 2',
+  code: 'demo-t2',
+  gameTypeId: gameType.id,
+  status: 'OCCUPIED',
+}
+
 const demoMatch: Match = {
   id: '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f14',
   tableId: table.id,
@@ -81,13 +91,12 @@ function createMockCatalog(): SimulatorCatalogRepository {
     city: venue.city,
     type: venue.type,
   }
-  const lookup: TableLookup = { table, venue: venueSummary, gameType }
   return {
     async resolveTableByCode(code) {
-      if (code.trim().toUpperCase() !== table.code) {
-        throw new Error('Table code was not found in the mock catalog')
-      }
-      return lookup
+      // Exactly, as the catalog service does.
+      const found = [table, idleTable].find((item) => item.code === code)
+      if (!found) throw new Error('Table code was not found in the mock catalog')
+      return { table: found, venue: venueSummary, gameType }
     },
     async listVenues() {
       return [venueSummary]
@@ -98,7 +107,7 @@ function createMockCatalog(): SimulatorCatalogRepository {
     },
     async listTables(venueId) {
       if (venueId !== venue.id) throw new Error('Venue was not found in the mock catalog')
-      return [table]
+      return [table, idleTable]
     },
     async listGameTypes() {
       return [gameType]
