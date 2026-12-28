@@ -21,6 +21,7 @@ locals {
         SPRING_DATASOURCE_URL   = local.database_url
         SPRING_FLYWAY_LOCATIONS = local.with_demo
         IDENTITY_JWKS_URI       = local.jwks_uri
+        MATCH_URL               = "http://match:8103/api/match"
       }
       secrets = {
         CATALOG_DB_PASSWORD = aws_ssm_parameter.db_password["catalog"].arn

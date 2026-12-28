@@ -45,7 +45,7 @@ class ManageTablesServiceTest {
     }
 
     private ManageTablesService service(RandomGenerator random) {
-        return new ManageTablesService(venues, tables, gameTypes, () -> NEW_ID, random);
+        return new ManageTablesService(venues, tables, gameTypes, new FakeLiveMatches(), () -> NEW_ID, random);
     }
 
     private Table create(Caller caller, VenueId venueId, String name) {

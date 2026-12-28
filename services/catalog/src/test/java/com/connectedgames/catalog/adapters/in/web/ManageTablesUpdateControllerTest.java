@@ -7,6 +7,7 @@ import com.connectedgames.catalog.application.NotFoundException;
 import com.connectedgames.catalog.application.port.in.Caller;
 import com.connectedgames.catalog.application.port.in.ManageTablesUseCase;
 import com.connectedgames.catalog.application.port.in.TableChanges;
+import com.connectedgames.catalog.application.port.out.MatchUnavailableException;
 import com.connectedgames.catalog.domain.gametype.GameTypeId;
 import com.connectedgames.catalog.domain.table.QrCode;
 import com.connectedgames.catalog.domain.table.Table;
@@ -138,7 +139,8 @@ class ManageTablesUpdateControllerTest {
         return Stream.of(
                 Arguments.of(new ForbiddenException("Only a manager of the venue can do this"), 403),
                 Arguments.of(new NotFoundException("Table does not exist"), 404),
-                Arguments.of(new ConflictException("A table in use cannot be deleted"), 409));
+                Arguments.of(new ConflictException("A table in use cannot be deleted"), 409),
+                Arguments.of(new MatchUnavailableException("The match service does not answer", null), 503));
     }
 
     @ParameterizedTest

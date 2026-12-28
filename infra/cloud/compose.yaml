@@ -69,6 +69,7 @@ services:
     environment:
       <<: [*database, *tokens]
       CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?}
+      MATCH_URL: http://match:8103/api/match
 
   match:
     <<: *java

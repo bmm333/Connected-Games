@@ -2,6 +2,7 @@ package com.connectedgames.catalog.application;
 
 import com.connectedgames.catalog.application.port.in.Caller;
 import com.connectedgames.catalog.application.port.in.TableChanges;
+import com.connectedgames.catalog.application.port.out.MatchUnavailableException;
 import com.connectedgames.catalog.domain.gametype.GameMode;
 import com.connectedgames.catalog.domain.gametype.GameType;
 import com.connectedgames.catalog.domain.gametype.GameTypeId;
@@ -28,8 +29,9 @@ class ManageTablesUpdateServiceTest {
     private final InMemoryVenueRepository venues = new InMemoryVenueRepository();
     private final InMemoryTableRepository tables = new InMemoryTableRepository();
     private final InMemoryGameTypeRepository gameTypes = new InMemoryGameTypeRepository();
+    private final FakeLiveMatches liveMatches = new FakeLiveMatches();
     private final ManageTablesService service =
-            new ManageTablesService(venues, tables, gameTypes, UUID::randomUUID, new Random());
+            new ManageTablesService(venues, tables, gameTypes, liveMatches, UUID::randomUUID, new Random());
 
     private final Venue belvedere = venue("Bar Belvedere", "Roma");
     private final GameType foosball = foosball();
@@ -145,6 +147,34 @@ class ManageTablesUpdateServiceTest {
         service.delete(manager, first.id());
 
         assertThat(tables.findByIdForUpdate(first.id())).isEmpty();
+    }
+
+    @Test
+    void aTableWithAMatchInProgressCannotBeDeletedOrChangeGame() {
+        liveMatches.startOn(first.id());
+
+        assertThatThrownBy(() -> service.delete(manager, first.id())).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.update(manager, first.id(), gameType(solo.id())))
+                .isInstanceOf(ConflictException.class);
+        assertThat(tables.findByIdForUpdate(first.id())).contains(first);
+    }
+
+    @Test
+    void aTableWithAMatchInProgressCanStillBeRenamedOrPutOffline() {
+        liveMatches.startOn(first.id());
+
+        assertThat(service.update(manager, first.id(), name("Vetrina")).name()).isEqualTo("Vetrina");
+        assertThat(service.update(manager, first.id(), status(TableStatus.OFFLINE)).status())
+                .isEqualTo(TableStatus.OFFLINE);
+        assertThat(liveMatches.wasAskedAbout(first.id())).isFalse();
+    }
+
+    @Test
+    void whenMatchDoesNotAnswerNothingIsDeleted() {
+        liveMatches.goDown();
+
+        assertThatThrownBy(() -> service.delete(manager, first.id())).isInstanceOf(MatchUnavailableException.class);
+        assertThat(tables.findByIdForUpdate(first.id())).contains(first);
     }
 
     @Test

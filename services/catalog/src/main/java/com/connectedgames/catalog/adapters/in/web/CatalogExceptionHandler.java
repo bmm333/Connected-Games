@@ -4,6 +4,7 @@ import com.connectedgames.catalog.application.ConflictException;
 import com.connectedgames.catalog.application.ForbiddenException;
 import com.connectedgames.catalog.application.InvalidRequestException;
 import com.connectedgames.catalog.application.NotFoundException;
+import com.connectedgames.catalog.application.port.out.MatchUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -36,6 +37,13 @@ class CatalogExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     ProblemDetail conflict(ConflictException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    @ExceptionHandler(MatchUnavailableException.class)
+    ProblemDetail matchUnavailable(MatchUnavailableException e) {
+        log.warn("Match does not answer", e);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "The match service does not answer, try again later");
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

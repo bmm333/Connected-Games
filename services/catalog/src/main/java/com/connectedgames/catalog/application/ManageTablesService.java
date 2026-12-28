@@ -9,6 +9,7 @@ import com.connectedgames.catalog.application.port.in.ManageTablesUseCase;
 import com.connectedgames.catalog.application.port.in.NewTable;
 import com.connectedgames.catalog.application.port.in.TableChanges;
 import com.connectedgames.catalog.application.port.out.GameTypeRepository;
+import com.connectedgames.catalog.application.port.out.LiveMatches;
 import com.connectedgames.catalog.application.port.out.TableRepository;
 import com.connectedgames.catalog.application.port.out.VenueRepository;
 import com.connectedgames.catalog.domain.table.QrCode;
@@ -22,14 +23,16 @@ public final class ManageTablesService implements ManageTablesUseCase {
     private final VenueRepository venues;
     private final TableRepository tables;
     private final GameTypeRepository gameTypes;
+    private final LiveMatches liveMatches;
     private final Supplier<UUID> ids;
     private final RandomGenerator random;
 
     public ManageTablesService(VenueRepository venues, TableRepository tables, GameTypeRepository gameTypes,
-                               Supplier<UUID> ids, RandomGenerator random) {
+                               LiveMatches liveMatches, Supplier<UUID> ids, RandomGenerator random) {
         this.venues = venues;
         this.tables = tables;
         this.gameTypes = gameTypes;
+        this.liveMatches = liveMatches;
         this.ids = ids;
         this.random = random;
     }
@@ -65,9 +68,7 @@ public final class ManageTablesService implements ManageTablesUseCase {
             if (gameTypes.findById(changed.gameTypeId()).isEmpty()) {
                 throw new InvalidRequestException("Game type " + changed.gameTypeId().value() + " does not exist");
             }
-            if (table.isInUse()) {
-                throw new ConflictException("A table in use cannot change game");
-            }
+            requireNotInUse(table, "A table in use cannot change game");
         }
         if (!changed.name().equals(table.name()) && tables.existsByVenueAndName(table.venueId(), changed.name())) {
             throw new ConflictException("The venue already has a table named " + changed.name());
@@ -79,10 +80,14 @@ public final class ManageTablesService implements ManageTablesUseCase {
     @Override
     public void delete(Caller caller, TableId tableId) {
         Table table = managedTable(caller, tableId);
-        if (table.isInUse()) {
-            throw new ConflictException("A table in use cannot be deleted");
-        }
+        requireNotInUse(table, "A table in use cannot be deleted");
         tables.delete(table.id());
+    }
+
+    private void requireNotInUse(Table table, String refusal) {
+        if (table.isInUse() || liveMatches.isPlaying(table.id())) {
+            throw new ConflictException(refusal);
+        }
     }
 
     private Table managedTable(Caller caller, TableId tableId) {
