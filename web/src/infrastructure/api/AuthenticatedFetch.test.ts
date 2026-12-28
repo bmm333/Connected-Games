@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   AuthenticationRefreshError,
+  TokenRefreshHttpError,
   createAuthenticatedFetch,
 } from './AuthenticatedFetch'
 
@@ -120,7 +121,7 @@ describe('AuthenticatedFetch', () => {
         id: 'session',
         token: { accessToken: 'expired', refreshToken: 'refresh' },
       }),
-      refreshToken: vi.fn().mockRejectedValue(new Error('refresh denied')),
+      refreshToken: vi.fn().mockRejectedValue(new TokenRefreshHttpError(401)),
       saveSession: vi.fn(),
       onUnauthorized,
       fetcher: vi.fn<typeof fetch>().mockResolvedValue(
@@ -131,6 +132,33 @@ describe('AuthenticatedFetch', () => {
     await expect(authenticatedFetch('/api/stats/leaderboard'))
       .rejects.toBeInstanceOf(AuthenticationRefreshError)
     expect(onUnauthorized).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['the gateway answers 429', new TokenRefreshHttpError(429)],
+    ['Identity is down', new TokenRefreshHttpError(503)],
+    ['there is no network', new TypeError('Failed to fetch')],
+  ])('keeps the session when %s, and renews it at the next request', async (_case, failure) => {
+    const onUnauthorized = vi.fn()
+    const refreshToken = vi.fn()
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce({ accessToken: 'renewed', refreshToken: 'rotated' })
+    const authenticatedFetch = createAuthenticatedFetch({
+      getSession: vi.fn().mockResolvedValue({
+        id: 'session',
+        token: { accessToken: 'expired', refreshToken: 'refresh' },
+      }),
+      refreshToken,
+      saveSession: vi.fn(),
+      onUnauthorized,
+      fetcher: vi.fn<typeof fetch>(async (_input, init) => new Response('', {
+        status: new Headers(init?.headers).get('Authorization') === 'Bearer renewed' ? 200 : 401,
+      })),
+    })
+
+    await expect(authenticatedFetch('/api/catalog/venues')).rejects.toBe(failure)
+    await expect(authenticatedFetch('/api/catalog/venues')).resolves.toHaveProperty('status', 200)
+    expect(onUnauthorized).not.toHaveBeenCalled()
   })
 
   it('does not clear the session when a request returns 403', async () => {

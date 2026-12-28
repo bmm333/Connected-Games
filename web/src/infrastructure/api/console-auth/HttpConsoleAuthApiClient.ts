@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch'
 import type { ConsoleLoginRequest } from '@domain/console/auth/AuthConsoleRepository'
 import type { paths } from '@shared/api/generated/identity'
+import { TokenRefreshHttpError } from '../AuthenticatedFetch'
 import type { ConsoleAuthApiClient } from './ConsoleAuthApiClient'
 import { identityBaseUrl } from '@shared/communication/config'
 
@@ -48,10 +49,9 @@ export function createHttpConsoleAuthApiClient(
       const result = await client.POST('/sessions/refresh', {
         body: { refreshToken },
       })
-      if (result.error !== undefined) {
-        throw new Error(
-          `Identity token refresh failed (HTTP ${result.response.status})`,
-        )
+      // An answer without a body has no `error`, only its status.
+      if (result.error !== undefined || !result.response.ok) {
+        throw new TokenRefreshHttpError(result.response.status)
       }
       return result.data
     },

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { ScanLine } from 'lucide-react'
 import { Link, Navigate } from 'react-router'
 import type { Table } from '@domain/catalog/TableLookup'
@@ -34,19 +34,26 @@ export function LobbyView() {
   const venueTables = tablesQuery.data ?? []
   const tableIds = venueTables.flatMap(({ tables }) => tables.map((table) => table.id))
   // The status in the catalog does not follow the matches: only the match service knows what is being played.
-  const liveQuery = useQuery({
-    queryKey: ['match', 'live-tables', tableIds],
-    queryFn: async () => {
-      const matches = await Promise.all(tableIds.map((id) => dependencies.matches.getCurrentMatch(id)))
-      return tableIds.filter((_id, index) => matches[index]?.status === 'IN_PROGRESS')
-    },
-    enabled: tableIds.length > 0,
-    staleTime: 0,
-    refetchInterval: 10_000,
+  // One query for each table: one that does not answer must not hide or delay the others.
+  const liveQueries = useQueries({
+    queries: tableIds.map((id) => ({
+      queryKey: ['match', 'live-table', id],
+      queryFn: async () => (await dependencies.matches.getCurrentMatch(id))?.status === 'IN_PROGRESS',
+      staleTime: 0,
+      // The next round is the retry.
+      retry: false,
+      refetchInterval: 10_000,
+    })),
   })
-  const isLive = (table: Table) => liveQuery.data?.includes(table.id) ?? false
-  const shownStatus = (table: Table): Table['status'] =>
-    isLive(table) ? 'OCCUPIED' : table.status === 'OCCUPIED' ? 'FREE' : table.status
+  // True, false, or undefined while it is not known.
+  const liveByTable = new Map(tableIds.map((id, index) => [id, liveQueries[index]?.data]))
+  const silentTables = liveQueries.filter((query) => query.data === undefined && query.errorUpdateCount > 0).length
+  const isLive = (table: Table) => liveByTable.get(table.id) ?? false
+  const shownStatus = (table: Table): Table['status'] | undefined => {
+    if (table.status !== 'FREE' && table.status !== 'OCCUPIED') return table.status
+    const live = liveByTable.get(table.id)
+    return live === undefined ? undefined : live ? 'OCCUPIED' : 'FREE'
+  }
 
   const liveTables = venueTables.flatMap(({ venue, tables }) =>
     tables
@@ -90,8 +97,12 @@ export function LobbyView() {
         </section>
       )}
 
-      {liveQuery.isError && (
-        <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">Impossibile sapere quali partite sono in corso.</p>
+      {silentTables > 0 && (
+        <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">
+          {silentTables === tableIds.length
+            ? 'Impossibile sapere quali partite sono in corso.'
+            : 'Di alcuni tavoli non si sa se c’è una partita in corso.'}
+        </p>
       )}
 
       <section aria-labelledby="venues-title" className="space-y-3">
@@ -122,7 +133,7 @@ export function LobbyView() {
                       <li key={table.id} className="flex items-center justify-between gap-3 py-3 last:pb-0">
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                           <p className="font-medium">{table.name}</p>
-                          <Badge tone={TABLE_STATUS_TONES[shownStatus(table)]}>{TABLE_STATUS_LABELS[shownStatus(table)]}</Badge>
+                          <StatusBadge status={shownStatus(table)} />
                         </div>
                         <Link
                           to={isLive(table) ? `/match/${table.id}` : `/table/${table.code}`}
@@ -142,4 +153,9 @@ export function LobbyView() {
       </section>
     </div>
   )
+}
+
+function StatusBadge({ status }: { status: Table['status'] | undefined }) {
+  if (status === undefined) return null
+  return <Badge tone={TABLE_STATUS_TONES[status]}>{TABLE_STATUS_LABELS[status]}</Badge>
 }

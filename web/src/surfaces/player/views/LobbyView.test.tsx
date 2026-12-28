@@ -75,6 +75,30 @@ describe('LobbyView', () => {
   })
 
   it.each([
+    ['fails', () => Promise.reject(new Error('HTTP 503'))],
+    ['never answers', () => new Promise(() => undefined)],
+  ])('shows the other matches when a table %s', async (_case, answer) => {
+    mocks.getCurrentMatch.mockImplementation((tableId: string) =>
+      tableId === 'table-2' ? Promise.resolve({ id: 'match-1', tableId, status: 'IN_PROGRESS' }) : answer())
+    renderLobby()
+
+    expect(await screen.findByRole('link', { name: 'Apri partita' })).toHaveAttribute('href', '/match/table-2')
+    expect(within(row('Tavolo Tre')).getByRole('link', { name: 'Dettagli' })).toBeInTheDocument()
+    // Nobody knows if it is free.
+    expect(within(row('Tavolo Tre')).queryByText('Libero')).not.toBeInTheDocument()
+  })
+
+  it('says when a table does not answer', async () => {
+    mocks.getCurrentMatch.mockImplementation(async (tableId: string) => {
+      if (tableId === 'table-3') throw new Error('HTTP 503')
+      return undefined
+    })
+    renderLobby()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Di alcuni tavoli non si sa')
+  })
+
+  it.each([
     ['no table has a match', undefined],
     ['the last match is over', { id: 'match-1', status: 'COMPLETED' }],
   ])('has no section of matches when %s', async (_case, match) => {

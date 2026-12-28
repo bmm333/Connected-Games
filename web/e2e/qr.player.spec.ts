@@ -70,7 +70,7 @@ test.describe('QR code of a table', () => {
     await page.getByRole('button', { name: 'Continua come ospite' }).click()
 
     await expect(page.getByRole('heading', { name: 'Ciao, Tester' })).toBeVisible()
-    await page.getByRole('link', { name: 'Dettagli' }).click()
+    await page.getByRole('listitem').filter({ hasText: 'Tavolo 2' }).getByRole('link', { name: 'Dettagli' }).click()
     await expect(page).toHaveURL(/#\/table\/demo-t2$/)
     await expect(page.getByText('Tavolo 2 · Calciobalilla')).toBeVisible()
   })
@@ -81,7 +81,7 @@ test.describe('QR code of a table', () => {
     await page.getByLabel('Nickname').fill('Tester')
     await page.getByRole('button', { name: 'Continua come ospite' }).click()
 
-    await page.getByRole('link', { name: 'Dettagli' }).click()
+    await page.getByRole('listitem').filter({ hasText: 'Tavolo 2' }).getByRole('link', { name: 'Dettagli' }).click()
     await page.getByRole('link', { name: 'Torna alla lobby' }).click()
     await expect(page.getByRole('heading', { name: 'Ciao, Tester' })).toBeVisible()
 

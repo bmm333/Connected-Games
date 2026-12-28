@@ -11,6 +11,7 @@ import type {
 } from '@domain/auth/Session'
 import type { paths } from '@shared/api/generated/identity'
 import createClient from 'openapi-fetch'
+import { TokenRefreshHttpError } from './AuthenticatedFetch'
 import { identityBaseUrl as defaultIdentityBaseUrl } from '@shared/communication/config'
 
 interface AuthTokenDto {
@@ -158,8 +159,9 @@ export function createAuthRepository(
       const result = await identityClient.POST('/sessions/refresh', {
         body: { refreshToken },
       })
-      if (result.error !== undefined) {
-        throw new Error(`Identity token refresh failed (HTTP ${result.response.status})`)
+      // An answer without a body has no `error`, only its status.
+      if (result.error !== undefined || !result.response.ok) {
+        throw new TokenRefreshHttpError(result.response.status)
       }
       return mapSession(result.data, 'player').token
     },

@@ -31,10 +31,8 @@ export interface PlayerDependencies {
 
 export function createPlayerDependencies(): PlayerDependencies {
   const platformStore = createPlatformKeyValueStore()
-  const communication = createCommunicationServices(
-    undefined,
-    createSessionAuthenticatedFetch(platformStore),
-  )
+  const authenticatedFetch = createSessionAuthenticatedFetch(platformStore)
+  const communication = createCommunicationServices(undefined, authenticatedFetch)
 
   return {
     storage: createKeyValueStoreUseCases(platformStore),
@@ -42,7 +40,7 @@ export function createPlayerDependencies(): PlayerDependencies {
       platformStore,
       'PARTITA_QUERY_CACHE_V1',
     ),
-    auth: createAuthDependencies(platformStore),
+    auth: createAuthDependencies(platformStore, authenticatedFetch),
     catalog: {
       resolveTableByCode: createResolveTableByCode(communication.catalog),
       listVenues: () => communication.catalog.listVenues(),

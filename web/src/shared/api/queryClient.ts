@@ -25,10 +25,10 @@ export function createApplicationQueryClient(): QueryClient {
         refetchOnReconnect: true,
         retry: (failureCount, error) => {
           if (isSessionEndedError(error)) return false
-          // Do not retry on 4xx client errors (e.g. 401 unauthorized, 404 not found)
+          // Do not retry on 4xx client errors (e.g. 401 unauthorized, 404 not found), but a 429 passes by waiting
           if (error && typeof error === 'object' && 'status' in error) {
             const status = (error as { status: number }).status
-            if (status >= 400 && status < 500) return false
+            if (status >= 400 && status < 500 && status !== 429) return false
           }
           return failureCount < 3
         },
