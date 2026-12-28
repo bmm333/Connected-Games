@@ -27,6 +27,17 @@ class VenueEntity {
     protected VenueEntity(){
 
     }
+    static VenueEntity from(Venue venue)
+    {
+        VenueEntity entity = new VenueEntity();
+        entity.id = venue.id().value();
+        entity.organizationId = venue.organizationId().value();
+        entity.name = venue.name();
+        entity.address = venue.address();
+        entity.city = venue.city();
+        entity.type = venue.type();
+        return entity;
+    }
     Venue toDomain()
     {
         return new Venue(new VenueId(id),new OrganizationId(organizationId),name,address,city,type);

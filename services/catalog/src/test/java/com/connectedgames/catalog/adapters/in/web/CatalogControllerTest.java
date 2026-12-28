@@ -73,6 +73,14 @@ class CatalogControllerTest {
     }
 
     @Test
+    void listsTheOrganizations() throws Exception {
+        mvc.perform(get("/organizations"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Gruppo Belvedere"))
+                .andExpect(jsonPath("$[0].id").value(BELVEDERE.organizationId().value().toString()));
+    }
+
+    @Test
     void returnsTheVenueDetails() throws Exception {
         mvc.perform(get("/venues/{id}", BELVEDERE.id().value()))
                 .andExpect(status().isOk())

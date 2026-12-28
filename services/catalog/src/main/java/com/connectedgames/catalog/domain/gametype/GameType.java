@@ -11,7 +11,7 @@ public record GameType(GameTypeId id,String name,GameMode mode,int participantsP
         Objects.requireNonNull(mode,"mode");
         if(name==null||name.isBlank()) throw new IllegalArgumentException("Name of the game is mandatory");
         name = name.strip();
-        if(name.length() > MAX_NAME_LENGTH)
+        if(name.codePointCount(0, name.length()) > MAX_NAME_LENGTH)
             throw new IllegalArgumentException("Name of the game is longer than " + MAX_NAME_LENGTH + " characters");
         if(name.chars().anyMatch(Character::isISOControl))
             throw new IllegalArgumentException("Name of the game has control characters");

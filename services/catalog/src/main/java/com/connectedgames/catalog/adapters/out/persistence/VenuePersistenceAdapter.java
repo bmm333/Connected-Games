@@ -24,6 +24,22 @@ class VenuePersistenceAdapter implements VenueRepository {
     }
 
     @Override
+    public Optional<Venue> findByIdForUpdate(VenueId id) {
+        return jpa.findByIdForUpdate(id.value()).map(VenueEntity::toDomain);
+    }
+
+    @Override
+    public void save(Venue venue) {
+        jpa.saveAndFlush(VenueEntity.from(venue));
+    }
+
+    @Override
+    public void delete(VenueId id) {
+        jpa.deleteById(id.value());
+        jpa.flush();
+    }
+
+    @Override
     public List<Venue> findAll(Optional<String> city) {
         List<VenueEntity> rows = city
                 .map(jpa::findByCityIgnoreCaseOrderByName)

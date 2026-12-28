@@ -1,6 +1,7 @@
 package com.connectedgames.catalog.adapters.in.web;
 
 import com.connectedgames.catalog.adapters.in.web.WebResponses.GameTypeResponse;
+import com.connectedgames.catalog.adapters.in.web.WebResponses.OrganizationResponse;
 import com.connectedgames.catalog.adapters.in.web.WebResponses.SensorResponse;
 import com.connectedgames.catalog.adapters.in.web.WebResponses.TableLookupResponse;
 import com.connectedgames.catalog.adapters.in.web.WebResponses.TableResponse;
@@ -49,6 +50,11 @@ class CatalogController {
             throw new NotFoundException("No table with code: "+ code);
         }
         return TableLookupResponse.from(resolveTableByCode.resolve(qrCode));
+    }
+    @GetMapping("/organizations")
+    List<OrganizationResponse> listOrganizations()
+    {
+        return browseCatalog.listOrganizations().stream().map(OrganizationResponse::from).toList();
     }
     @GetMapping("/venues")
     List<VenueSummaryResponse> listVenues(@RequestParam Optional<String> city)

@@ -5,12 +5,14 @@ import java.util.Optional;
 
 import com.connectedgames.catalog.application.port.in.BrowseCatalogUseCase;
 import com.connectedgames.catalog.application.port.out.GameTypeRepository;
+import com.connectedgames.catalog.application.port.out.OrganizationRepository;
 import com.connectedgames.catalog.application.port.out.SensorRepository;
 import com.connectedgames.catalog.application.port.out.TableRepository;
 import com.connectedgames.catalog.application.port.out.VenueRepository;
 import com.connectedgames.catalog.domain.gametype.GameType;
 import com.connectedgames.catalog.domain.gametype.GameTypeId;
 import com.connectedgames.catalog.domain.gametype.Sensor;
+import com.connectedgames.catalog.domain.organization.Organization;
 import com.connectedgames.catalog.domain.table.Table;
 import com.connectedgames.catalog.domain.venue.Venue;
 import com.connectedgames.catalog.domain.venue.VenueId;
@@ -20,10 +22,12 @@ public final class BrowseCatalogService  implements BrowseCatalogUseCase{
     private final TableRepository tables;
     private final GameTypeRepository gameTypes;
     private final SensorRepository sensors;
+    private final OrganizationRepository organizations;
 
     public BrowseCatalogService(VenueRepository venues,TableRepository tables,GameTypeRepository gameTypes,
-                                SensorRepository sensors)
+                                SensorRepository sensors,OrganizationRepository organizations)
     {
+        this.organizations=organizations;
         this.venues=venues;
         this.tables=tables;
         this.gameTypes=gameTypes;
@@ -33,6 +37,11 @@ public final class BrowseCatalogService  implements BrowseCatalogUseCase{
     public List<GameType> listGameTypes()
     {
         return gameTypes.findAll();
+    }
+    @Override
+    public List<Organization> listOrganizations()
+    {
+        return organizations.findAll();
     }
     @Override 
     public List<Venue> listVenues(Optional<String> city)

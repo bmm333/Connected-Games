@@ -1,6 +1,7 @@
 package com.connectedgames.catalog.adapters.out.persistence;
 
 import com.connectedgames.catalog.TestcontainersConfiguration;
+import com.connectedgames.catalog.domain.OrganizationId;
 import com.connectedgames.catalog.domain.gametype.GameMode;
 import com.connectedgames.catalog.domain.gametype.GameType;
 import com.connectedgames.catalog.domain.gametype.GameTypeId;
@@ -9,6 +10,7 @@ import com.connectedgames.catalog.domain.gametype.SensorKind;
 import com.connectedgames.catalog.domain.gametype.SensorList;
 import com.connectedgames.catalog.domain.gametype.SensorSignal;
 import com.connectedgames.catalog.domain.gametype.Side;
+import com.connectedgames.catalog.domain.organization.Organization;
 import com.connectedgames.catalog.domain.table.QrCode;
 import com.connectedgames.catalog.domain.table.Table;
 import com.connectedgames.catalog.domain.table.TableId;
@@ -37,7 +39,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({TestcontainersConfiguration.class, VenuePersistenceAdapter.class,
-        GameTypePersistenceAdapter.class, TablePersistenceAdapter.class, SensorPersistenceAdapter.class})
+        GameTypePersistenceAdapter.class, TablePersistenceAdapter.class, SensorPersistenceAdapter.class,
+        OrganizationPersistenceAdapter.class})
 class PersistenceAdaptersTest {
 
     private static final UUID ORGANIZATION = UUID.randomUUID();
@@ -49,6 +52,7 @@ class PersistenceAdaptersTest {
     @Autowired GameTypePersistenceAdapter gameTypes;
     @Autowired TablePersistenceAdapter tables;
     @Autowired SensorPersistenceAdapter sensors;
+    @Autowired OrganizationPersistenceAdapter organizations;
     @Autowired DataSource dataSource;
 
     @BeforeEach
@@ -161,6 +165,32 @@ class PersistenceAdaptersTest {
     void knowsWhetherTablesUseAGameType() {
         assertThat(tables.existsByGameType(new GameTypeId(FOOSBALL))).isTrue();
         assertThat(tables.existsByGameType(new GameTypeId(UUID.randomUUID()))).isFalse();
+    }
+
+    @Test
+    void savesAndRenamesAnOrganization() {
+        Organization aurora = new Organization(new OrganizationId(UUID.randomUUID()), "Circolo Aurora APS");
+        organizations.save(aurora);
+        organizations.save(new Organization(aurora.id(), "Aurora APS"));
+
+        assertThat(organizations.findByIdForUpdate(aurora.id())).contains(new Organization(aurora.id(), "Aurora APS"));
+        assertThat(organizations.findAll()).extracting(Organization::name).containsExactly("Aurora APS", "Gruppo Belvedere");
+    }
+
+    @Test
+    void savesChangesAndDeletesAVenue() {
+        Venue venue = new Venue(new VenueId(UUID.randomUUID()), new OrganizationId(ORGANIZATION), "Bar Nuovo",
+                "Via Nuova 3", "Roma", VenueType.PRIVATE);
+        venues.save(venue);
+        Venue moved = new Venue(venue.id(), venue.organizationId(), "Bar Nuovo", "Via Vecchia 1", "Frascati",
+                VenueType.PUBLIC);
+        venues.save(moved);
+
+        assertThat(venues.findByIdForUpdate(venue.id())).contains(moved);
+        assertThat(tables.existsByVenue(venue.id())).isFalse();
+        assertThat(tables.existsByVenue(new VenueId(BELVEDERE))).isTrue();
+        venues.delete(venue.id());
+        assertThat(venues.findById(venue.id())).isEmpty();
     }
 
     @Test

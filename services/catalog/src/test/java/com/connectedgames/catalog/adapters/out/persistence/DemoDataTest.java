@@ -85,6 +85,19 @@ class DemoDataTest {
     }
 
     @Test
+    void runningAgainDoesNotBringBackADeletedVenue() throws SQLException {
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        jdbc.update("DELETE FROM catalog.game_table WHERE venue_id = ?", BELVEDERE.value());
+        jdbc.update("DELETE FROM catalog.venue WHERE id = ?", BELVEDERE.value());
+
+        runTheDemoScriptAgain();
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM catalog.venue WHERE id = ?", Integer.class,
+                BELVEDERE.value())).isZero();
+        assertThat(tables.findByVenue(BELVEDERE)).isEmpty();
+    }
+
+    @Test
     void runningAgainOnAnUntouchedDatabaseChangesNothing() throws SQLException {
         List<Table> before = tables.findByVenue(BELVEDERE);
 

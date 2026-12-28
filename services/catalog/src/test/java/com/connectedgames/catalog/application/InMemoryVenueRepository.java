@@ -17,6 +17,22 @@ class InMemoryVenueRepository implements VenueRepository{
         return venues.stream().filter(v -> v.id().equals(id)).findFirst();
     }
     @Override
+    public Optional<Venue> findByIdForUpdate(VenueId id)
+    {
+        return findById(id);
+    }
+    @Override
+    public void save(Venue venue)
+    {
+        delete(venue.id());
+        venues.add(venue);
+    }
+    @Override
+    public void delete(VenueId id)
+    {
+        venues.removeIf(v -> v.id().equals(id));
+    }
+    @Override
     public List<Venue> findAll(Optional<String> city)
     {
         return venues.stream()

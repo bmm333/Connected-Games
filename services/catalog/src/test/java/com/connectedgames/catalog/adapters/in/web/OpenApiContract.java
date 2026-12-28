@@ -65,6 +65,10 @@ final class OpenApiContract {
             errors.add(at + " is null");
             return;
         }
+        if (schema.get("allOf") instanceof List<?> parts) {
+            validateObject(merged(parts), value, at, errors);
+            return;
+        }
         Object type = schema.get("type");
         if ("object".equals(type)) {
             validateObject(schema, value, at, errors);
@@ -87,6 +91,17 @@ final class OpenApiContract {
         } else {
             errors.add(at + " has a type the checker does not know: " + type);
         }
+    }
+
+    private Map<String, Object> merged(List<?> parts) {
+        Map<String, Object> properties = new java.util.LinkedHashMap<>();
+        List<Object> required = new ArrayList<>();
+        for (Object part : parts) {
+            Map<String, Object> schema = resolve(map(part));
+            properties.putAll(map(schema.get("properties")));
+            required.addAll(list(schema.get("required")));
+        }
+        return Map.of("type", "object", "properties", properties, "required", required);
     }
 
     private void validateObject(Map<String, Object> schema, JsonNode value, String at, List<String> errors) {

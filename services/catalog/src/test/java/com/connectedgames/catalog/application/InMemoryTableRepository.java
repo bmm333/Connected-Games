@@ -40,6 +40,11 @@ class InMemoryTableRepository implements TableRepository{
         return tables.stream().anyMatch(t -> t.gameTypeId().equals(gameTypeId));
     }
     @Override
+    public boolean existsByVenue(VenueId venueId)
+    {
+        return tables.stream().anyMatch(t -> t.venueId().equals(venueId));
+    }
+    @Override
     public void save(Table table)
     {
         delete(table.id());

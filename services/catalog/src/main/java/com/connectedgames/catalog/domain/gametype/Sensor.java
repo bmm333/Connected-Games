@@ -13,7 +13,7 @@ public record Sensor(String name, SensorKind kind, SensorSignal signal, Side sid
             throw new IllegalArgumentException("Name of the sensor is mandatory");
         }
         name = name.strip();
-        if (name.length() > MAX_NAME_LENGTH) {
+        if (name.codePointCount(0, name.length()) > MAX_NAME_LENGTH) {
             throw new IllegalArgumentException("Name of the sensor is longer than " + MAX_NAME_LENGTH + " characters");
         }
         if (name.chars().anyMatch(Character::isISOControl)) {

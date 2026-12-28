@@ -3,14 +3,19 @@ package com.connectedgames.catalog.infrastructure;
 import com.connectedgames.catalog.adapters.out.match.MatchLiveMatches;
 import com.connectedgames.catalog.application.BrowseCatalogService;
 import com.connectedgames.catalog.application.ManageGameTypesService;
+import com.connectedgames.catalog.application.ManageOrganizationsService;
+import com.connectedgames.catalog.application.ManageVenuesService;
 import com.connectedgames.catalog.application.ManageTablesService;
 import com.connectedgames.catalog.application.ResolveTableByCodeService;
 import com.connectedgames.catalog.application.port.in.BrowseCatalogUseCase;
 import com.connectedgames.catalog.application.port.in.ManageGameTypesUseCase;
+import com.connectedgames.catalog.application.port.in.ManageOrganizationsUseCase;
+import com.connectedgames.catalog.application.port.in.ManageVenuesUseCase;
 import com.connectedgames.catalog.application.port.in.ManageTablesUseCase;
 import com.connectedgames.catalog.application.port.in.ResolveTableByCodeUseCase;
 import com.connectedgames.catalog.application.port.out.GameTypeRepository;
 import com.connectedgames.catalog.application.port.out.LiveMatches;
+import com.connectedgames.catalog.application.port.out.OrganizationRepository;
 import com.connectedgames.catalog.application.port.out.SensorRepository;
 import com.connectedgames.catalog.application.port.out.TableRepository;
 import com.connectedgames.catalog.application.port.out.VenueRepository;
@@ -36,8 +41,8 @@ class CatalogConfiguration {
 
     @Bean
     BrowseCatalogUseCase browseCatalog(VenueRepository venues, TableRepository tables, GameTypeRepository gameTypes,
-                                       SensorRepository sensors) {
-        return new BrowseCatalogService(venues, tables, gameTypes, sensors);
+                                       SensorRepository sensors, OrganizationRepository organizations) {
+        return new BrowseCatalogService(venues, tables, gameTypes, sensors, organizations);
     }
 
     @Bean
@@ -66,5 +71,19 @@ class CatalogConfiguration {
                                            SensorRepository sensors, TransactionManager transactions) {
         return TransactionalUseCases.write(ManageGameTypesUseCase.class,
                 new ManageGameTypesService(gameTypes, tables, sensors, UUID::randomUUID), transactions);
+    }
+
+    @Bean
+    ManageOrganizationsUseCase manageOrganizations(OrganizationRepository organizations,
+                                                   TransactionManager transactions) {
+        return TransactionalUseCases.write(ManageOrganizationsUseCase.class,
+                new ManageOrganizationsService(organizations, UUID::randomUUID), transactions);
+    }
+
+    @Bean
+    ManageVenuesUseCase manageVenues(OrganizationRepository organizations, VenueRepository venues,
+                                     TableRepository tables, TransactionManager transactions) {
+        return TransactionalUseCases.write(ManageVenuesUseCase.class,
+                new ManageVenuesService(organizations, venues, tables, UUID::randomUUID), transactions);
     }
 }

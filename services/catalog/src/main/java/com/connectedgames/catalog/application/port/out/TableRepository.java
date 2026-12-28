@@ -15,6 +15,7 @@ public interface TableRepository{
     List<Table> findByVenue(VenueId venueId);
     boolean existsByVenueAndName(VenueId venueId, String name);
     boolean existsByGameType(GameTypeId gameTypeId);
+    boolean existsByVenue(VenueId venueId);
     void save(Table table);
     void delete(TableId id);
 }

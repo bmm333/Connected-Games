@@ -16,7 +16,7 @@ public record Table(TableId id,VenueId venueId,String name,QrCode code,GameTypeI
         Objects.requireNonNull(status,"status");
         if(name==null||name.isBlank()) throw new IllegalArgumentException("Name of table is mandatory");
         name = name.strip();
-        if(name.length() > MAX_NAME_LENGTH)
+        if(name.codePointCount(0, name.length()) > MAX_NAME_LENGTH)
             throw new IllegalArgumentException("Name of table is longer than " + MAX_NAME_LENGTH + " characters");
         if(name.chars().anyMatch(Character::isISOControl))
             throw new IllegalArgumentException("Name of table has control characters");

@@ -9,5 +9,8 @@ import java.util.Optional;
 public interface VenueRepository {
 
     Optional<Venue> findById(VenueId id);
+    Optional<Venue> findByIdForUpdate(VenueId id);
     List<Venue> findAll(Optional<String> city);
+    void save(Venue venue);
+    void delete(VenueId id);
 }

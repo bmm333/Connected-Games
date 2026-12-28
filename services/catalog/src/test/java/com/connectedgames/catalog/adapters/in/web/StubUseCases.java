@@ -12,6 +12,7 @@ import com.connectedgames.catalog.domain.gametype.Sensor;
 import com.connectedgames.catalog.domain.gametype.SensorKind;
 import com.connectedgames.catalog.domain.gametype.SensorSignal;
 import com.connectedgames.catalog.domain.gametype.Side;
+import com.connectedgames.catalog.domain.organization.Organization;
 import com.connectedgames.catalog.domain.table.QrCode;
 import com.connectedgames.catalog.domain.table.Table;
 import com.connectedgames.catalog.domain.table.TableId;
@@ -53,6 +54,11 @@ class StubUseCases {
     @Bean
     BrowseCatalogUseCase browseCatalog() {
         return new BrowseCatalogUseCase() {
+            @Override
+            public List<Organization> listOrganizations() {
+                return List.of(new Organization(BELVEDERE.organizationId(), "Gruppo Belvedere"));
+            }
+
             @Override
             public List<Venue> listVenues(Optional<String> city) {
                 boolean matches = city.isEmpty() || city.get().equalsIgnoreCase(BELVEDERE.city());

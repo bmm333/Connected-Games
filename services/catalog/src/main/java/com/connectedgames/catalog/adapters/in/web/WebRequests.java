@@ -10,8 +10,12 @@ import java.util.UUID;
 import com.connectedgames.catalog.application.InvalidRequestException;
 import com.connectedgames.catalog.application.port.in.GameTypeChanges;
 import com.connectedgames.catalog.application.port.in.NewGameType;
+import com.connectedgames.catalog.application.port.in.NewOrganization;
 import com.connectedgames.catalog.application.port.in.NewTable;
+import com.connectedgames.catalog.application.port.in.NewVenue;
 import com.connectedgames.catalog.application.port.in.TableChanges;
+import com.connectedgames.catalog.application.port.in.VenueChanges;
+import com.connectedgames.catalog.domain.OrganizationId;
 import com.connectedgames.catalog.domain.gametype.GameMode;
 import com.connectedgames.catalog.domain.gametype.GameTypeId;
 import com.connectedgames.catalog.domain.gametype.Sensor;
@@ -19,6 +23,7 @@ import com.connectedgames.catalog.domain.gametype.SensorKind;
 import com.connectedgames.catalog.domain.gametype.SensorSignal;
 import com.connectedgames.catalog.domain.gametype.Side;
 import com.connectedgames.catalog.domain.table.TableStatus;
+import com.connectedgames.catalog.domain.venue.VenueType;
 
 import tools.jackson.databind.JsonNode;
 
@@ -26,6 +31,8 @@ final class WebRequests {
 
     private static final Set<String> TABLE_CHANGES = Set.of("name", "gameTypeId", "status");
     private static final Set<String> GAME_TYPE_CHANGES = Set.of("name", "pointsToWin");
+    private static final Set<String> ORGANIZATION_CHANGES = Set.of("name");
+    private static final Set<String> VENUE_CHANGES = Set.of("name", "address", "city", "type");
 
     private WebRequests() {
     }
@@ -65,6 +72,42 @@ final class WebRequests {
         }
         onlyFields(body, GAME_TYPE_CHANGES);
         GameTypeChanges changes = new GameTypeChanges(text(body, "name"), integer(body, "pointsToWin"));
+        if (changes.isEmpty()) {
+            throw new InvalidRequestException("At least one field to change is needed");
+        }
+        return changes;
+    }
+
+    static NewOrganization newOrganization(JsonNode body) {
+        requireObject(body);
+        onlyFields(body, ORGANIZATION_CHANGES);
+        return new NewOrganization(required(text(body, "name"), "name"));
+    }
+
+    static String organizationName(JsonNode body) {
+        requireObject(body);
+        onlyFields(body, ORGANIZATION_CHANGES);
+        return required(text(body, "name"), "name");
+    }
+
+    static NewVenue newVenue(JsonNode body) {
+        requireObject(body);
+        return new NewVenue(
+                new OrganizationId(uuid(required(text(body, "organizationId"), "organizationId"), "organizationId")),
+                required(text(body, "name"), "name"),
+                required(text(body, "address"), "address"),
+                required(text(body, "city"), "city"),
+                constant(VenueType.class, "type", required(text(body, "type"), "type")));
+    }
+
+    static VenueChanges venueChanges(JsonNode body) {
+        requireObject(body);
+        if (body.has("organizationId")) {
+            throw new InvalidRequestException("A venue does not change organization");
+        }
+        onlyFields(body, VENUE_CHANGES);
+        VenueChanges changes = new VenueChanges(text(body, "name"), text(body, "address"), text(body, "city"),
+                text(body, "type").map(value -> constant(VenueType.class, "type", value)));
         if (changes.isEmpty()) {
             throw new InvalidRequestException("At least one field to change is needed");
         }
@@ -146,10 +189,14 @@ final class WebRequests {
     }
 
     private static GameTypeId gameTypeId(String value) {
+        return new GameTypeId(uuid(value, "gameTypeId"));
+    }
+
+    private static UUID uuid(String value, String field) {
         try {
-            return new GameTypeId(UUID.fromString(value));
+            return UUID.fromString(value);
         } catch (IllegalArgumentException e) {
-            throw new InvalidRequestException("gameTypeId must be a uuid");
+            throw new InvalidRequestException(field + " must be a uuid");
         }
     }
 

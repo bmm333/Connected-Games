@@ -7,6 +7,7 @@ import com.connectedgames.catalog.domain.gametype.Sensor;
 import com.connectedgames.catalog.domain.gametype.SensorKind;
 import com.connectedgames.catalog.domain.gametype.SensorSignal;
 import com.connectedgames.catalog.domain.gametype.Side;
+import com.connectedgames.catalog.domain.organization.Organization;
 import com.connectedgames.catalog.domain.table.Table;
 import com.connectedgames.catalog.domain.table.TableStatus;
 import com.connectedgames.catalog.domain.venue.Venue;
@@ -24,6 +25,13 @@ final class WebResponses
     private WebResponses()
     {
         //response container only
+    }
+    record OrganizationResponse(UUID id, String name)
+    {
+        static OrganizationResponse from(Organization o)
+        {
+            return new OrganizationResponse(o.id().value(), o.name());
+        }
     }
     record VenueSummaryResponse(UUID id, String name,String city,VenueType type)
     {

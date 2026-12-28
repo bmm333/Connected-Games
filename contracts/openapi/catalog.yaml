@@ -43,6 +43,77 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /organizations:
+    get:
+      tags: [Locals]
+      operationId: listOrganizations
+      summary: The organizations that own the venues
+      responses:
+        '200':
+          description: Organizations by name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Organization'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Locals]
+      operationId: createOrganization
+      summary: The platform administrator adds an organization
+      description: Only a PLATFORM_ADMIN (ADR022). An organization is never deleted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewOrganization'
+      responses:
+        '201':
+          description: Organization created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organization'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /organizations/{organizationId}:
+    patch:
+      tags: [Locals]
+      operationId: renameOrganization
+      summary: The platform administrator renames an organization
+      description: Only a PLATFORM_ADMIN (ADR022).
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewOrganization'
+      responses:
+        '200':
+          description: Organization renamed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organization'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /venues:
     get:
       tags: [Locals]
@@ -65,6 +136,30 @@ paths:
                   $ref: '#/components/schemas/VenueSummary'
         '401':
           $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Locals]
+      operationId: createVenue
+      summary: The platform administrator adds a venue to an organization
+      description: Only a PLATFORM_ADMIN (ADR022). The organization must exist (400 otherwise).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewVenue'
+      responses:
+        '201':
+          description: Venue created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Venue'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /venues/{venueId}:
     get:
@@ -84,6 +179,52 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Locals]
+      operationId: updateVenue
+      summary: The platform administrator changes a venue
+      description: Only a PLATFORM_ADMIN (ADR022). A venue never moves to another organization.
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VenueChanges'
+      responses:
+        '200':
+          description: Venue changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Venue'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Locals]
+      operationId: deleteVenue
+      summary: The platform administrator removes a venue with no tables
+      description: Only a PLATFORM_ADMIN (ADR022). A venue that still has tables cannot be deleted (409).
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      responses:
+        '204':
+          description: Venue deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /venues/{venueId}/tables:
     get:
@@ -351,6 +492,13 @@ components:
       bearerFormat: JWT
 
   parameters:
+    OrganizationId:
+      name: organizationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     VenueId:
       name: venueId
       in: path
@@ -434,6 +582,69 @@ components:
     Side:
       type: string
       enum: [RED, BLUE]
+
+    Organization:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          examples: [Gruppo Belvedere]
+
+    NewOrganization:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+
+    NewVenue:
+      type: object
+      required: [organizationId, name, address, city, type]
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        address:
+          type: string
+          minLength: 1
+          maxLength: 120
+        city:
+          type: string
+          minLength: 1
+          maxLength: 60
+        type:
+          $ref: '#/components/schemas/VenueType'
+
+    VenueChanges:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        address:
+          type: string
+          minLength: 1
+          maxLength: 120
+        city:
+          type: string
+          minLength: 1
+          maxLength: 60
+        type:
+          $ref: '#/components/schemas/VenueType'
 
     VenueSummary:
       type: object

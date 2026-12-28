@@ -34,7 +34,7 @@ public final class ManageGameTypesService implements ManageGameTypesUseCase {
     @Override
     public GameType create(Caller caller, NewGameType request) {
         Access.requireGameAdmin(caller);
-        GameType gameType = valid(() -> new GameType(new GameTypeId(ids.get()), request.name(), request.mode(),
+        GameType gameType = Valid.of(() -> new GameType(new GameTypeId(ids.get()), request.name(), request.mode(),
                 request.participantsPerSide(), request.pointsToWin()));
         if (gameTypes.existsByName(gameType.name())) {
             throw new ConflictException("A game type named " + gameType.name() + " already exists");
@@ -50,7 +50,7 @@ public final class ManageGameTypesService implements ManageGameTypesUseCase {
         if (changes.isEmpty()) {
             throw new InvalidRequestException("Nothing to change");
         }
-        GameType changed = valid(() -> new GameType(gameType.id(), changes.name().orElse(gameType.name()),
+        GameType changed = Valid.of(() -> new GameType(gameType.id(), changes.name().orElse(gameType.name()),
                 gameType.mode(), gameType.participantsPerSide(), changes.pointsToWin().orElse(gameType.pointsToWin())));
         if (!changed.name().equals(gameType.name()) && gameTypes.existsByName(changed.name())) {
             throw new ConflictException("A game type named " + changed.name() + " already exists");
@@ -73,7 +73,7 @@ public final class ManageGameTypesService implements ManageGameTypesUseCase {
     public List<Sensor> replaceSensors(Caller caller, GameTypeId gameTypeId, List<Sensor> requested) {
         Access.requireGameAdmin(caller);
         GameType gameType = load(gameTypeId);
-        SensorList list = valid(() -> new SensorList(requested));
+        SensorList list = Valid.of(() -> new SensorList(requested));
         sensors.replace(gameType.id(), list);
         return list.sensors();
     }
@@ -81,13 +81,5 @@ public final class ManageGameTypesService implements ManageGameTypesUseCase {
     private GameType load(GameTypeId gameTypeId) {
         return gameTypes.findByIdForUpdate(gameTypeId)
                 .orElseThrow(() -> new NotFoundException("Game type " + gameTypeId.value() + " does not exist"));
-    }
-
-    private static <T> T valid(Supplier<T> build) {
-        try {
-            return build.get();
-        } catch (IllegalArgumentException e) {
-            throw new InvalidRequestException(e.getMessage());
-        }
     }
 }

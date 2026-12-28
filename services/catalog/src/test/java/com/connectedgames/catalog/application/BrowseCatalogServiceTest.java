@@ -7,6 +7,7 @@ import com.connectedgames.catalog.domain.gametype.SensorKind;
 import com.connectedgames.catalog.domain.gametype.SensorList;
 import com.connectedgames.catalog.domain.gametype.SensorSignal;
 import com.connectedgames.catalog.domain.gametype.Side;
+import com.connectedgames.catalog.domain.organization.Organization;
 import com.connectedgames.catalog.domain.table.Table;
 import com.connectedgames.catalog.domain.venue.Venue;
 import com.connectedgames.catalog.domain.venue.VenueId;
@@ -29,7 +30,8 @@ class BrowseCatalogServiceTest {
     private final InMemoryTableRepository tables = new InMemoryTableRepository();
     private final InMemoryGameTypeRepository gameTypes = new InMemoryGameTypeRepository();
     private final InMemorySensorRepository sensors = new InMemorySensorRepository();
-    private final BrowseCatalogService service = new BrowseCatalogService(venues, tables, gameTypes, sensors);
+    private final InMemoryOrganizationRepository organizations = new InMemoryOrganizationRepository();
+    private final BrowseCatalogService service = new BrowseCatalogService(venues, tables, gameTypes, sensors, organizations);
 
     private final Venue belvedere = venue("Bar Belvedere", "Roma");
     private final Venue aurora = venue("Circolo Aurora", "Torino");
@@ -78,6 +80,14 @@ class BrowseCatalogServiceTest {
         VenueId unknown = new VenueId(UUID.randomUUID());
 
         assertThatThrownBy(() -> service.listTables(unknown)).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void listsTheOrganizations() {
+        Organization group = new Organization(belvedere.organizationId(), "Gruppo Belvedere");
+        organizations.save(group);
+
+        assertThat(service.listOrganizations()).containsExactly(group);
     }
 
     @Test

@@ -47,6 +47,11 @@ class TablePersistenceAdapter implements TableRepository {
     }
 
     @Override
+    public boolean existsByVenue(VenueId venueId) {
+        return jpa.existsByVenueId(venueId.value());
+    }
+
+    @Override
     public void save(Table table) {
         jpa.saveAndFlush(GameTableEntity.from(table));
     }
