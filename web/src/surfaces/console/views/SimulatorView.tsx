@@ -6,7 +6,6 @@ import type {
   SimulatorTable,
 } from '@domain/simulator'
 import { Badge, Card } from '@ui'
-import { pointButtonLabel } from '../pointButtonLabel'
 import { useConsoleDependencies } from '../dependencies'
 import { AdminSectionShell } from './AdminSectionShell'
 
@@ -307,7 +306,7 @@ export function SimulatorView() {
       <Card elevated className="space-y-4">
         <div>
           <h2 className="text-lg font-bold">Tavoli</h2>
-          <p className="text-sm text-[var(--cg-color-label-secondary)]">Avvia una partita e segna i punti a mano.</p>
+          <p className="text-sm text-[var(--cg-color-label-secondary)]">Avvia una partita e segna i gol a mano.</p>
         </div>
         {tablesLoading ? <p className="border-t border-[var(--cg-color-border-subtle)] py-4 text-sm text-[var(--cg-color-label-secondary)]">Caricamento tavoli…</p> : !venueId || tables.length === 0 ? <p className="border-t border-[var(--cg-color-border-subtle)] py-4 text-sm text-[var(--cg-color-label-secondary)]">Nessun tavolo disponibile.</p> : <div className="grid gap-3 sm:grid-cols-2">{tables.map((table) => {
           const active = activeTables.has(table.table.id)
@@ -324,7 +323,7 @@ export function SimulatorView() {
             <div className="mt-3 flex flex-wrap gap-2">
               {!active && <button type="button" className="cg-button cg-button-primary text-sm" onClick={() => startMatch(table)} disabled={publishing || tournamentMismatch}>Avvia partita</button>}
               {!active && tournamentMismatch && <p className="w-full text-xs text-[var(--cg-color-status-warning)]">Tavolo non compatibile con il gioco o il locale del torneo.</p>}
-              {active && <><button type="button" className="cg-button cg-button-red" onClick={() => scoreGoal(table.table.id, 'RED')} disabled={publishing}>{pointButtonLabel(table.gameType, 'RED')}</button><button type="button" className="cg-button cg-button-blue" onClick={() => scoreGoal(table.table.id, 'BLUE')} disabled={publishing}>{pointButtonLabel(table.gameType, 'BLUE')}</button><button type="button" className="cg-button cg-button-secondary text-sm" onClick={() => endMatch(table.table.id)} disabled={publishing}>Annulla partita</button></>}
+              {active && <><button type="button" className="cg-button cg-button-red" onClick={() => scoreGoal(table.table.id, 'RED')} disabled={publishing}>Gol rosso</button><button type="button" className="cg-button cg-button-blue" onClick={() => scoreGoal(table.table.id, 'BLUE')} disabled={publishing}>Gol blu</button><button type="button" className="cg-button cg-button-secondary text-sm" onClick={() => endMatch(table.table.id)} disabled={publishing}>Annulla partita</button></>}
             </div>
           </div>
         })}</div>}

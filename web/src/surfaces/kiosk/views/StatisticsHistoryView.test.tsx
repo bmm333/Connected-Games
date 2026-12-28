@@ -237,6 +237,25 @@ describe('StatisticsHistoryView', () => {
     expect(stats.getVenueSummary).toHaveBeenCalledWith(venueId)
   })
 
+  it('shows a match cancelled at 0–0 as cancelled, not as a draw', async () => {
+    const { storage } = createStorage([{
+      match: {
+        ...completedMatch,
+        reason: 'CANCELLED',
+        winnerSide: undefined,
+        sides: completedMatch.sides.map((side) => ({ ...side, score: 0 })),
+        points: [],
+      },
+      timeline: [],
+    }])
+
+    renderStatistics({ storage })
+
+    const card = (await screen.findByRole('heading', { name: /0–0/ })).closest('article') as HTMLElement
+    expect(within(card).getByText('Annullata')).toBeInTheDocument()
+    expect(within(card).queryByText(/Pareggio|Patta/)).not.toBeInTheDocument()
+  })
+
   it('loads historical participant matches and fetches a selected match replay', async () => {
     const stats = createStats({
       participantMatches: [pastParticipantMatch],

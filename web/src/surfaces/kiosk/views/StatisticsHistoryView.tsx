@@ -22,11 +22,8 @@ import {
 } from '@domain/stats/LocalMatchHistory'
 import { loadVenueMatchHistory } from '@use-cases/stats/LoadVenueMatchHistory'
 import type { KeyValueStoreUseCases } from '@use-cases/storage/CreateKeyValueStoreUseCases'
-import type { SimulatorCatalogRepository } from '@domain/catalog/CatalogRepository'
-import { resultText, type GameRules } from '@domain/catalog/gameRules'
 import { MatchEventFeed } from '@match/ui/MatchEventFeed'
 import { useNetworkStatus } from '@shared/offline/useNetworkStatus'
-import { useGameRules } from '@surfaces/shared/useGameRules'
 import { formatDuration } from '@shared/lib/formatDuration'
 import { ThemeToggle } from '@ui'
 
@@ -53,7 +50,6 @@ interface ParticipantHistorySnapshot {
 interface MatchHistoryRow {
   readonly matchId: string
   readonly endedAt: string
-  readonly gameTypeId: string
   readonly redName: string
   readonly blueName: string
   readonly redScore: number
@@ -99,7 +95,6 @@ function participantHistoryRow(entry: ParticipantHistoryEntry): MatchHistoryRow 
   return {
     matchId: match.matchId,
     endedAt: match.endedAt,
-    gameTypeId: match.gameTypeId,
     redName,
     blueName,
     redScore: match.side === 'RED' ? match.pointsFor : match.pointsAgainst,
@@ -117,7 +112,6 @@ function replayHistoryRow(replay: StoredMatchReplay): MatchHistoryRow {
   return {
     matchId: match.matchId,
     endedAt: match.endedAt,
-    gameTypeId: match.gameTypeId,
     redName: replaySideName(replay, 'RED'),
     blueName: replaySideName(replay, 'BLUE'),
     redScore: red?.score ?? 0,
@@ -190,18 +184,14 @@ function mergeParticipantHistory(
 }
 
 /** The goals of a match that is over. Its points say who scored and when, the score is counted here. */
-function ReplayGoals({ match, point }: {
-  match: Pick<MatchCompleted, 'startedAt' | 'endedAt' | 'reason' | 'sides' | 'points'>
-  point: GameRules['point']
-}) {
+function ReplayGoals({ match }: { match: Pick<MatchCompleted, 'startedAt' | 'endedAt' | 'reason' | 'sides' | 'points'> }) {
   if (match.points.length === 0) {
-    return <p className="text-center text-[var(--cg-color-label-secondary)]">Nessun {point.one} registrato.</p>
+    return <p className="text-center text-[var(--cg-color-label-secondary)]">Nessun gol registrato.</p>
   }
   const goalsUntil = (index: number, side: 'RED' | 'BLUE') =>
     match.points.slice(0, index + 1).filter((item) => item.side === side).length
   return (
     <MatchEventFeed
-      point={point}
       match={{ ...match, status: match.reason === 'CANCELLED' ? 'CANCELLED' : 'COMPLETED' }}
       goals={match.points.map((item, index) => ({
         side: item.side,
@@ -230,12 +220,10 @@ function StatsTile({ label, value, detail }: {
 }
 
 export function StatisticsHistoryView({
-  catalog,
   stats,
   matchEvents,
   storage,
 }: {
-  catalog?: Pick<SimulatorCatalogRepository, 'listGameTypes'>
   stats: StatsRepository
   matchEvents: MatchEventPublisher
   storage: KeyValueStoreUseCases
@@ -243,7 +231,6 @@ export function StatisticsHistoryView({
   const [searchParams] = useSearchParams()
   const venueId = searchParams.get('venueId') ?? ''
   const networkOnline = useNetworkStatus()
-  const rulesOf = useGameRules(catalog)
   const queryClient = useQueryClient()
   const [mqttStatus, setMqttStatus] = useState<MqttConnectionStatus>('offline')
   const [realtimeError, setRealtimeError] = useState<string>()
@@ -595,8 +582,6 @@ export function StatisticsHistoryView({
                     Ancora nessuna partita conclusa.
                   </p>
                 ) : historyRows.slice(0, 100).map((row) => {
-                  const rules = rulesOf(row.gameTypeId)
-                  const { point } = rules
                   const metrics = row.replay ? getReplayMetrics(row.replay) : undefined
                   const expanded = expandedMatchId === row.matchId
                   const localReplay = expanded ? row.replay : undefined
@@ -605,9 +590,9 @@ export function StatisticsHistoryView({
                       key={row.matchId}
                       className="border-t border-[var(--cg-color-border-subtle)] py-4"
                     >
-                      <h3 className={`cg-result${rules.resultOnly ? ' is-neutral' : ''}`}>
+                      <h3 className="cg-result">
                         <span>{row.redName}</span>
-                        <span className="cg-result-score">{resultText(row.redScore, row.blueScore, rules)}</span>
+                        <span className="cg-result-score">{row.redScore}–{row.blueScore}</span>
                         <span>{row.blueName}</span>
                       </h3>
                       <p className="mt-1 text-center text-sm text-[var(--cg-color-label-secondary)]">
@@ -617,36 +602,36 @@ export function StatisticsHistoryView({
                         {', durata '}
                         {formatDuration(row.durationSeconds)}
                       </p>
-                      {row.replay && metrics && !rules.resultOnly && (
+                      {row.replay && metrics && (
                         <p className="mt-1 flex flex-wrap justify-center gap-x-4 text-sm text-[var(--cg-color-label-secondary)]">
                           <span>Cambi di vantaggio {metrics.leadChanges}</span>
                           {metrics.longestStreak && (
                             <span>
-                              {metrics.longestStreak.length} {metrics.longestStreak.length === 1 ? point.one : point.many} di fila per {replaySideName(row.replay, metrics.longestStreak.side)}
+                              {metrics.longestStreak.length} gol di fila per {replaySideName(row.replay, metrics.longestStreak.side)}
                             </span>
                           )}
                         </p>
                       )}
-                      {!rules.resultOnly && <button
+                      <button
                         type="button"
                         className="mx-auto mt-2 block min-h-11 cursor-pointer text-sm font-semibold text-[var(--cg-color-accent-label)]"
                         aria-expanded={expanded}
                         onClick={() => setExpandedMatchId(expanded ? undefined : row.matchId)}
                       >
-                        {expanded ? 'Nascondi' : 'Vedi'} i {point.many}
-                      </button>}
+                        {expanded ? 'Nascondi i gol' : 'Vedi i gol'}
+                      </button>
                       {expanded && (
                         <div className="mt-3 text-sm">
                           {localReplay ? (
-                            <ReplayGoals point={point} match={localReplay.match} />
+                            <ReplayGoals match={localReplay.match} />
                           ) : matchDetails.isFetching ? (
-                            <p role="status">Caricamento dei {point.many}…</p>
+                            <p role="status">Caricamento dei gol…</p>
                           ) : matchDetails.isError ? (
                             <p role="alert" className="text-[var(--cg-color-status-warning)]">
                               Dettaglio non disponibile: {messageFromError(matchDetails.error)}
                             </p>
                           ) : matchDetails.data ? (
-                            <ReplayGoals point={point} match={matchDetails.data} />
+                            <ReplayGoals match={matchDetails.data} />
                           ) : (
                             <p>Il dettaglio di questa partita non è disponibile.</p>
                           )}

@@ -3,22 +3,19 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '@ui'
-import type { Tournament, TournamentRepository } from '@domain/tournament/TournamentRepository'
+import type { TournamentRepository } from '@domain/tournament/TournamentRepository'
 import type { ConsoleDependencies } from '../composition-root'
 import { ConsoleDependenciesContext } from '../dependencies'
 import { TournamentManagerView } from './TournamentManagerView'
 
-function renderView(
-  tournaments: TournamentRepository,
-  game = { id: 'game-type-1', name: 'Calcio balilla', pointsToWin: 10 },
-) {
+function renderView(tournaments: TournamentRepository) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   const dependencies = {
     tournaments,
     catalog: {
-      listGameTypes: vi.fn().mockResolvedValue([game]),
+      listGameTypes: vi.fn().mockResolvedValue([{ id: 'game-type-1', name: 'Calcio balilla' }]),
       listVenues: vi.fn().mockResolvedValue([]),
     },
     consoleAuth: { getCurrentSession: vi.fn().mockResolvedValue(undefined) },
@@ -467,55 +464,28 @@ describe('TournamentManagerView', () => {
     }))
   })
 
-  describe('result of a chess match', () => {
-    const chess = { id: 'game-type-1', name: 'Scacchi', pointsToWin: 1 }
-    const match = {
-      id: 'chess-match',
+  it('shows a bye as a passed round, not as a 0–0 match', async () => {
+    const tournament = { ...openTournament(), status: 'IN_PROGRESS' as const }
+    const bye = {
+      id: 'bye',
       tournamentId: 'open-cup',
       round: 1,
       slot: 0,
-      status: 'READY' as const,
-      sides: [
-        { side: 'RED' as const, participantId: 'player-1', displayName: 'Anna' },
-        { side: 'BLUE' as const, participantId: 'player-2', displayName: 'Bruno' },
-      ],
+      status: 'COMPLETED' as const,
+      sides: [{ side: 'RED' as const, participantId: 'player-1', displayName: 'Ada' }, { side: 'BLUE' as const }],
+      result: { source: 'BYE' as const, winnerSide: 'RED' as const, redScore: 0, blueScore: 0, completedAt: '2026-12-01T10:00:00.000Z' },
     }
+    renderView(repository({
+      listTournaments: vi.fn().mockResolvedValue([tournament]),
+      getTournament: vi.fn().mockResolvedValue(tournament),
+      listMatches: vi.fn().mockResolvedValue([bye]),
+      getMatch: vi.fn().mockResolvedValue(bye),
+    }))
 
-    async function openMatch(format: Tournament['format']) {
-      const tournament: Tournament = { ...openTournament(), status: 'IN_PROGRESS', format }
-      const tournaments = repository({
-        listTournaments: vi.fn().mockResolvedValue([tournament]),
-        getTournament: vi.fn().mockResolvedValue(tournament),
-        listMatches: vi.fn().mockResolvedValue([match]),
-        getMatch: vi.fn().mockResolvedValue(match),
-        setMatchResult: vi.fn().mockResolvedValue(match),
-      })
-      renderView(tournaments, chess)
-      fireEvent.click(await screen.findByRole('button', { name: /Turno 1 · Da giocare/ }))
-      await screen.findByRole('group', { name: 'Chi ha vinto?' })
-      return tournaments
-    }
+    fireEvent.click(await screen.findByRole('button', { name: /Ada.*Passa il turno/ }))
 
-    it.each([
-      ['Anna', { redScore: 1, blueScore: 0, winnerSide: 'RED' }],
-      ['Bruno', { redScore: 0, blueScore: 1, winnerSide: 'BLUE' }],
-      ['Patta', { redScore: 0, blueScore: 0 }],
-    ])('records %s in a round robin', async (choice, result) => {
-      const tournaments = await openMatch({ type: 'ROUND_ROBIN', legs: 1 })
-
-      expect(screen.queryByLabelText(/Punteggio/)).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: choice }))
-
-      await waitFor(() => expect(tournaments.setMatchResult)
-        .toHaveBeenCalledWith('open-cup', 'chess-match', result))
-    })
-
-    it('has no draw in a single elimination', async () => {
-      await openMatch({ type: 'SINGLE_ELIMINATION', seeding: 'RANDOM', thirdPlaceMatch: false })
-
-      expect(screen.getByRole('button', { name: 'Anna' })).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Patta' })).not.toBeInTheDocument()
-    })
+    expect(await screen.findByText('Risultato: Passa il turno')).toBeInTheDocument()
+    expect(screen.queryByText(/0 – 0/)).not.toBeInTheDocument()
   })
 
   it('cancels a tournament only after the manager confirms', async () => {

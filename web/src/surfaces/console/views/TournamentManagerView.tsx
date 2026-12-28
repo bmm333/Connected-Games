@@ -1,8 +1,6 @@
-import { resultText, type GameRules } from '@domain/catalog/gameRules'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { useGameRules } from '@surfaces/shared/useGameRules'
-import { TOURNAMENT_MATCH_STATUS_LABELS, TOURNAMENT_STATUS_LABELS } from '@shared/lib/tournamentStatus'
+import { tournamentResultText, TOURNAMENT_MATCH_STATUS_LABELS, TOURNAMENT_STATUS_LABELS } from '@shared/lib/tournamentStatus'
 import { Button, Card, Input } from '@ui'
 import type {
   Tournament,
@@ -52,7 +50,6 @@ export function TournamentManagerView() {
     queryFn: async () => (await tournaments.getTournament(activeTournamentId)) ?? null,
     enabled: Boolean(activeTournamentId),
   })
-  const rules = useGameRules(catalog)(tournamentQuery.data?.gameTypeId)
   const registrationsQuery = useQuery({
     queryKey: ['tournament', activeTournamentId, 'registrations'],
     queryFn: () => tournaments.listRegistrations(activeTournamentId, { limit: 100 }),
@@ -323,7 +320,6 @@ export function TournamentManagerView() {
                     tournamentMatchQuery={tournamentMatchQuery}
                     tournamentId={activeTournamentId}
                     tournamentStatus={tournamentQuery.data.status}
-                    rules={rules}
                     allowDraws={tournamentQuery.data.format.type === 'ROUND_ROBIN'}
                     participantKind={tournamentQuery.data.participantKind}
                     squadSize={tournamentQuery.data.squadSize}
@@ -382,7 +378,6 @@ function TournamentPanelContent({
   tournamentMatchQuery,
   tournamentId,
   tournamentStatus,
-  rules,
   allowDraws,
   participantKind,
   squadSize,
@@ -409,7 +404,6 @@ function TournamentPanelContent({
   tournamentMatchQuery: UseQueryResult<TournamentMatch | null, Error>
   tournamentId: string
   tournamentStatus: Tournament['status']
-  rules: GameRules
   allowDraws: boolean
   participantKind: Tournament['participantKind']
   squadSize: number
@@ -558,7 +552,7 @@ function TournamentPanelContent({
                     {sideName(match, 'BLUE')}
                   </span>
                   {match.result && (
-                    <span className="font-semibold tabular-nums">{resultText(match.result.redScore, match.result.blueScore, rules, ' – ')}</span>
+                    <span className="font-semibold tabular-nums">{tournamentResultText(match.result)}</span>
                   )}
                 </span>
                 <span className="mt-1 block text-[var(--cg-color-label-secondary)]">
@@ -590,29 +584,11 @@ function TournamentPanelContent({
                 </p>
                 {tournamentMatchQuery.data.result && (
                   <p className="mt-1 text-sm text-[var(--cg-color-label-secondary)]">
-                    Risultato: {resultText(tournamentMatchQuery.data.result.redScore, tournamentMatchQuery.data.result.blueScore, rules, ' – ')}
-                    {', '}{RESULT_SOURCE_LABELS[tournamentMatchQuery.data.result.source]}
+                    Risultato: {tournamentResultText(tournamentMatchQuery.data.result)}
+                    {RESULT_SOURCE_LABELS[tournamentMatchQuery.data.result.source]}
                   </p>
                 )}
-                {tournamentMatchQuery.data.status === 'READY' && rules.resultOnly && (
-                  <fieldset className="mt-4 space-y-2" disabled={pending}>
-                    <legend className="cg-field-label">Chi ha vinto?</legend>
-                    <div className="flex flex-wrap gap-2">
-                      <Button type="button" variant="secondary" onClick={() => onSetResult({ redScore: 1, blueScore: 0, winnerSide: 'RED' })}>
-                        {sideName(tournamentMatchQuery.data, 'RED')}
-                      </Button>
-                      <Button type="button" variant="secondary" onClick={() => onSetResult({ redScore: 0, blueScore: 1, winnerSide: 'BLUE' })}>
-                        {sideName(tournamentMatchQuery.data, 'BLUE')}
-                      </Button>
-                      {allowDraws && (
-                        <Button type="button" variant="secondary" onClick={() => onSetResult({ redScore: 0, blueScore: 0 })}>
-                          Patta
-                        </Button>
-                      )}
-                    </div>
-                  </fieldset>
-                )}
-                {tournamentMatchQuery.data.status === 'READY' && !rules.resultOnly && (
+                {tournamentMatchQuery.data.status === 'READY' && (
                   <form
                     className="mt-4 grid gap-3 sm:grid-cols-2"
                     onSubmit={(event) => {
@@ -856,7 +832,7 @@ const FORMAT_LABELS = {
 
 /** Where the result of a match comes from. */
 const RESULT_SOURCE_LABELS = {
-  MATCH: 'giocata al tavolo',
-  MANUAL: 'inserito a mano',
-  BYE: 'passaggio del turno',
+  MATCH: ', giocata al tavolo',
+  MANUAL: ', inserito a mano',
+  BYE: '',
 } as const

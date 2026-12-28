@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { ScanLine } from 'lucide-react'
 import { Link } from 'react-router'
 import type { Table } from '@domain/catalog/TableLookup'
-import { useGameRules } from '@surfaces/shared/useGameRules'
 import { TABLE_STATUS_LABELS, TABLE_STATUS_TONES } from '@shared/lib/tableStatus'
 import { Badge, Card, PageHeader } from '@ui'
 import { getPlayerDependencies } from '../composition-root'
@@ -32,9 +31,7 @@ export function LobbyView() {
     enabled: venuesQuery.data !== undefined,
   })
 
-  const rulesOf = useGameRules(dependencies.catalog)
-  // A game with only a winner has no score to follow live.
-  const isLive = (table: Table) => table.status === 'OCCUPIED' && !rulesOf(table.gameTypeId).resultOnly
+  const isLive = (table: Table) => table.status === 'OCCUPIED'
 
   const venueTables = tablesQuery.data ?? []
   const occupiedTables = venueTables.flatMap(({ venue, tables }) =>

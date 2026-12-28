@@ -3,7 +3,6 @@ import type { Table, VenueSummary } from '@domain/catalog/TableLookup'
 import type { Match } from '@domain/simulator'
 import { MatchEventFeed } from '@match/ui/MatchEventFeed'
 import { MatchScoreboard } from '@match/ui/MatchScoreboard'
-import { useGameRules } from '@surfaces/shared/useGameRules'
 import { useMatchGoals } from '@surfaces/shared/useMatchGoals'
 import { Badge, Card } from '@ui'
 import { useConsoleDependencies } from '../dependencies'
@@ -57,9 +56,8 @@ export function LiveMatchesView() {
 }
 
 function LiveMatchCard({ venue, table, match }: LiveTableMatch) {
-  const { catalog, matches } = useConsoleDependencies()
+  const { matches } = useConsoleDependencies()
   const feed = useMatchGoals(matches, match)
-  const { point } = useGameRules(catalog)(match.gameTypeId)
 
   return (
     <Card elevated className="space-y-4">
@@ -71,11 +69,11 @@ function LiveMatchCard({ venue, table, match }: LiveTableMatch) {
         <Badge tone="success">In corso</Badge>
       </div>
       <MatchScoreboard match={match} compact />
-      {match.pointsToWin === 1 ? null : feed.isError ? (
-        <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">Impossibile caricare i {point.many} della partita.</p>
+      {feed.isError ? (
+        <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">Impossibile caricare i gol della partita.</p>
       ) : (
         <div className="max-h-80 overflow-y-auto pr-2" tabIndex={0} role="region" aria-label={`Cronaca di ${table.name}`}>
-          <MatchEventFeed match={match} goals={feed.goals} missing={feed.isPending ? 0 : feed.missing} point={point} />
+          <MatchEventFeed match={match} goals={feed.goals} missing={feed.isPending ? 0 : feed.missing} />
         </div>
       )}
     </Card>

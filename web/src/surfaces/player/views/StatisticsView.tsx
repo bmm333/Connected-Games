@@ -1,10 +1,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { resultText } from '@domain/catalog/gameRules'
 import { MatchEventFeed } from '@match/ui/MatchEventFeed'
 import { MatchScoreboard } from '@match/ui/MatchScoreboard'
-import { useGameRules } from '@surfaces/shared/useGameRules'
 import { Card, PageHeader } from '@ui'
 import { getPlayerDependencies } from '../composition-root'
 
@@ -48,8 +46,6 @@ export function StatisticsView() {
     queryFn: async () => (await dependencies.stats.getMatchResult(selectedMatchId)) ?? null,
     enabled: Boolean(selectedMatchId),
   })
-  const rulesOf = useGameRules(dependencies.catalog)
-  const selectedRules = rulesOf(matchResultQuery.data?.gameTypeId)
   const winRate = summary && summary.matches > 0
     ? Math.round((summary.wins / summary.matches) * 100)
     : 0
@@ -156,7 +152,7 @@ export function StatisticsView() {
                         </span>
                       </span>
                       <span className="text-lg font-bold tabular-nums">
-                        {resultText(match.pointsFor, match.pointsAgainst, rulesOf(match.gameTypeId), ' – ')}
+                        {match.pointsFor} – {match.pointsAgainst}
                       </span>
                     </button>
                   </li>
@@ -189,9 +185,8 @@ export function StatisticsView() {
                       Partita di torneo
                     </p>
                   )}
-                  {matchResultQuery.data.points.length > 0 && matchResultQuery.data.pointsToWin > 1 && (
+                  {matchResultQuery.data.points.length > 0 && (
                     <MatchEventFeed
-                      point={selectedRules.point}
                       match={{ ...matchResultQuery.data, status: 'COMPLETED' }}
                       goals={matchResultQuery.data.points.map((point) => ({
                         side: point.side,

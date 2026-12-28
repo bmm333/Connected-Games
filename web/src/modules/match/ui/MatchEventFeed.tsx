@@ -1,4 +1,3 @@
-import { gameRules, type GameRules } from '@domain/catalog/gameRules'
 import type { Match, MatchGoal } from '@domain/simulator'
 
 function timeOfDay(iso: string): string {
@@ -12,8 +11,6 @@ function matchClock(startedAt: string, occurredAt: string): string {
 }
 
 interface MatchEventFeedProps {
-  /** What a point is called in this game. */
-  point?: GameRules['point']
   match: Pick<Match, 'startedAt' | 'endedAt' | 'status'> & {
     readonly sides: readonly { readonly side: 'RED' | 'BLUE'; readonly displayName?: string }[]
   }
@@ -33,7 +30,6 @@ export function MatchEventFeed({
   goals,
   missing = 0,
   limit,
-  point = gameRules().point,
 }: MatchEventFeedProps) {
   const nameOf = (side: MatchGoal['side']) =>
     match.sides.find((item) => item.side === side)?.displayName ?? (side === 'RED' ? 'Rosso' : 'Blu')
@@ -50,7 +46,7 @@ export function MatchEventFeed({
       {shown.map((goal) => (
         <li key={goal.red + goal.blue} className={`cg-goal ${goal.side === 'RED' ? 'is-red' : 'is-blue'}`}>
           <span className="cg-goal-text">
-            <strong>{`${point.one === 'gol' ? 'Gol' : 'Punto'} di ${nameOf(goal.side)}`}</strong>
+            <strong>{`Gol di ${nameOf(goal.side)}`}</strong>
             <span className="cg-goal-time">
               {matchClock(match.startedAt, goal.occurredAt)}, ore{' '}
               <time dateTime={goal.occurredAt}>{timeOfDay(goal.occurredAt)}</time>
@@ -61,7 +57,7 @@ export function MatchEventFeed({
       ))}
       {missing > 0 && (
         <li className="cg-goals-note">
-          {`Di ${missing} ${missing === 1 ? point.one : point.many} non abbiamo il dettaglio.`}
+          {`Di ${missing} gol non abbiamo il dettaglio.`}
         </li>
       )}
       {limit === undefined && (

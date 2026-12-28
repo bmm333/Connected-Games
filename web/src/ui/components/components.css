@@ -81,7 +81,6 @@
 .cg-result { align-items: baseline; column-gap: 0.75rem; display: grid; font-weight: 650; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); overflow-wrap: anywhere; }
 .cg-result > :first-child { color: var(--cg-color-team-red); text-align: right; }
 .cg-result > :last-child { color: var(--cg-color-team-blue); }
-.cg-result.is-neutral > * { color: inherit; }
 .cg-result-score { font-size: 1.375rem; font-variant-numeric: tabular-nums; font-weight: 700; }
 
 /* One of a list to choose from. */
@@ -136,11 +135,6 @@
 .cg-scoreboard-name { font-size: clamp(1rem, 4.2cqi, 4rem); font-weight: 650; letter-spacing: -0.015em; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cg-scoreboard-score { display: block; font-size: clamp(3.5rem, 32cqi, 40rem); font-variant-numeric: tabular-nums; font-weight: 800; letter-spacing: -0.04em; line-height: 0.95; }
 .cg-scoreboard-winner { font-size: clamp(0.8125rem, 2.4cqi, 2rem); font-weight: 650; margin-top: 0.5em; }
-/* A game with only a winner: no team colours, and how it went in place of the score. */
-.cg-scoreboard.is-result { color: var(--cg-color-label-primary); }
-.cg-scoreboard.is-result .cg-scoreboard-side { background: var(--cg-color-bg-secondary-elevated); }
-.cg-scoreboard.is-result .cg-scoreboard-side.is-blue { border-left-color: var(--cg-color-bg-primary); }
-.cg-scoreboard.is-result .cg-scoreboard-score, .cg-scoreboard.is-result.is-compact .cg-scoreboard-score { font-size: clamp(1.5rem, 9cqi, 9rem); line-height: 1.2; }
 .cg-scoreboard.is-compact .cg-scoreboard-side { padding: 1rem; }
 .cg-scoreboard.is-compact .cg-scoreboard-name { font-size: 1rem; }
 .cg-scoreboard.is-compact .cg-scoreboard-score { font-size: 3.25rem; }

@@ -47,24 +47,6 @@ const table: Table = {
   status: 'FREE',
 }
 
-// A game with only a winner, on a table without a hub.
-const chess: GameType = {
-  id: '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f15',
-  name: 'Scacchi',
-  mode: 'INDIVIDUAL',
-  participantsPerSide: 1,
-  pointsToWin: 1,
-}
-
-const chessTable: Table = {
-  id: '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f16',
-  venueId: venue.id,
-  name: 'Scacchiera Demo',
-  code: 'DEMO02',
-  gameTypeId: chess.id,
-  status: 'FREE',
-}
-
 const demoMatch: Match = {
   id: '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f14',
   tableId: table.id,
@@ -99,14 +81,12 @@ function createMockCatalog(): SimulatorCatalogRepository {
     city: venue.city,
     type: venue.type,
   }
-  const lookups: readonly TableLookup[] = [
-    { table, venue: venueSummary, gameType },
-    { table: chessTable, venue: venueSummary, gameType: chess },
-  ]
+  const lookup: TableLookup = { table, venue: venueSummary, gameType }
   return {
     async resolveTableByCode(code) {
-      const lookup = lookups.find((item) => item.table.code === code.trim().toUpperCase())
-      if (!lookup) throw new Error('Table code was not found in the mock catalog')
+      if (code.trim().toUpperCase() !== table.code) {
+        throw new Error('Table code was not found in the mock catalog')
+      }
       return lookup
     },
     async listVenues() {
@@ -118,10 +98,10 @@ function createMockCatalog(): SimulatorCatalogRepository {
     },
     async listTables(venueId) {
       if (venueId !== venue.id) throw new Error('Venue was not found in the mock catalog')
-      return [table, chessTable]
+      return [table]
     },
     async listGameTypes() {
-      return [gameType, chess]
+      return [gameType]
     },
   }
 }

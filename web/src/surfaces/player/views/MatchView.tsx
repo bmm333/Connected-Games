@@ -4,7 +4,6 @@ import { Link, useParams } from 'react-router'
 import { observeGoals, type Match, type MatchStreamStatus, type ObservedGoals } from '@domain/simulator'
 import { MatchEventFeed } from '@match/ui/MatchEventFeed'
 import { MatchScoreboard } from '@match/ui/MatchScoreboard'
-import { useGameRules } from '@surfaces/shared/useGameRules'
 import { useMatchGoals } from '@surfaces/shared/useMatchGoals'
 import { Badge, Card, PageHeader } from '@ui'
 import { getPlayerDependencies } from '../composition-root'
@@ -83,15 +82,13 @@ export function MatchView() {
   const renderedMatch = isFinal && matchDetailQuery.data ? matchDetailQuery.data : match
   const feed = useMatchGoals(dependencies.matches, renderedMatch, observed)
   const tableName = tablesQuery.data?.find((table) => table.id === id)?.name
-  const rulesOf = useGameRules(dependencies.catalog)
-  const rules = { ...rulesOf(renderedMatch?.gameTypeId), resultOnly: renderedMatch?.pointsToWin === 1 }
 
   return (
     <div className="cg-mobile-page space-y-6">
       <PageHeader
         back={{ to: '/lobby', label: 'Torna alla lobby' }}
         title={tableName ?? 'Partita'}
-        description={renderedMatch && !rules.resultOnly ? `Si vince a ${renderedMatch.pointsToWin} punti` : undefined}
+        description={renderedMatch ? `Si vince a ${renderedMatch.pointsToWin} punti` : undefined}
         actions={renderedMatch && (
           <Badge tone={isFinal ? 'neutral' : streamStatus === 'connected' ? 'success' : 'warning'}>
             {isFinal
@@ -113,21 +110,20 @@ export function MatchView() {
       ) : (
         <>
           <MatchScoreboard match={renderedMatch} />
-          {!rules.resultOnly && <section aria-labelledby="match-feed-title">
+          <section aria-labelledby="match-feed-title">
             <h2 id="match-feed-title" className="mb-1 text-lg font-bold">Cronaca</h2>
             <MatchEventFeed
               match={renderedMatch}
               goals={feed.goals}
               missing={feed.isPending ? 0 : feed.missing}
-              point={rules.point}
             />
-          </section>}
+          </section>
         </>
       )}
 
-      {feed.isError && !rules.resultOnly && (
+      {feed.isError && (
         <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">
-          Impossibile caricare i {rules.point.many} precedenti della partita.
+          Impossibile caricare i gol precedenti della partita.
         </p>
       )}
       {matchDetailQuery.isError && (

@@ -57,7 +57,6 @@ export function KioskRouter({
             path="/tournaments"
             element={
               <TournamentsStandingsView
-                catalog={catalog}
                 tournaments={tournaments}
                 matchEvents={matchEvents}
               />
@@ -67,7 +66,6 @@ export function KioskRouter({
             path="/statistics"
             element={
               <StatisticsHistoryView
-                catalog={catalog}
                 matchEvents={matchEvents}
                 stats={stats}
                 storage={storage}

@@ -9,7 +9,6 @@ import type {
 } from '@domain/simulator'
 import type { TableCommandUseCase } from '@use-cases/simulator/TableCommandUseCase'
 import { Badge, Card } from '@ui'
-import { pointButtonLabel } from '../pointButtonLabel'
 import { useConsoleDependencies } from '../dependencies'
 import { AdminSectionShell } from './AdminSectionShell'
 
@@ -24,7 +23,7 @@ export function TableCommandsView() {
   return (
     <AdminSectionShell
       title="Comandi tavolo"
-      description="Avvia una partita, segna un punto o annulla. Il tabellone si aggiorna da solo."
+      description="Avvia una partita, segna un gol o annulla. Il tabellone si aggiorna da solo."
     >
       {!venueCommands ? (
         <Card elevated>
@@ -109,8 +108,8 @@ function TableCommandCard({
       <div className="flex flex-wrap gap-2">
         {live ? (
           <>
-            <button type="button" className="cg-button cg-button-red" disabled={disabled} onClick={() => void send(() => commands.scoreGoal(table, 'RED'))}>{pointButtonLabel(table.gameType, 'RED')}</button>
-            <button type="button" className="cg-button cg-button-blue" disabled={disabled} onClick={() => void send(() => commands.scoreGoal(table, 'BLUE'))}>{pointButtonLabel(table.gameType, 'BLUE')}</button>
+            <button type="button" className="cg-button cg-button-red" disabled={disabled} onClick={() => void send(() => commands.scoreGoal(table, 'RED'))}>Gol rosso</button>
+            <button type="button" className="cg-button cg-button-blue" disabled={disabled} onClick={() => void send(() => commands.scoreGoal(table, 'BLUE'))}>Gol blu</button>
             <button type="button" className="cg-button cg-button-secondary text-sm" disabled={disabled} onClick={() => void send(() => commands.cancelMatch(table))}>Annulla partita</button>
           </>
         ) : (

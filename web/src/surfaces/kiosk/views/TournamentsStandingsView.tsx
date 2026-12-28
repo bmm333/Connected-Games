@@ -8,11 +8,8 @@ import type {
   TournamentRepository,
   TournamentStanding,
 } from '@domain/tournament/TournamentRepository'
-import type { SimulatorCatalogRepository } from '@domain/catalog/CatalogRepository'
-import { resultText } from '@domain/catalog/gameRules'
 import { useNetworkStatus } from '@shared/offline/useNetworkStatus'
-import { useGameRules } from '@surfaces/shared/useGameRules'
-import { TOURNAMENT_STATUS_LABELS } from '@shared/lib/tournamentStatus'
+import { tournamentResultText, TOURNAMENT_STATUS_LABELS } from '@shared/lib/tournamentStatus'
 import './TournamentsStandingsView.css'
 
 type TournamentApi = Pick<
@@ -155,11 +152,9 @@ function matchSideName(match: TournamentMatch, side: 'RED' | 'BLUE'): string {
 }
 
 export function TournamentsStandingsView({
-  catalog,
   tournaments,
   matchEvents,
 }: {
-  catalog?: Pick<SimulatorCatalogRepository, 'listGameTypes'>
   tournaments: TournamentApi
   matchEvents: TournamentEvents
 }) {
@@ -258,7 +253,6 @@ export function TournamentsStandingsView({
   }, [matchEvents, queryClient, queryKey, venueId])
 
   const snapshot = snapshotQuery.data
-  const rules = useGameRules(catalog)(snapshot?.tournament.gameTypeId)
   const isOffline = !networkOnline ||
     mqttStatus !== 'connected' ||
     tournamentListQuery.isError ||
@@ -441,7 +435,7 @@ export function TournamentsStandingsView({
                               </span>
                               {match.result ? (
                                 <strong className="shrink-0 text-lg tabular-nums">
-                                  {resultText(match.result.redScore, match.result.blueScore, rules, ' – ')}
+                                  {tournamentResultText(match.result)}
                                 </strong>
                               ) : (
                                 <span className="shrink-0 text-sm text-[var(--cg-color-label-secondary)]">

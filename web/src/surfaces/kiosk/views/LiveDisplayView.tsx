@@ -14,7 +14,6 @@ import {
 import { MatchEventFeed } from '@match/ui/MatchEventFeed'
 import { MatchScoreboard } from '@match/ui/MatchScoreboard'
 import { useNetworkStatus } from '@shared/offline/useNetworkStatus'
-import { useGameRules } from '@surfaces/shared/useGameRules'
 import { useMatchGoals } from '@surfaces/shared/useMatchGoals'
 import { ThemeToggle } from '@ui'
 import { TableQrCard } from '../components/TableQrCard'
@@ -30,7 +29,7 @@ export function LiveDisplayView({
   // Without the timeline the page shows only the goals scored while it is open.
   matches: MatchSseClient & Partial<Pick<MatchRestClient, 'getMatchTimeline'>>
   // With these the page shows the QR code of the table; without them, only the score.
-  catalog?: Pick<SimulatorCatalogRepository, 'listTables'> & Partial<Pick<SimulatorCatalogRepository, 'listGameTypes'>>
+  catalog?: Pick<SimulatorCatalogRepository, 'listTables'>
   venueId?: string
   playerUrl?: string
 }) {
@@ -92,9 +91,6 @@ export function LiveDisplayView({
     queryFn: () => catalog!.listTables(tableVenueId!),
     enabled: Boolean(catalog && tableVenueId),
   })
-  const rulesOf = useGameRules(catalog)
-  const { point } = rulesOf(match?.gameTypeId)
-  const resultOnly = match?.pointsToWin === 1
   const tableName = tablesQuery.data?.find((table) => table.id === tableId)?.name
 
   const error = streamStatus.tableId === tableId && streamStatus.status === 'error'
@@ -149,7 +145,7 @@ export function LiveDisplayView({
           <div className="min-w-0">
             <h1 className="text-2xl font-bold">{tableName ?? 'Tavolo'}</h1>
             <p className={offline ? 'text-[var(--cg-color-status-warning)]' : undefined}>{status}</p>
-            {match && !final && !resultOnly && <p>Si vince a {match.pointsToWin} punti</p>}
+            {match && !final && <p>Si vince a {match.pointsToWin} punti</p>}
           </div>
           <div className="flex">
             <ThemeToggle />
@@ -163,18 +159,18 @@ export function LiveDisplayView({
           </div>
         </header>
         {match && error && <p role="alert" className="text-[var(--cg-color-status-warning)]">{error}</p>}
-        {match && !resultOnly && (
+        {match && (
           <section className="cg-card cg-board-goals" aria-labelledby="goals-title">
-            <h2 id="goals-title" className="text-xl font-bold">Ultimi {point.many}</h2>
+            <h2 id="goals-title" className="text-xl font-bold">Ultimi gol</h2>
             {feed.goals.length > 0 ? (
-              <MatchEventFeed match={match} goals={feed.goals} limit={LAST_GOALS} point={point} />
+              <MatchEventFeed match={match} goals={feed.goals} limit={LAST_GOALS} />
             ) : (
               <p className="mt-2 text-[var(--cg-color-label-secondary)]">
                 {feed.isPending
-                  ? `Caricamento dei ${point.many}…`
+                  ? 'Caricamento dei gol…'
                   : feed.missing > 0
-                    ? `I prossimi ${point.many} compariranno qui.`
-                    : `Ancora nessun ${point.one}.`}
+                    ? 'I prossimi gol compariranno qui.'
+                    : 'Ancora nessun gol.'}
               </p>
             )}
           </section>

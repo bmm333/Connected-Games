@@ -13,3 +13,12 @@ export const TOURNAMENT_MATCH_STATUS_LABELS = {
   READY: 'Da giocare',
   COMPLETED: 'Conclusa',
 } as const
+
+/** The score of a tournament match. A bye is stored as a win with 0–0, but nobody played it. */
+export function tournamentResultText({ source, redScore, blueScore }: {
+  readonly source: string
+  readonly redScore: number
+  readonly blueScore: number
+}): string {
+  return source === 'BYE' ? 'Passa il turno' : `${redScore} – ${blueScore}`
+}
