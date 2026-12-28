@@ -11,7 +11,7 @@ export interface AuthenticatedFetchOptions<TSession extends AuthenticatedSession
   readonly getSession: () => Promise<TSession | undefined>
   readonly refreshToken?: (refreshToken: string) => Promise<AuthenticatedToken>
   readonly saveSession?: (session: TSession) => Promise<void>
-  readonly onUnauthorized: () => void
+  readonly onUnauthorized: () => void | Promise<void>
   readonly fetcher?: typeof fetch
 }
 
@@ -83,7 +83,8 @@ export function createAuthenticatedFetch<TSession extends AuthenticatedSession>(
       try {
         refreshed = await refreshPromise
       } catch (error) {
-        options.onUnauthorized()
+        // Before the error: who gets it must not find the old session.
+        await options.onUnauthorized()
         throw new AuthenticationRefreshError(error)
       }
     }

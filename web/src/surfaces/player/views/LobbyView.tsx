@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ScanLine } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import type { Table } from '@domain/catalog/TableLookup'
 import { TABLE_STATUS_LABELS, TABLE_STATUS_TONES } from '@shared/lib/tableStatus'
 import { Badge, Card, PageHeader } from '@ui'
@@ -40,6 +40,9 @@ export function LobbyView() {
       .map((table) => ({ venue, table })),
   )
   const displayName = sessionQuery.data?.displayName
+
+  // The venues need a session: without one the way in is the nickname form.
+  if (sessionQuery.data === null && !sessionQuery.isFetching) return <Navigate to="/" replace />
 
   return (
     <div className="cg-mobile-page space-y-8">

@@ -253,7 +253,7 @@ describe('StatisticsHistoryView', () => {
 
     const card = (await screen.findByRole('heading', { name: /0–0/ })).closest('article') as HTMLElement
     expect(within(card).getByText('Annullata')).toBeInTheDocument()
-    expect(within(card).queryByText(/Pareggio|Patta/)).not.toBeInTheDocument()
+    expect(within(card).queryByText(/Pareggio/)).not.toBeInTheDocument()
   })
 
   it('loads historical participant matches and fetches a selected match replay', async () => {

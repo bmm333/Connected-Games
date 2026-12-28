@@ -7,6 +7,7 @@ import { PlayerQrPage } from './pages/QrPage/QrPage'
 import { StatisticsView } from './views/StatisticsView'
 import { GuestSaveView } from './views/GuestSaveView'
 import { TableScanView } from './views/TableScanView'
+import { useSessionEndedRedirect } from './hooks/useSessionEndedRedirect'
 import { AppShell } from '@ui'
 import { PlayerAuthPage } from './pages/AuthPage/PlayerAuthPage'
 
@@ -24,6 +25,7 @@ export function PlayerRouter() {
 
 function PlayerRoutes() {
   const location = useLocation()
+  useSessionEndedRedirect()
   const routes = (
     <Routes>
       <Route path="/" element={<PlayerQrPage />} />

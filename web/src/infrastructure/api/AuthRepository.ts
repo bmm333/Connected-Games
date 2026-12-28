@@ -20,6 +20,7 @@ interface AuthTokenDto {
   refresh_token?: string
   expiresAt?: string
   expires_at?: string
+  refreshExpiresAt?: string
 }
 
 interface SessionDto extends AuthTokenDto {
@@ -90,6 +91,7 @@ function mapSession(dto: SessionDto, surface: SurfaceType): Session {
       ...(token.expiresAt ?? token.expires_at
         ? { expiresAt: token.expiresAt ?? token.expires_at }
         : {}),
+      ...(token.refreshExpiresAt === undefined ? {} : { refreshExpiresAt: token.refreshExpiresAt }),
     },
     surface: dto.surface ?? deviceSurface ?? surface,
     ...(deviceId === undefined
