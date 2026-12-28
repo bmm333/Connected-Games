@@ -1,12 +1,19 @@
 package com.connectedgames.catalog.application;
 
 import com.connectedgames.catalog.domain.gametype.GameType;
+import com.connectedgames.catalog.domain.gametype.GameTypeId;
+import com.connectedgames.catalog.domain.gametype.Sensor;
+import com.connectedgames.catalog.domain.gametype.SensorKind;
+import com.connectedgames.catalog.domain.gametype.SensorList;
+import com.connectedgames.catalog.domain.gametype.SensorSignal;
+import com.connectedgames.catalog.domain.gametype.Side;
 import com.connectedgames.catalog.domain.table.Table;
 import com.connectedgames.catalog.domain.venue.Venue;
 import com.connectedgames.catalog.domain.venue.VenueId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,7 +28,8 @@ class BrowseCatalogServiceTest {
     private final InMemoryVenueRepository venues = new InMemoryVenueRepository();
     private final InMemoryTableRepository tables = new InMemoryTableRepository();
     private final InMemoryGameTypeRepository gameTypes = new InMemoryGameTypeRepository();
-    private final BrowseCatalogService service = new BrowseCatalogService(venues, tables, gameTypes);
+    private final InMemorySensorRepository sensors = new InMemorySensorRepository();
+    private final BrowseCatalogService service = new BrowseCatalogService(venues, tables, gameTypes, sensors);
 
     private final Venue belvedere = venue("Bar Belvedere", "Roma");
     private final Venue aurora = venue("Circolo Aurora", "Torino");
@@ -75,5 +83,21 @@ class BrowseCatalogServiceTest {
     @Test
     void listsGameTypes() {
         assertThat(service.listGameTypes()).containsExactly(foosball);
+    }
+
+    @Test
+    void listsTheSensorsOfAGameTypeInTheirOrder() {
+        Sensor red = new Sensor("Gol rosso", SensorKind.IR, SensorSignal.SCORE, Side.RED);
+        Sensor blue = new Sensor("Gol blu", SensorKind.IR, SensorSignal.SCORE, Side.BLUE);
+        sensors.replace(foosball.id(), new SensorList(List.of(red, blue)));
+
+        assertThat(service.listSensors(foosball.id())).containsExactly(red, blue);
+    }
+
+    @Test
+    void sensorsOfAnUnknownGameTypeAreNotFound() {
+        GameTypeId unknown = new GameTypeId(UUID.randomUUID());
+
+        assertThatThrownBy(() -> service.listSensors(unknown)).isInstanceOf(NotFoundException.class);
     }
 }

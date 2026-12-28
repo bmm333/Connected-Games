@@ -1,6 +1,7 @@
 package com.connectedgames.catalog.adapters.out.persistence;
 
 import com.connectedgames.catalog.application.port.out.TableRepository;
+import com.connectedgames.catalog.domain.gametype.GameTypeId;
 import com.connectedgames.catalog.domain.table.QrCode;
 import com.connectedgames.catalog.domain.table.Table;
 import com.connectedgames.catalog.domain.table.TableId;
@@ -38,6 +39,11 @@ class TablePersistenceAdapter implements TableRepository {
     @Override
     public boolean existsByVenueAndName(VenueId venueId, String name) {
         return jpa.existsByVenueIdAndName(venueId.value(), name);
+    }
+
+    @Override
+    public boolean existsByGameType(GameTypeId gameTypeId) {
+        return jpa.existsByGameTypeId(gameTypeId.value());
     }
 
     @Override

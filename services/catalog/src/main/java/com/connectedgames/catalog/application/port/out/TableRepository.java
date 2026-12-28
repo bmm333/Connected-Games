@@ -1,5 +1,6 @@
 package com.connectedgames.catalog.application.port.out;
 
+import com.connectedgames.catalog.domain.gametype.GameTypeId;
 import com.connectedgames.catalog.domain.table.QrCode;
 import com.connectedgames.catalog.domain.table.Table;
 import com.connectedgames.catalog.domain.table.TableId;
@@ -13,6 +14,7 @@ public interface TableRepository{
     Optional<Table> findByCode(QrCode code);
     List<Table> findByVenue(VenueId venueId);
     boolean existsByVenueAndName(VenueId venueId, String name);
+    boolean existsByGameType(GameTypeId gameTypeId);
     void save(Table table);
     void delete(TableId id);
 }

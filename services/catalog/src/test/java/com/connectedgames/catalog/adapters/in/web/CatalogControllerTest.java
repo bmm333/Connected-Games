@@ -12,6 +12,7 @@ import java.util.UUID;
 
 import static com.connectedgames.catalog.adapters.in.web.StubUseCases.BELVEDERE;
 import static com.connectedgames.catalog.adapters.in.web.StubUseCases.BROKEN_CODE;
+import static com.connectedgames.catalog.adapters.in.web.StubUseCases.FOOSBALL;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -88,6 +89,19 @@ class CatalogControllerTest {
     @Test
     void tablesOfAnUnknownVenueAreNotFound() throws Exception {
         mvc.perform(get("/venues/{id}/tables", UUID.randomUUID()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void listsTheSensorsOfAGameTypeWithASideOnlyForScoring() throws Exception {
+        mvc.perform(get("/game-types/{id}/sensors", FOOSBALL.id().value()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Gol rosso"))
+                .andExpect(jsonPath("$[0].side").value("RED"))
+                .andExpect(jsonPath("$[1].signal").value("START"))
+                .andExpect(jsonPath("$[1].side").doesNotExist());
+
+        mvc.perform(get("/game-types/{id}/sensors", UUID.randomUUID()))
                 .andExpect(status().isNotFound());
     }
 

@@ -162,7 +162,7 @@ class ManageTablesUpdateControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"{}", "[]", "{\"status\":\"BROKEN\"}", "{\"name\":null,\"status\":\"FREE\"}",
-            "{\"gameTypeId\":\"not-a-uuid\"}", "{\"name\":5}"})
+            "{\"gameTypeId\":\"not-a-uuid\"}", "{\"name\":5}", "{\"code\":\"belvedere-t9\"}"})
     void aBodyThatIsNotAValidChangeNeverReachesTheUseCase(String body) throws Exception {
         MockHttpServletResponse response = send(patchWith(body), manager());
 

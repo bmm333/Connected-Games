@@ -2,13 +2,16 @@ package com.connectedgames.catalog.infrastructure;
 
 import com.connectedgames.catalog.adapters.out.match.MatchLiveMatches;
 import com.connectedgames.catalog.application.BrowseCatalogService;
+import com.connectedgames.catalog.application.ManageGameTypesService;
 import com.connectedgames.catalog.application.ManageTablesService;
 import com.connectedgames.catalog.application.ResolveTableByCodeService;
 import com.connectedgames.catalog.application.port.in.BrowseCatalogUseCase;
+import com.connectedgames.catalog.application.port.in.ManageGameTypesUseCase;
 import com.connectedgames.catalog.application.port.in.ManageTablesUseCase;
 import com.connectedgames.catalog.application.port.in.ResolveTableByCodeUseCase;
 import com.connectedgames.catalog.application.port.out.GameTypeRepository;
 import com.connectedgames.catalog.application.port.out.LiveMatches;
+import com.connectedgames.catalog.application.port.out.SensorRepository;
 import com.connectedgames.catalog.application.port.out.TableRepository;
 import com.connectedgames.catalog.application.port.out.VenueRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,8 +35,9 @@ class CatalogConfiguration {
     private static final Duration MATCH_TIMEOUT = Duration.ofSeconds(2);
 
     @Bean
-    BrowseCatalogUseCase browseCatalog(VenueRepository venues, TableRepository tables, GameTypeRepository gameTypes) {
-        return new BrowseCatalogService(venues, tables, gameTypes);
+    BrowseCatalogUseCase browseCatalog(VenueRepository venues, TableRepository tables, GameTypeRepository gameTypes,
+                                       SensorRepository sensors) {
+        return new BrowseCatalogService(venues, tables, gameTypes, sensors);
     }
 
     @Bean
@@ -55,5 +59,12 @@ class CatalogConfiguration {
         return TransactionalUseCases.write(ManageTablesUseCase.class,
                 new ManageTablesService(venues, tables, gameTypes, liveMatches, UUID::randomUUID, new SecureRandom()),
                 transactions);
+    }
+
+    @Bean
+    ManageGameTypesUseCase manageGameTypes(GameTypeRepository gameTypes, TableRepository tables,
+                                           SensorRepository sensors, TransactionManager transactions) {
+        return TransactionalUseCases.write(ManageGameTypesUseCase.class,
+                new ManageGameTypesService(gameTypes, tables, sensors, UUID::randomUUID), transactions);
     }
 }

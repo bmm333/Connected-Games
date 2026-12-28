@@ -211,6 +211,137 @@ paths:
                   $ref: '#/components/schemas/GameType'
         '401':
           $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Game Types]
+      operationId: createGameType
+      summary: A game administrator adds a game type with its rules
+      description: Only a GAME_ADMIN (ADR022). The rules are the mode, the participants per side and the points to win (ADR023).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewGameType'
+      responses:
+        '201':
+          description: Game type created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /game-types/{gameTypeId}:
+    patch:
+      tags: [Game Types]
+      operationId: updateGameType
+      summary: A game administrator changes the name or the points to win of a game type
+      description: >-
+        Only a GAME_ADMIN (ADR022). The points to win apply from the next match. The mode and the participants
+        per side never change: a different way of playing is a new game type (ADR023).
+      parameters:
+        - $ref: '#/components/parameters/GameTypeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GameTypeChanges'
+      responses:
+        '200':
+          description: Game type changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Game Types]
+      operationId: deleteGameType
+      summary: A game administrator removes a game type and its sensors
+      description: Only a GAME_ADMIN (ADR022). A game type that a table uses cannot be deleted.
+      parameters:
+        - $ref: '#/components/parameters/GameTypeId'
+      responses:
+        '204':
+          description: Game type deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /game-types/{gameTypeId}/sensors:
+    get:
+      tags: [Game Types]
+      operationId: listSensors
+      summary: The sensors that a table of this game type has
+      parameters:
+        - $ref: '#/components/parameters/GameTypeId'
+      responses:
+        '200':
+          description: Sensors in their order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Sensor'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Game Types]
+      operationId: replaceSensors
+      summary: A game administrator sets the sensors of a game type
+      description: >-
+        Only a GAME_ADMIN (ADR022). The list replaces the previous one, in its order. The hub does not read it
+        yet (ADR023).
+      parameters:
+        - $ref: '#/components/parameters/GameTypeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SensorList'
+      responses:
+        '200':
+          description: The sensors now set
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Sensor'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
 components:
   securitySchemes:
@@ -229,6 +360,13 @@ components:
         format: uuid
     TableId:
       name: tableId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    GameTypeId:
+      name: gameTypeId
       in: path
       required: true
       schema:
@@ -287,6 +425,15 @@ components:
     GameMode:
       type: string
       enum: [INDIVIDUAL, TEAM]
+    SensorKind:
+      type: string
+      enum: [CAMERA, IR, EMULATED]
+    SensorSignal:
+      type: string
+      enum: [SCORE, START, END]
+    Side:
+      type: string
+      enum: [RED, BLUE]
 
     VenueSummary:
       type: object
@@ -374,6 +521,7 @@ components:
     TableChanges:
       type: object
       minProperties: 1
+      additionalProperties: false
       properties:
         name:
           type: string
@@ -385,6 +533,67 @@ components:
           format: uuid
         status:
           $ref: '#/components/schemas/ManagedTableStatus'
+
+    NewGameType:
+      type: object
+      required: [name, mode, participantsPerSide, pointsToWin]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: Unique among the game types
+          examples: [Calciobalilla]
+        mode:
+          $ref: '#/components/schemas/GameMode'
+        participantsPerSide:
+          type: integer
+          minimum: 1
+          description: 1 for INDIVIDUAL, at least 2 for TEAM
+        pointsToWin:
+          type: integer
+          minimum: 1
+
+    GameTypeChanges:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        pointsToWin:
+          type: integer
+          minimum: 1
+
+    Sensor:
+      type: object
+      required: [name, kind, signal]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: Unique in the list of the game type, ignoring case
+          examples: [Gol rosso]
+        kind:
+          $ref: '#/components/schemas/SensorKind'
+        signal:
+          $ref: '#/components/schemas/SensorSignal'
+        side:
+          $ref: '#/components/schemas/Side'
+          description: Only for SCORE, and required there; the side that gets the point, as in GoalScored
+
+    SensorList:
+      type: object
+      required: [sensors]
+      properties:
+        sensors:
+          type: array
+          maxItems: 16
+          items:
+            $ref: '#/components/schemas/Sensor'
 
     TableLookup:
       type: object

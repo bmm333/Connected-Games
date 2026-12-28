@@ -5,9 +5,12 @@ import java.util.Optional;
 
 import com.connectedgames.catalog.application.port.in.BrowseCatalogUseCase;
 import com.connectedgames.catalog.application.port.out.GameTypeRepository;
+import com.connectedgames.catalog.application.port.out.SensorRepository;
 import com.connectedgames.catalog.application.port.out.TableRepository;
 import com.connectedgames.catalog.application.port.out.VenueRepository;
 import com.connectedgames.catalog.domain.gametype.GameType;
+import com.connectedgames.catalog.domain.gametype.GameTypeId;
+import com.connectedgames.catalog.domain.gametype.Sensor;
 import com.connectedgames.catalog.domain.table.Table;
 import com.connectedgames.catalog.domain.venue.Venue;
 import com.connectedgames.catalog.domain.venue.VenueId;
@@ -16,12 +19,15 @@ public final class BrowseCatalogService  implements BrowseCatalogUseCase{
     private final VenueRepository venues;
     private final TableRepository tables;
     private final GameTypeRepository gameTypes;
+    private final SensorRepository sensors;
 
-    public BrowseCatalogService(VenueRepository venues,TableRepository tables,GameTypeRepository gameTypes)
+    public BrowseCatalogService(VenueRepository venues,TableRepository tables,GameTypeRepository gameTypes,
+                                SensorRepository sensors)
     {
         this.venues=venues;
         this.tables=tables;
         this.gameTypes=gameTypes;
+        this.sensors=sensors;
     }
     @Override 
     public List<GameType> listGameTypes()
@@ -44,6 +50,14 @@ public final class BrowseCatalogService  implements BrowseCatalogUseCase{
     {
         getVenue(venueId);
         return tables.findByVenue(venueId);
+    }
+    @Override
+    public List<Sensor> listSensors(GameTypeId gameTypeId)
+    {
+        if (gameTypes.findById(gameTypeId).isEmpty()) {
+            throw new NotFoundException("Game type " + gameTypeId.value() + " does not exist");
+        }
+        return sensors.findByGameType(gameTypeId);
     }
 }
 

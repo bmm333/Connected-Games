@@ -4,6 +4,11 @@ import com.connectedgames.catalog.TestcontainersConfiguration;
 import com.connectedgames.catalog.domain.gametype.GameMode;
 import com.connectedgames.catalog.domain.gametype.GameType;
 import com.connectedgames.catalog.domain.gametype.GameTypeId;
+import com.connectedgames.catalog.domain.gametype.Sensor;
+import com.connectedgames.catalog.domain.gametype.SensorKind;
+import com.connectedgames.catalog.domain.gametype.SensorList;
+import com.connectedgames.catalog.domain.gametype.SensorSignal;
+import com.connectedgames.catalog.domain.gametype.Side;
 import com.connectedgames.catalog.domain.table.QrCode;
 import com.connectedgames.catalog.domain.table.Table;
 import com.connectedgames.catalog.domain.table.TableId;
@@ -21,6 +26,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -31,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({TestcontainersConfiguration.class, VenuePersistenceAdapter.class,
-        GameTypePersistenceAdapter.class, TablePersistenceAdapter.class})
+        GameTypePersistenceAdapter.class, TablePersistenceAdapter.class, SensorPersistenceAdapter.class})
 class PersistenceAdaptersTest {
 
     private static final UUID ORGANIZATION = UUID.randomUUID();
@@ -42,6 +48,7 @@ class PersistenceAdaptersTest {
     @Autowired VenuePersistenceAdapter venues;
     @Autowired GameTypePersistenceAdapter gameTypes;
     @Autowired TablePersistenceAdapter tables;
+    @Autowired SensorPersistenceAdapter sensors;
     @Autowired DataSource dataSource;
 
     @BeforeEach
@@ -109,6 +116,51 @@ class PersistenceAdaptersTest {
                 new QrCode("k3v9x2m8q1w7"), new GameTypeId(FOOSBALL), TableStatus.FREE);
 
         assertThatThrownBy(() -> tables.save(twin)).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void savesChangesAndDeletesAGameTypeWithItsSensors() {
+        GameType tournament = new GameType(new GameTypeId(UUID.randomUUID()), "Calciobalilla da torneo",
+                GameMode.TEAM, 2, 7);
+        gameTypes.save(tournament);
+        sensors.replace(tournament.id(), new SensorList(List.of(
+                new Sensor("Gol rosso", SensorKind.IR, SensorSignal.SCORE, Side.RED))));
+
+        GameType changed = new GameType(tournament.id(), "Calciobalilla 1 contro 1", GameMode.INDIVIDUAL, 1, 5);
+        gameTypes.save(changed);
+
+        assertThat(gameTypes.findByIdForUpdate(tournament.id())).contains(changed);
+        assertThat(gameTypes.existsByName("Calciobalilla 1 contro 1")).isTrue();
+        assertThat(gameTypes.existsByName("Calciobalilla da torneo")).isFalse();
+        gameTypes.delete(tournament.id());
+        assertThat(gameTypes.findById(tournament.id())).isEmpty();
+        assertThat(sensors.findByGameType(tournament.id())).isEmpty();
+    }
+
+    @Test
+    void twoGameTypesCannotHaveTheSameName() {
+        GameType twin = new GameType(new GameTypeId(UUID.randomUUID()), "Calciobalilla", GameMode.TEAM, 2, 10);
+
+        assertThatThrownBy(() -> gameTypes.save(twin)).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void replacingTheSensorsKeepsTheNewOrderOnly() {
+        GameTypeId foosball = new GameTypeId(FOOSBALL);
+        Sensor red = new Sensor("Gol rosso", SensorKind.IR, SensorSignal.SCORE, Side.RED);
+        Sensor blue = new Sensor("Gol blu", SensorKind.IR, SensorSignal.SCORE, Side.BLUE);
+        Sensor start = new Sensor("Avvio", SensorKind.EMULATED, SensorSignal.START, null);
+
+        sensors.replace(foosball, new SensorList(List.of(red, blue)));
+        sensors.replace(foosball, new SensorList(List.of(start, blue, red)));
+
+        assertThat(sensors.findByGameType(foosball)).containsExactly(start, blue, red);
+    }
+
+    @Test
+    void knowsWhetherTablesUseAGameType() {
+        assertThat(tables.existsByGameType(new GameTypeId(FOOSBALL))).isTrue();
+        assertThat(tables.existsByGameType(new GameTypeId(UUID.randomUUID()))).isFalse();
     }
 
     @Test

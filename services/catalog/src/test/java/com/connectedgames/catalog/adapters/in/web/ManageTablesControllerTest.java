@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -121,10 +122,11 @@ class ManageTablesControllerTest {
         followsTheContract(response);
     }
 
-    @Test
-    void aMissingGameTypeIsABadRequest() throws Exception {
-        MockHttpServletResponse response = send("""
-                {"name":"Tavolo 5"}""", managerOf(VENUE));
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"name\":\"Tavolo 5\"}", "{\"name\":5,\"gameTypeId\":\"00000000-0000-4000-8000-000000000001\"}",
+            "{\"name\":\"Tavolo 5\",\"gameTypeId\":7}", "[]"})
+    void aBodyThatIsNotANewTableIsABadRequest(String body) throws Exception {
+        MockHttpServletResponse response = send(body, managerOf(VENUE));
 
         assertThat(response.getStatus()).isEqualTo(400);
         followsTheContract(response);

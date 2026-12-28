@@ -24,7 +24,28 @@ class GameTypePersistenceAdapter implements GameTypeRepository {
     }
 
     @Override
+    public Optional<GameType> findByIdForUpdate(GameTypeId id) {
+        return jpa.findByIdForUpdate(id.value()).map(GameTypeEntity::toDomain);
+    }
+
+    @Override
     public List<GameType> findAll() {
         return jpa.findAllByOrderByName().stream().map(GameTypeEntity::toDomain).toList();
+    }
+
+    @Override
+    public boolean existsByName(String name) {
+        return jpa.existsByName(name);
+    }
+
+    @Override
+    public void save(GameType gameType) {
+        jpa.saveAndFlush(GameTypeEntity.from(gameType));
+    }
+
+    @Override
+    public void delete(GameTypeId id) {
+        jpa.deleteById(id.value());
+        jpa.flush();
     }
 }

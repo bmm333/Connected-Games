@@ -14,6 +14,7 @@ interface GameTableJpaRepository extends JpaRepository<GameTableEntity, UUID> {
     Optional<GameTableEntity> findByQrCode(String qrCode);
     List<GameTableEntity> findByVenueIdOrderByName(UUID venueId);
     boolean existsByVenueIdAndName(UUID venueId, String name);
+    boolean existsByGameTypeId(UUID gameTypeId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from GameTableEntity t where t.id = :id")

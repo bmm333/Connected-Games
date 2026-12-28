@@ -3,10 +3,16 @@ package com.connectedgames.catalog.adapters.in.web;
 import com.connectedgames.catalog.application.port.in.TableLookup;
 import com.connectedgames.catalog.domain.gametype.GameMode;
 import com.connectedgames.catalog.domain.gametype.GameType;
+import com.connectedgames.catalog.domain.gametype.Sensor;
+import com.connectedgames.catalog.domain.gametype.SensorKind;
+import com.connectedgames.catalog.domain.gametype.SensorSignal;
+import com.connectedgames.catalog.domain.gametype.Side;
 import com.connectedgames.catalog.domain.table.Table;
 import com.connectedgames.catalog.domain.table.TableStatus;
 import com.connectedgames.catalog.domain.venue.Venue;
 import com.connectedgames.catalog.domain.venue.VenueType;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.util.UUID;
 
@@ -44,6 +50,14 @@ final class WebResponses
         static GameTypeResponse from(GameType g)
         {
             return new GameTypeResponse(g.id().value(), g.name(), g.mode(), g.participantsPerSide(), g.pointsToWin());
+        }
+    }
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record SensorResponse(String name, SensorKind kind, SensorSignal signal, Side side)
+    {
+        static SensorResponse from(Sensor s)
+        {
+            return new SensorResponse(s.name(), s.kind(), s.signal(), s.side());
         }
     }
     record TableLookupResponse(TableResponse table,VenueSummaryResponse venue,GameTypeResponse gameType)

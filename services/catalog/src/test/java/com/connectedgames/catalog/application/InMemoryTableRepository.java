@@ -1,6 +1,7 @@
 package com.connectedgames.catalog.application;
 
 import com.connectedgames.catalog.application.port.out.TableRepository;
+import com.connectedgames.catalog.domain.gametype.GameTypeId;
 import com.connectedgames.catalog.domain.table.QrCode;
 import com.connectedgames.catalog.domain.table.Table;
 import com.connectedgames.catalog.domain.table.TableId;
@@ -32,6 +33,11 @@ class InMemoryTableRepository implements TableRepository{
     public boolean existsByVenueAndName(VenueId venueId, String name)
     {
         return tables.stream().anyMatch(t -> t.venueId().equals(venueId) && t.name().equals(name));
+    }
+    @Override
+    public boolean existsByGameType(GameTypeId gameTypeId)
+    {
+        return tables.stream().anyMatch(t -> t.gameTypeId().equals(gameTypeId));
     }
     @Override
     public void save(Table table)

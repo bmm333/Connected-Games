@@ -1,6 +1,8 @@
 package com.connectedgames.catalog.application.port.in;
 
 import com.connectedgames.catalog.domain.gametype.GameType;
+import com.connectedgames.catalog.domain.gametype.GameTypeId;
+import com.connectedgames.catalog.domain.gametype.Sensor;
 import com.connectedgames.catalog.domain.table.Table;
 import com.connectedgames.catalog.domain.venue.Venue;
 import com.connectedgames.catalog.domain.venue.VenueId;
@@ -15,4 +17,5 @@ public interface BrowseCatalogUseCase {
     Venue getVenue(VenueId id);
     List<Table> listTables(VenueId venueId);
     List<GameType> listGameTypes();
+    List<Sensor> listSensors(GameTypeId gameTypeId);
 }

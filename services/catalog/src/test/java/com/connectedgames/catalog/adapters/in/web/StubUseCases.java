@@ -8,6 +8,10 @@ import com.connectedgames.catalog.domain.OrganizationId;
 import com.connectedgames.catalog.domain.gametype.GameMode;
 import com.connectedgames.catalog.domain.gametype.GameType;
 import com.connectedgames.catalog.domain.gametype.GameTypeId;
+import com.connectedgames.catalog.domain.gametype.Sensor;
+import com.connectedgames.catalog.domain.gametype.SensorKind;
+import com.connectedgames.catalog.domain.gametype.SensorSignal;
+import com.connectedgames.catalog.domain.gametype.Side;
 import com.connectedgames.catalog.domain.table.QrCode;
 import com.connectedgames.catalog.domain.table.Table;
 import com.connectedgames.catalog.domain.table.TableId;
@@ -72,6 +76,15 @@ class StubUseCases {
             @Override
             public List<GameType> listGameTypes() {
                 return List.of(FOOSBALL);
+            }
+
+            @Override
+            public List<Sensor> listSensors(GameTypeId gameTypeId) {
+                if (!gameTypeId.equals(FOOSBALL.id())) {
+                    throw new NotFoundException("No game type with id " + gameTypeId.value());
+                }
+                return List.of(new Sensor("Gol rosso", SensorKind.IR, SensorSignal.SCORE, Side.RED),
+                        new Sensor("Avvio", SensorKind.EMULATED, SensorSignal.START, null));
             }
         };
     }
