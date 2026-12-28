@@ -63,10 +63,10 @@ export function StatisticsView() {
       ) : !participantId && !sessionQuery.isPending ? (
         <Card elevated>
           <p className="text-sm text-[var(--cg-color-label-secondary)]">
-            Crea una sessione guest o accedi al tuo profilo per visualizzare le statistiche.
+            Crea una sessione ospite o accedi al tuo profilo per visualizzare le statistiche.
           </p>
           <Link to="/" className="cg-button cg-button-primary mt-4">
-            Continua come guest
+            Continua come ospite
           </Link>
         </Card>
       ) : summaryQuery.isPending ? (

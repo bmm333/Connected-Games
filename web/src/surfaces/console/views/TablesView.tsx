@@ -23,7 +23,7 @@ export function TablesView() {
     <AdminSectionShell title="Tavoli">
       <Input value={filter} onChange={(event) => { setFilter(event.target.value); setPage(1) }} placeholder="Filtra tavoli…" aria-label="Filtra tavoli" />
       <Card elevated className="overflow-x-auto p-0">
-        {catalog.isPending ? <p className="p-6">Caricamento…</p> : catalog.isError ? <p role="alert" className="p-6">Impossibile caricare i tavoli .</p> : pageRows.length === 0 ? <p className="p-6">Nessun tavolo corrisponde al filtro.</p> : <table className="w-full min-w-[600px] text-left text-sm">
+        {catalog.isPending ? <p className="p-6">Caricamento…</p> : catalog.isError ? <p role="alert" className="p-6">Impossibile caricare i tavoli.</p> : pageRows.length === 0 ? <p className="p-6">Nessun tavolo corrisponde al filtro.</p> : <table className="w-full min-w-[600px] text-left text-sm">
           <thead className="border-b border-[var(--cg-color-border-subtle)] text-[var(--cg-color-label-secondary)]">
             <tr>
               <th className="p-4">Tavolo</th>

@@ -80,7 +80,7 @@ export function LobbyView() {
                     <p className="font-semibold">{table.name}</p>
                     <p className="text-sm text-[var(--cg-color-label-secondary)]">{venue.name}</p>
                   </div>
-                  <Link to={`/match/${table.id}`} className="cg-button cg-button-primary shrink-0">
+                  <Link to={`/match/${table.id}`} state={{ tableName: table.name }} className="cg-button cg-button-primary shrink-0">
                     Apri partita
                   </Link>
                 </Card>
@@ -126,6 +126,7 @@ export function LobbyView() {
                         </div>
                         <Link
                           to={isLive(table) ? `/match/${table.id}` : `/table/${table.code}`}
+                          state={{ tableName: table.name }}
                           className="cg-button cg-button-secondary shrink-0"
                         >
                           {isLive(table) ? 'Partita' : 'Dettagli'}

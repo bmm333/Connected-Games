@@ -6,7 +6,7 @@ test.describe('match and statistics of a player', () => {
     await page.goto(`${URLS.player}/match/${DEMO.tableId}`)
 
     await expect(page.getByRole('heading', { name: 'Tavolo Demo' })).toBeVisible()
-    await expect(page.getByText('Si vince a 10 punti')).toBeVisible()
+    await expect(page.getByText('Si vince a 10 gol')).toBeVisible()
     await expect(page.getByText('In corso')).toBeVisible()
     await expect(page.getByTestId('home-points')).toHaveText('7')
     await expect(page.getByTestId('away-points')).toHaveText('5')
@@ -29,7 +29,7 @@ test.describe('match and statistics of a player', () => {
     await page.goto(`${URLS.player}/`)
 
     await page.getByLabel('Nickname').fill('Tester')
-    await page.getByRole('button', { name: 'Continua come guest' }).click()
+    await page.getByRole('button', { name: 'Continua come ospite' }).click()
     expect((await guestRequest).postDataJSON()).toEqual({ nickname: 'Tester' })
 
     await page.getByRole('link', { name: 'Statistiche' }).first().click()
@@ -41,7 +41,7 @@ test.describe('match and statistics of a player', () => {
   test('statistics without a session ask to sign in', async ({ page }) => {
     await page.goto(`${URLS.player}/statistics`)
 
-    await expect(page.getByText('Crea una sessione guest o accedi al tuo profilo')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Continua come guest' })).toBeVisible()
+    await expect(page.getByText('Crea una sessione ospite o accedi al tuo profilo')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Continua come ospite' })).toBeVisible()
   })
 })

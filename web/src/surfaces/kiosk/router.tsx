@@ -1,4 +1,5 @@
-import { HashRouter, Routes, Route } from 'react-router'
+import type { ReactNode } from 'react'
+import { HashRouter, Navigate, Routes, Route, useLocation } from 'react-router'
 import { AttractView } from './views/AttractView'
 import { QueueView } from './views/QueueView'
 import { LeaderboardView } from './views/LeaderboardView'
@@ -14,6 +15,15 @@ import type { SimulatorCatalogRepository } from '@domain/catalog/CatalogReposito
 import { communicationConfig } from '@shared/communication/config'
 import type { KioskDependencies } from './composition-root'
 import { TournamentsStandingsView } from './views/TournamentsStandingsView'
+
+/** The pages read the venue from the address: when it is missing there, it is the one of `config.json`. */
+function VenueInAddress({ venueId, children }: { venueId?: string; children: ReactNode }) {
+  const { pathname, search } = useLocation()
+  const params = new URLSearchParams(search)
+  if (!venueId || params.get('venueId')) return children
+  params.set('venueId', venueId)
+  return <Navigate to={{ pathname, search: params.toString() }} replace />
+}
 
 /**
  * Dedicated, lightweight router for the Kiosk/Totem surface.
@@ -47,36 +57,38 @@ export function KioskRouter({
   )
   return (
     <HashRouter>
-      <AppShell surface="kiosk">
-        <Routes>
-          <Route path="/" element={<KioskQrPage auth={auth} />} />
-          <Route path="/attract" element={<AttractView />} />
-          <Route path="/queue" element={<QueueView />} />
-          <Route path="/leaderboard" element={<LeaderboardView stats={stats} />} />
-          <Route
-            path="/tournaments"
-            element={
-              <TournamentsStandingsView
-                tournaments={tournaments}
-                matchEvents={matchEvents}
-              />
-            }
-          />
-          <Route
-            path="/statistics"
-            element={
-              <StatisticsHistoryView
-                matchEvents={matchEvents}
-                stats={stats}
-                storage={storage}
-              />
-            }
-          />
-          <Route path="/live" element={live} />
-          <Route path="/final" element={live} />
-          <Route path="/offline" element={live} />
-        </Routes>
-      </AppShell>
+      <VenueInAddress venueId={venueId}>
+        <AppShell surface="kiosk">
+          <Routes>
+            <Route path="/" element={<KioskQrPage auth={auth} />} />
+            <Route path="/attract" element={<AttractView />} />
+            <Route path="/queue" element={<QueueView />} />
+            <Route path="/leaderboard" element={<LeaderboardView stats={stats} />} />
+            <Route
+              path="/tournaments"
+              element={
+                <TournamentsStandingsView
+                  tournaments={tournaments}
+                  matchEvents={matchEvents}
+                />
+              }
+            />
+            <Route
+              path="/statistics"
+              element={
+                <StatisticsHistoryView
+                  matchEvents={matchEvents}
+                  stats={stats}
+                  storage={storage}
+                />
+              }
+            />
+            <Route path="/live" element={live} />
+            <Route path="/final" element={live} />
+            <Route path="/offline" element={live} />
+          </Routes>
+        </AppShell>
+      </VenueInAddress>
     </HashRouter>
   )
 }

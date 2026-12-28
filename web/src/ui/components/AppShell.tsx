@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router'
-import { BarChart3, House, ListOrdered, ScanLine, Trophy, UserRound, Users } from 'lucide-react'
+import { BarChart3, House, ListOrdered, ScanLine, Trophy, UserRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { ThemeToggle } from './ThemeToggle'
 import { useNetworkStatus } from '@shared/offline/useNetworkStatus'
@@ -22,7 +22,6 @@ const navigation: Record<AppSurface, NavItem[]> = {
   ],
   kiosk: [
     { label: 'Inizio', to: '/attract', icon: House },
-    { label: 'Coda', to: '/queue', icon: Users },
     { label: 'Classifica', to: '/leaderboard', icon: ListOrdered },
     { label: 'Tornei', to: '/tournaments', icon: Trophy },
     { label: 'Statistiche', to: '/statistics', icon: BarChart3 },
@@ -64,13 +63,13 @@ export function AppShell({ surface, children }: AppShellProps) {
     )
   }
   const items = navigation[surface]
-  const home = surface === 'player' ? '/lobby' : '/attract'
   const isActive = (to: string) =>
     location.pathname === to || location.pathname.startsWith(`${to}/`)
+  // Every page of the kiosk is about its venue, so the menu keeps it.
+  const venueId = surface === 'kiosk' ? new URLSearchParams(location.search).get('venueId') : null
   const destination = (to: string) =>
-    surface === 'kiosk' && to === '/statistics' && location.search
-      ? `${to}${location.search}`
-      : to
+    venueId ? `${to}?venueId=${encodeURIComponent(venueId)}` : to
+  const home = destination(surface === 'player' ? '/lobby' : '/attract')
 
   return (
     <div className={`cg-app-shell cg-app-shell-${surface}`}>

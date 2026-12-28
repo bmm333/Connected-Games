@@ -30,7 +30,7 @@ export function TableLookupView() {
   return (
     <div className="cg-mobile-page space-y-6">
       <PageHeader back={BACK} title={venue.name} description={`${table.name} · ${gameType.name}`} />
-      <Link className="cg-button cg-button-primary w-full" to={`/match/${table.id}`}>
+      <Link className="cg-button cg-button-primary w-full" to={`/match/${table.id}`} state={{ tableName: table.name }}>
         Guarda la partita
       </Link>
     </div>

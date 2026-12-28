@@ -140,7 +140,7 @@ export function AuthPage({
           )}
           {guestHref !== undefined && !isRegistering && (
             <p className="cg-auth-switch">
-              Vuoi provare senza account? <Link to={guestHref}>Continua come guest</Link>
+              Vuoi provare senza account? <Link to={guestHref}>Continua come ospite</Link>
             </p>
           )}
           {isRegistering && (

@@ -74,7 +74,12 @@ describe('session of a player', () => {
     const queryClient = openPlayer('/lobby')
 
     expect(await screen.findByLabelText('Nickname')).toBeInTheDocument()
-    await waitFor(() => expect(queryClient.getQueryCache().findAll({ queryKey: ['auth'] })).toHaveLength(0))
+    // The lobby can read the session once more while it leaves: it must find none, never the old one.
+    await waitFor(() => {
+      for (const query of queryClient.getQueryCache().findAll({ queryKey: ['auth'] })) {
+        expect(query.state.data).toBeNull()
+      }
+    })
     expect(mocks.listVenues).toHaveBeenCalledOnce()
   })
 })

@@ -9,6 +9,14 @@ import { Badge, Card } from '@ui'
 import { useConsoleDependencies } from '../dependencies'
 import { AdminSectionShell } from './AdminSectionShell'
 
+const MQTT_STATUS_LABELS = {
+  offline: 'Non connesso',
+  connecting: 'Connessione…',
+  connected: 'Connesso',
+  reconnecting: 'Riconnessione…',
+  error: 'Errore di connessione',
+} as const
+
 export function SimulatorView() {
   const { simulator, tournaments } = useConsoleDependencies()
   const [venues, setVenues] = useState<readonly { id: string; name: string; city: string }[]>([])
@@ -188,7 +196,7 @@ export function SimulatorView() {
             <p className="text-sm text-[var(--cg-color-label-secondary)]">Le conferme arrivano dal locale scelto qui sotto.</p>
           </div>
           <div className="flex items-center gap-2">
-            <Badge tone={mqttStatus === 'connected' ? 'success' : mqttStatus === 'error' || mqttStatus === 'reconnecting' ? 'warning' : 'neutral'}>{mqttStatus}</Badge>
+            <Badge tone={mqttStatus === 'connected' ? 'success' : mqttStatus === 'error' || mqttStatus === 'reconnecting' ? 'warning' : 'neutral'}>{MQTT_STATUS_LABELS[mqttStatus]}</Badge>
             <button type="button" className="cg-button cg-button-secondary text-sm" onClick={() => void connectMqtt()} disabled={
               mqttStatus === 'connecting' ||
               mqttStatus === 'connected' ||
@@ -274,7 +282,7 @@ export function SimulatorView() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm font-semibold">
-            Player ID lato rosso (opzionale)
+            ID giocatore, lato rosso (opzionale)
             <input
               className="mt-2 cg-input block w-full"
               value={redParticipantId}
@@ -282,11 +290,11 @@ export function SimulatorView() {
                 setRedParticipantId(event.target.value)
                 setSelectedTournamentMatchId('')
               }}
-              placeholder="ID player o guest"
+              placeholder="ID di un giocatore o di un ospite"
             />
           </label>
           <label className="block text-sm font-semibold">
-            Player ID lato blu (opzionale)
+            ID giocatore, lato blu (opzionale)
             <input
               className="mt-2 cg-input block w-full"
               value={blueParticipantId}
@@ -294,7 +302,7 @@ export function SimulatorView() {
                 setBlueParticipantId(event.target.value)
                 setSelectedTournamentMatchId('')
               }}
-              placeholder="ID player o guest"
+              placeholder="ID di un giocatore o di un ospite"
             />
           </label>
         </div>

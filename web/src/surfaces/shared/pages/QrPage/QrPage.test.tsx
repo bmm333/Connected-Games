@@ -91,7 +91,7 @@ describe('QrPage', () => {
     const { user, createGuestSession, pairDevice } = renderPage(scanner, 'player')
 
     await user.type(screen.getByLabelText('Nickname'), 'Guest Player')
-    await user.click(screen.getByRole('button', { name: 'Continua come guest' }))
+    await user.click(screen.getByRole('button', { name: 'Continua come ospite' }))
 
     await waitFor(() => {
       expect(createGuestSession).toHaveBeenCalledWith('Guest Player')

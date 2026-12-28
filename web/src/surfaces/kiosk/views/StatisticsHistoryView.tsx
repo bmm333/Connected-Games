@@ -203,6 +203,20 @@ function ReplayGoals({ match }: { match: Pick<MatchCompleted, 'startedAt' | 'end
   )
 }
 
+/** How the match went: from the goals seen by this screen or, for the others, from the statistics. */
+function MatchTrend({ leadChanges, longestStreak, nameOf }: {
+  leadChanges: number
+  longestStreak?: { readonly side: 'RED' | 'BLUE'; readonly length: number }
+  nameOf: (side: 'RED' | 'BLUE') => string
+}) {
+  return (
+    <p className="mt-1 flex flex-wrap justify-center gap-x-4 text-sm text-[var(--cg-color-label-secondary)]">
+      <span>Cambi di vantaggio {leadChanges}</span>
+      {longestStreak && <span>{longestStreak.length} gol di fila per {nameOf(longestStreak.side)}</span>}
+    </p>
+  )
+}
+
 function StatsTile({ label, value, detail }: {
   label: string
   value: string
@@ -603,14 +617,10 @@ export function StatisticsHistoryView({
                         {formatDuration(row.durationSeconds)}
                       </p>
                       {row.replay && metrics && (
-                        <p className="mt-1 flex flex-wrap justify-center gap-x-4 text-sm text-[var(--cg-color-label-secondary)]">
-                          <span>Cambi di vantaggio {metrics.leadChanges}</span>
-                          {metrics.longestStreak && (
-                            <span>
-                              {metrics.longestStreak.length} gol di fila per {replaySideName(row.replay, metrics.longestStreak.side)}
-                            </span>
-                          )}
-                        </p>
+                        <MatchTrend
+                          {...metrics}
+                          nameOf={(side) => (side === 'RED' ? row.redName : row.blueName)}
+                        />
                       )}
                       <button
                         type="button"
@@ -631,7 +641,14 @@ export function StatisticsHistoryView({
                               Dettaglio non disponibile: {messageFromError(matchDetails.error)}
                             </p>
                           ) : matchDetails.data ? (
-                            <ReplayGoals match={matchDetails.data} />
+                            <>
+                              <MatchTrend
+                                leadChanges={matchDetails.data.leadChanges}
+                                longestStreak={matchDetails.data.longestStreak}
+                                nameOf={(side) => (side === 'RED' ? row.redName : row.blueName)}
+                              />
+                              <ReplayGoals match={matchDetails.data} />
+                            </>
                           ) : (
                             <p>Il dettaglio di questa partita non è disponibile.</p>
                           )}

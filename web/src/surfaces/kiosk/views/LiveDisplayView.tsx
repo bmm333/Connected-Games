@@ -145,7 +145,7 @@ export function LiveDisplayView({
           <div className="min-w-0">
             <h1 className="text-2xl font-bold">{tableName ?? 'Tavolo'}</h1>
             <p className={offline ? 'text-[var(--cg-color-status-warning)]' : undefined}>{status}</p>
-            {match && !final && <p>Si vince a {match.pointsToWin} punti</p>}
+            {match && !final && <p>Si vince a {match.pointsToWin} gol</p>}
           </div>
           <div className="flex">
             <ThemeToggle />

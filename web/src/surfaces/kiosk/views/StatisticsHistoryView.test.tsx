@@ -271,6 +271,7 @@ describe('StatisticsHistoryView', () => {
     }))
 
     expect(await screen.findByText('Gol di Rossi')).toBeInTheDocument()
+    expect(within(pastMatchCard as HTMLElement).getByText('Cambi di vantaggio 1')).toBeInTheDocument()
     expect(stats.getParticipantMatches).toHaveBeenCalledWith('player-red', {
       venueId,
       limit: 100,

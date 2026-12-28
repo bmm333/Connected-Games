@@ -67,7 +67,7 @@ test.describe('QR code of a table', () => {
     await page.goto(`${URLS.player}/`)
 
     await page.getByLabel('Nickname').fill('Tester')
-    await page.getByRole('button', { name: 'Continua come guest' }).click()
+    await page.getByRole('button', { name: 'Continua come ospite' }).click()
 
     await expect(page.getByRole('heading', { name: 'Ciao, Tester' })).toBeVisible()
     await page.getByRole('link', { name: 'Dettagli' }).click()
@@ -79,7 +79,7 @@ test.describe('QR code of a table', () => {
     await mockGuestIdentity(page)
     await page.goto(`${URLS.player}/`)
     await page.getByLabel('Nickname').fill('Tester')
-    await page.getByRole('button', { name: 'Continua come guest' }).click()
+    await page.getByRole('button', { name: 'Continua come ospite' }).click()
 
     await page.getByRole('link', { name: 'Dettagli' }).click()
     await page.getByRole('link', { name: 'Torna alla lobby' }).click()

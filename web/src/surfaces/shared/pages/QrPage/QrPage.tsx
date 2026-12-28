@@ -77,7 +77,7 @@ export function QrPage({
             Connected Games
           </div>
           <header className="cg-auth-heading">
-            <h1>{isKiosk ? 'Collega questo schermo' : 'Entra come guest'}</h1>
+            <h1>{isKiosk ? 'Collega questo schermo' : 'Entra come ospite'}</h1>
             <p>
               {isKiosk
                 ? 'Usa il codice generato nella console, in Dispositivi.'
@@ -138,7 +138,7 @@ export function QrPage({
             >
               {login.isLoading
                 ? 'Accesso in corso...'
-                : isKiosk ? 'Associa dispositivo' : 'Continua come guest'}
+                : isKiosk ? 'Associa dispositivo' : 'Continua come ospite'}
             </Button>
           </form>
 

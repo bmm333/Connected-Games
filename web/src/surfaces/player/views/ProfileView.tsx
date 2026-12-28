@@ -60,7 +60,7 @@ export function ProfileView() {
         ) : !session ? (
           <div className="space-y-3">
             <p className="text-sm text-[var(--cg-color-label-secondary)]">Nessuna sessione attiva.</p>
-            <Link to="/" className="cg-button cg-button-primary inline-block">Crea sessione guest</Link>
+            <Link to="/" className="cg-button cg-button-primary inline-block">Crea sessione ospite</Link>
           </div>
         ) : (
           <>

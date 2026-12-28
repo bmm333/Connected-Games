@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { observeGoals, type Match, type MatchStreamStatus, type ObservedGoals } from '@domain/simulator'
 import { MatchEventFeed } from '@match/ui/MatchEventFeed'
 import { MatchScoreboard } from '@match/ui/MatchScoreboard'
@@ -19,6 +19,8 @@ const STREAM_LABELS: Record<Exclude<MatchStreamStatus, 'connected'>, string> = {
 
 export function MatchView() {
   const { id = '' } = useParams()
+  // The page that led here knows the table: listing the tables of a venue needs a session and a match.
+  const knownName = (useLocation().state as { tableName?: string } | null)?.tableName
   const [match, setMatch] = useState<Match | undefined>(undefined)
   const [observed, setObserved] = useState<ObservedGoals | undefined>(undefined)
   const [loading, setLoading] = useState(Boolean(id))
@@ -33,7 +35,7 @@ export function MatchView() {
   const tablesQuery = useQuery({
     queryKey: ['catalog', 'tables', match?.venueId],
     queryFn: () => dependencies.catalog.listTables(match!.venueId),
-    enabled: Boolean(match?.venueId),
+    enabled: Boolean(match?.venueId) && !knownName,
   })
 
   useEffect(() => {
@@ -81,14 +83,14 @@ export function MatchView() {
 
   const renderedMatch = isFinal && matchDetailQuery.data ? matchDetailQuery.data : match
   const feed = useMatchGoals(dependencies.matches, renderedMatch, observed)
-  const tableName = tablesQuery.data?.find((table) => table.id === id)?.name
+  const tableName = knownName ?? tablesQuery.data?.find((table) => table.id === id)?.name
 
   return (
     <div className="cg-mobile-page space-y-6">
       <PageHeader
         back={{ to: '/lobby', label: 'Torna alla lobby' }}
         title={tableName ?? 'Partita'}
-        description={renderedMatch ? `Si vince a ${renderedMatch.pointsToWin} punti` : undefined}
+        description={renderedMatch ? `Si vince a ${renderedMatch.pointsToWin} gol` : undefined}
         actions={renderedMatch && (
           <Badge tone={isFinal ? 'neutral' : streamStatus === 'connected' ? 'success' : 'warning'}>
             {isFinal
