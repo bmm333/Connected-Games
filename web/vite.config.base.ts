@@ -157,6 +157,8 @@ export function createSurfaceConfig(surface: SurfaceName): UserConfig {
     base: HUB_SURFACES.includes(surface) ? './' : '/',
     envDir: import.meta.dirname,
     publicDir: publicPath,
+    // The three dev servers run together: with one cache they overwrite the dependencies of each other.
+    cacheDir: path.resolve(import.meta.dirname, 'node_modules/.vite', surface),
 
     resolve: {
       alias: SHARED_ALIASES,

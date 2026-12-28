@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Session } from '@domain/auth/Session'
+import { createPlayerDependencies } from './composition-root'
 
 const store = vi.hoisted(() => new Map<string, unknown>())
 
@@ -59,7 +60,6 @@ describe('player dependencies', () => {
         ? json({ id: 'user-id', displayName: 'Ada', email: 'ada@example.test', playerId: 'player-id' })
         : json([])
     }))
-    const { createPlayerDependencies } = await import('./composition-root')
     const { auth, catalog } = createPlayerDependencies()
 
     await Promise.all([auth.getCurrentUser(), catalog.listVenues()])
