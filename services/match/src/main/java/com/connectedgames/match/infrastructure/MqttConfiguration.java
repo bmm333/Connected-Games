@@ -1,11 +1,17 @@
 package com.connectedgames.match.infrastructure;
 
+import com.connectedgames.match.adapters.in.mqtt.HubPresenceListener;
 import com.connectedgames.match.adapters.in.mqtt.MatchEventListener;
+import com.connectedgames.match.adapters.in.mqtt.SeatReplyListener;
 import com.connectedgames.match.adapters.out.mqtt.MqttAckPublisher;
+import com.connectedgames.match.adapters.out.mqtt.MqttHubCommands;
 import com.connectedgames.match.adapters.out.mqtt.MqttMatchCompletedPublisher;
 import com.connectedgames.match.application.port.in.AcknowledgeEventUseCase;
+import com.connectedgames.match.application.port.in.RecordHubPresenceUseCase;
 import com.connectedgames.match.application.port.in.RecordMatchEventUseCase;
+import com.connectedgames.match.application.port.in.RecordSeatReplyUseCase;
 import com.connectedgames.match.application.port.out.AckPublisher;
+import com.connectedgames.match.application.port.out.HubCommands;
 import com.connectedgames.match.application.port.out.MatchCompletedPublisher;
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,6 +36,9 @@ class MqttConfiguration {
     static final String EVENTS_TOPIC = "venues/+/tables/+/matches/+/events";
     // All the copies are in the group "match": the broker gives each event to one of them, not to all.
     static final String SHARED_EVENTS_TOPIC = "$share/match/" + EVENTS_TOPIC;
+    static final String PRESENCE_TOPIC = "venues/+/hub/presence";
+    static final String SHARED_REPLIES_TOPIC = "$share/match/venues/+/hub/replies";
+    static final int MAX_IN_FLIGHT = 100;
 
     // A new id at every start: two copies with the same id would throw each other off the broker.
     private final String copy = UUID.randomUUID().toString();
@@ -42,6 +51,7 @@ class MqttConfiguration {
         // Nothing is lost while the service is down: the hub sends an event again until it gets the ack (ADR010).
         options.setCleanSession(true);
         options.setAutomaticReconnect(true);
+        options.setMaxInflight(MAX_IN_FLIGHT);
         DefaultMqttPahoClientFactory factory = new DefaultMqttPahoClientFactory();
         factory.setConnectionOptions(options);
         return factory;
@@ -75,6 +85,58 @@ class MqttConfiguration {
                 (String) message.getHeaders().get(MqttHeaders.RECEIVED_TOPIC), (String) message.getPayload());
     }
 
+    @Bean
+    MessageChannel hubPresenceIn() {
+        return new DirectChannel();
+    }
+
+    @Bean
+    MqttPahoMessageDrivenChannelAdapter hubPresenceAdapter(MqttPahoClientFactory factory) {
+        MqttPahoMessageDrivenChannelAdapter adapter =
+                new MqttPahoMessageDrivenChannelAdapter("match-presence-" + copy, factory, PRESENCE_TOPIC);
+        adapter.setQos(1);
+        adapter.setOutputChannel(hubPresenceIn());
+        return adapter;
+    }
+
+    @Bean
+    HubPresenceListener hubPresenceListener(RecordHubPresenceUseCase record) {
+        return new HubPresenceListener(record);
+    }
+
+    @Bean
+    @ServiceActivator(inputChannel = "hubPresenceIn")
+    MessageHandler hubPresenceHandler(HubPresenceListener listener) {
+        return message -> listener.onMessage(
+                (String) message.getHeaders().get(MqttHeaders.RECEIVED_TOPIC), (String) message.getPayload());
+    }
+
+    @Bean
+    MessageChannel seatRepliesIn() {
+        return new DirectChannel();
+    }
+
+    @Bean
+    MqttPahoMessageDrivenChannelAdapter seatRepliesAdapter(MqttPahoClientFactory factory) {
+        MqttPahoMessageDrivenChannelAdapter adapter =
+                new MqttPahoMessageDrivenChannelAdapter("match-replies-" + copy, factory, SHARED_REPLIES_TOPIC);
+        adapter.setQos(1);
+        adapter.setOutputChannel(seatRepliesIn());
+        return adapter;
+    }
+
+    @Bean
+    SeatReplyListener seatReplyListener(RecordSeatReplyUseCase record) {
+        return new SeatReplyListener(record);
+    }
+
+    @Bean
+    @ServiceActivator(inputChannel = "seatRepliesIn")
+    MessageHandler seatRepliesHandler(SeatReplyListener listener) {
+        return message -> listener.onMessage(
+                (String) message.getHeaders().get(MqttHeaders.RECEIVED_TOPIC), (String) message.getPayload());
+    }
+
     // ---- messages out: acks and MatchCompleted -> channel -> broker. One connection, so one client id.
 
     @Bean
@@ -94,6 +156,11 @@ class MqttConfiguration {
     @Bean
     AckPublisher ackPublisher() {
         return new MqttAckPublisher(matchOut());
+    }
+
+    @Bean
+    HubCommands hubCommands() {
+        return new MqttHubCommands(matchOut());
     }
 
     // On AWS MatchCompleted goes to SNS (AwsConfiguration): the queues keep it while stats or tournament are down.

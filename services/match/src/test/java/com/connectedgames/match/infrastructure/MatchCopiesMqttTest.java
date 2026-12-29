@@ -3,6 +3,8 @@ package com.connectedgames.match.infrastructure;
 import com.connectedgames.match.MatchApplication;
 import com.connectedgames.match.MosquittoTestConfiguration;
 import com.connectedgames.match.TestcontainersConfiguration;
+import com.connectedgames.match.application.port.out.HubPresenceStore;
+import com.connectedgames.match.domain.VenueId;
 import org.eclipse.paho.client.mqttv3.MqttClient;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,8 +72,12 @@ class MatchCopiesMqttTest {
     }
 
     private static AtomicInteger countEventsOf(ConfigurableApplicationContext copy) {
+        return countMessagesOf(copy, "matchEventsIn");
+    }
+
+    private static AtomicInteger countMessagesOf(ConfigurableApplicationContext copy, String channel) {
         AtomicInteger count = new AtomicInteger();
-        ((AbstractMessageChannel) copy.getBean("matchEventsIn", MessageChannel.class)).addInterceptor(new ChannelInterceptor() {
+        ((AbstractMessageChannel) copy.getBean(channel, MessageChannel.class)).addInterceptor(new ChannelInterceptor() {
             @Override
             public Message<?> preSend(Message<?> message, MessageChannel channel) {
                 count.incrementAndGet();
@@ -83,7 +89,9 @@ class MatchCopiesMqttTest {
 
     private static List<String> clientIdsOf(ConfigurableApplicationContext copy) {
         return List.of(
-                ReflectionTestUtils.invokeMethod(copy.getBean(MqttPahoMessageDrivenChannelAdapter.class), "getClientId"),
+                ReflectionTestUtils.invokeMethod(copy.getBean("matchEventsAdapter", MqttPahoMessageDrivenChannelAdapter.class), "getClientId"),
+                ReflectionTestUtils.invokeMethod(copy.getBean("hubPresenceAdapter", MqttPahoMessageDrivenChannelAdapter.class), "getClientId"),
+                ReflectionTestUtils.invokeMethod(copy.getBean("seatRepliesAdapter", MqttPahoMessageDrivenChannelAdapter.class), "getClientId"),
                 ReflectionTestUtils.invokeMethod(copy.getBean(MqttPahoMessageHandler.class), "getClientId"));
     }
 
@@ -118,6 +126,48 @@ class MatchCopiesMqttTest {
 
         assertThat(acked).isEqualTo(sent);
         assertThat(ackMessages.get()).isEqualTo(20);
+        assertThat(byA.get() + byB.get()).isEqualTo(20);
+        assertThat(byA.get()).isPositive();
+        assertThat(byB.get()).isPositive();
+    }
+
+    @Test
+    void everyCopyKnowsWhetherTheHubIsOnline() throws Exception {
+        String presence = "venues/" + venue + "/hub/presence";
+        hub.publish(presence, "{\"online\":true}".getBytes(StandardCharsets.UTF_8), 1, true);
+        try {
+            long deadline = System.currentTimeMillis() + 10_000;
+            while (!(onlineFor(copyA) && onlineFor(copyB)) && System.currentTimeMillis() < deadline) {
+                Thread.sleep(50);
+            }
+
+            assertThat(onlineFor(copyA)).isTrue();
+            assertThat(onlineFor(copyB)).isTrue();
+        } finally {
+            hub.publish(presence, new byte[0], 1, true);
+        }
+    }
+
+    private boolean onlineFor(ConfigurableApplicationContext copy) {
+        return copy.getBean(HubPresenceStore.class).isOnline(new VenueId(venue));
+    }
+
+    @Test
+    void eachSeatReplyGoesToOneCopy() throws Exception {
+        AtomicInteger byA = countMessagesOf(copyA, "seatRepliesIn");
+        AtomicInteger byB = countMessagesOf(copyB, "seatRepliesIn");
+
+        for (int i = 0; i < 20; i++) {
+            hub.publish("venues/" + venue + "/hub/replies", """
+                    {"commandId":"%s","tableId":"%s","outcome":"ACCEPTED"}"""
+                    .formatted(UUID.randomUUID(), UUID.randomUUID()).getBytes(StandardCharsets.UTF_8), 1, false);
+        }
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (byA.get() + byB.get() < 20 && System.currentTimeMillis() < deadline) {
+            Thread.sleep(50);
+        }
+        Thread.sleep(1_000);
+
         assertThat(byA.get() + byB.get()).isEqualTo(20);
         assertThat(byA.get()).isPositive();
         assertThat(byB.get()).isPositive();
