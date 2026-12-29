@@ -28,3 +28,4 @@
 | [ADR023](ADR023.md) | Game rules and sensors in catalog, defined by the game administrator |
 | [ADR024](ADR024.md) | Who reads the statistics: players a venue leaderboard, the platform administrator everything |
 | [ADR025](ADR025.md) | Users and roles managed by the platform administrator, and a minute to retry a refresh |
+| [ADR026](ADR026.md) | Players join a match from the table QR, with seat commands from the cloud to the hub |

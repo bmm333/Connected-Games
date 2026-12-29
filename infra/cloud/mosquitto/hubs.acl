@@ -1,2 +1,5 @@
 pattern write venues/%u/tables/+/matches/+/events
 pattern read venues/%u/hub/ack
+pattern read venues/%u/tables/+/commands
+pattern write venues/%u/hub/replies
+pattern write venues/%u/hub/presence

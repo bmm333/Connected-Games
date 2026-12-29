@@ -47,7 +47,7 @@ send() {
 
 started() {
   jq -cn --arg game "$FOOSBALL" --arg red "$1" --arg redName "${NAME[$1]}" --arg blue "$2" --arg blueName "${NAME[$2]}" \
-    '{gameTypeId: $game, mode: "TEAM", pointsToWin: 10, sides: [
+    '{gameTypeId: $game, mode: "INDIVIDUAL", pointsToWin: 10, sides: [
        {side: "RED", participantId: $red, displayName: $redName},
        {side: "BLUE", participantId: $blue, displayName: $blueName}]}'
 }
@@ -122,9 +122,8 @@ call() {
     -H 'Content-Type: application/json' ${key:+-H "Idempotency-Key: $key"} ${body:+-d "$body"}
 }
 
-squad() {
-  jq -cn --arg name "$1" --arg a "$2" --arg an "${NAME[$2]}" --arg b "$3" --arg bn "${NAME[$3]}" \
-    '{displayName: $name, members: [{playerId: $a, displayName: $an}, {playerId: $b, displayName: $bn}]}'
+player() {
+  jq -cn --arg a "$1" --arg an "${NAME[$1]}" '{displayName: $an, members: [{playerId: $a, displayName: $an}]}'
 }
 
 tournament() {
@@ -137,7 +136,7 @@ tournament() {
 register() {
   local id=$1 key=$2
   shift 2
-  call POST "/tournaments/$id/registrations" "$(squad "$@")" "$key" > /dev/null
+  call POST "/tournaments/$id/registrations" "$(player "$1")" "$key" > /dev/null
 }
 
 results() {
@@ -153,26 +152,26 @@ results() {
 
 cup=$(tournament "$(K 1 0)" "Coppa di Natale" '{"type":"SINGLE_ELIMINATION"}')
 call POST "/tournaments/$cup/publish" > /dev/null
-register "$cup" "$(K 1 1)" "I Leoni" "$(P 1)" "$(P 11)"
-register "$cup" "$(K 1 2)" "Le Volpi" "$(P 2)" "$(P 12)"
-register "$cup" "$(K 1 3)" "Gli Squali" "$(P 13)" "$(P 14)"
-register "$cup" "$(K 1 4)" "I Falchi" "$(P 15)" "$(P 16)"
+register "$cup" "$(K 1 1)" "$(P 1)"
+register "$cup" "$(K 1 2)" "$(P 2)"
+register "$cup" "$(K 1 3)" "$(P 13)"
+register "$cup" "$(K 1 4)" "$(P 15)"
 call POST "/tournaments/$cup/start" > /dev/null
 results "$cup" 10
 echo "tournament Coppa di Natale: $(call GET "/tournaments/$cup" | jq -r .status)"
 
 league=$(tournament "$(K 2 0)" "Campionato d'inverno" '{"type":"ROUND_ROBIN"}')
 call POST "/tournaments/$league/publish" > /dev/null
-register "$league" "$(K 2 1)" "I Leoni" "$(P 1)" "$(P 11)"
-register "$league" "$(K 2 2)" "Le Volpi" "$(P 2)" "$(P 12)"
-register "$league" "$(K 2 3)" "Gli Squali" "$(P 13)" "$(P 14)"
-register "$league" "$(K 2 4)" "I Falchi" "$(P 15)" "$(P 16)"
+register "$league" "$(K 2 1)" "$(P 1)"
+register "$league" "$(K 2 2)" "$(P 2)"
+register "$league" "$(K 2 3)" "$(P 13)"
+register "$league" "$(K 2 4)" "$(P 15)"
 call POST "/tournaments/$league/start" > /dev/null
 results "$league" 3
 echo "tournament Campionato d'inverno: $(call GET "/tournaments/$league" | jq -r .status)"
 
 open=$(tournament "$(K 3 0)" "Torneo di Capodanno" '{"type":"SINGLE_ELIMINATION"}')
 call POST "/tournaments/$open/publish" > /dev/null
-register "$open" "$(K 3 1)" "I Leoni" "$(P 1)" "$(P 11)"
-register "$open" "$(K 3 2)" "Le Volpi" "$(P 2)" "$(P 12)"
+register "$open" "$(K 3 1)" "$(P 1)"
+register "$open" "$(K 3 2)" "$(P 2)"
 echo "tournament Torneo di Capodanno: $(call GET "/tournaments/$open" | jq -r .status)"

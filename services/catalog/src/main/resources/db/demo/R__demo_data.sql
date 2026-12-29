@@ -18,7 +18,7 @@ WITH new_organizations AS (
     RETURNING id
 ), new_game_types AS (
     INSERT INTO game_type (id, name, mode, participants_per_side, points_to_win)
-    SELECT 'c0000000-0000-4000-8000-000000000001'::uuid, 'Calciobalilla', 'TEAM', 2, 10
+    SELECT 'c0000000-0000-4000-8000-000000000001'::uuid, 'Calciobalilla', 'INDIVIDUAL', 1, 10
     WHERE EXISTS (SELECT 1 FROM new_organizations)
     ON CONFLICT DO NOTHING
     RETURNING id

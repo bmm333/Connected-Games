@@ -2,7 +2,9 @@ openapi: 3.1.0
 info:
   title: Connected Games - Match API
   version: 0.1.0
-  description: Match status, event history and live score. Read-only.
+  description: >-
+    Match status, event history and live score, read by anybody; and the seats of the next match of a table,
+    taken by a player who scans the QR (ADR026), which need the token of the player.
   license:
     name: MIT
     identifier: MIT
@@ -13,6 +15,8 @@ security: []
 tags:
   - name: Matches
     description: Match status and event history
+  - name: Seats
+    description: The seats of the next match of a table, for the players who scan the QR
 
 paths:
   /tables/{tableId}/current-match:
@@ -64,6 +68,113 @@ paths:
               schema:
                 $ref: '#/components/schemas/Match'
 
+  /tables/{tableId}/seats:
+    post:
+      tags: [Seats]
+      operationId: takeSeat
+      summary: A player takes a side of the next match of a table
+      description: >-
+        The player is the one of the token, a GUEST or a USER: its playerId becomes the participant of the side,
+        never a value of the body. The match service sends a JoinSide command to the hub of the venue, which
+        checks the code of the QR and answers; the request is then followed with GET /seat-requests/{requestId}.
+        503 when the hub is offline. The console starts the match, with the seats taken (ADR026).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TableId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SeatRequestBody'
+      responses:
+        '202':
+          description: Sent to the hub, which has not answered yet
+          headers:
+            Location:
+              description: Where to follow the request
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeatRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/HubOffline'
+
+  /tables/{tableId}/seats/mine:
+    delete:
+      tags: [Seats]
+      operationId: leaveSeat
+      summary: A player frees its seat of the next match of a table
+      description: The player of the token; the match service sends a LeaveSide command to the hub of the venue.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TableId'
+        - name: venueId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Sent to the hub
+          headers:
+            Location:
+              description: Where to follow the request
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeatRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/HubOffline'
+
+  /seat-requests/{requestId}:
+    get:
+      tags: [Seats]
+      operationId: getSeatRequest
+      summary: What the hub did with a seat request
+      description: Only the player that made the request reads it; for anybody else it does not exist.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeatRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /matches/{matchId}:
     get:
       tags: [Matches]
@@ -101,7 +212,20 @@ paths:
           $ref: '#/components/responses/NotFound'
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   parameters:
+    TableId:
+      name: tableId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     MatchId:
       name: matchId
       in: path
@@ -117,6 +241,36 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    BadRequest:
+      description: The request is not valid
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Token missing or invalid
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The token is not of a player (a display has no player)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: Rate limit exceeded
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    HubOffline:
+      description: The hub of the venue is offline, so nobody can take a seat now; the match can still be played
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
 
   schemas:
     Side:
@@ -125,6 +279,53 @@ components:
     MatchStatus:
       type: string
       enum: [WAITING, IN_PROGRESS, COMPLETED, CANCELLED]
+
+    SeatRequestBody:
+      type: object
+      required: [venueId, side, joinCode, displayName]
+      additionalProperties: false
+      properties:
+        venueId:
+          type: string
+          format: uuid
+          description: The venue of the table, from the QR lookup of catalog; the hub of that venue checks the code
+        side:
+          $ref: '#/components/schemas/Side'
+        joinCode:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The code in the QR shown by the kiosk or the console, which changes every minute
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 40
+
+    SeatRequestStatus:
+      type: string
+      enum: [PENDING, ACCEPTED, REFUSED]
+
+    SeatRequest:
+      type: object
+      required: [id, tableId, kind, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tableId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [JOIN, LEAVE]
+        side:
+          $ref: '#/components/schemas/Side'
+        status:
+          $ref: '#/components/schemas/SeatRequestStatus'
+        reason:
+          type: string
+          enum: [BAD_CODE, SIDE_TAKEN, ALREADY_SEATED, NOT_SEATED, UNKNOWN_TABLE, NO_ANSWER]
+          description: Present when the status is REFUSED; NO_ANSWER when the hub did not answer in time
     GameMode:
       type: string
       enum: [INDIVIDUAL, TEAM]
