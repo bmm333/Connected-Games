@@ -46,6 +46,11 @@
         },
         "payload": {
           "$ref": "match-started.schema.json#/allOf/1/properties/payload"
+        },
+        "source": {
+          "not": {
+            "const": "APP"
+          }
         }
       }
     },
@@ -68,6 +73,11 @@
             }
           },
           "additionalProperties": false
+        },
+        "source": {
+          "not": {
+            "const": "APP"
+          }
         }
       }
     },
@@ -90,6 +100,11 @@
             }
           },
           "additionalProperties": false
+        },
+        "source": {
+          "not": {
+            "const": "APP"
+          }
         }
       }
     },
@@ -102,6 +117,11 @@
           "type": "object",
           "additionalProperties": false,
           "description": "From the console on the venue broker: frees both seats of the next match"
+        },
+        "source": {
+          "not": {
+            "const": "APP"
+          }
         }
       }
     },
@@ -145,6 +165,9 @@
           },
           "additionalProperties": false,
           "description": "From the match service on the cloud broker: the player takes a seat of the next match"
+        },
+        "source": {
+          "const": "APP"
         }
       }
     },
@@ -167,6 +190,9 @@
           },
           "additionalProperties": false,
           "description": "From the match service on the cloud broker: the player frees its seat"
+        },
+        "source": {
+          "const": "APP"
         }
       }
     }
