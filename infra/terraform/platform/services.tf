@@ -72,6 +72,9 @@ locals {
     }
   }
 }
+data "aws_ssm_parameter" "image_tag" {
+  name = "/connected-games/image-tag"
+}
 data "aws_ecr_repository" "app" {
   for_each = local.apps
   name     = "connected-games/${each.key}"
@@ -87,7 +90,7 @@ resource "aws_ecs_task_definition" "app" {
 
   container_definitions = jsonencode([{
     name      = each.key
-    image     = "${data.aws_ecr_repository.app[each.key].repository_url}:${var.image_tag}"
+    image     = "${data.aws_ecr_repository.app[each.key].repository_url}:${data.aws_ssm_parameter.image_tag.insecure_value}"
     cpu       = 256
     memory    = 512
     essential = true

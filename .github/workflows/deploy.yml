@@ -1,0 +1,133 @@
+name: Deploy to AWS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-central-1
+  SERVICES: identity catalog match tournament stats gateway
+
+jobs:
+  images:
+    name: Image of ${{ matrix.service }}
+    runs-on: ubuntu-24.04-arm
+    environment: aws
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        service: [identity, catalog, match, tournament, stats, gateway]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Sign in to AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Sign in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push
+        env:
+          SERVICE: ${{ matrix.service }}
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          tag="${GITHUB_SHA::7}"
+          if aws ecr describe-images --repository-name "connected-games/$SERVICE" --image-ids imageTag="$tag" > /dev/null 2>&1; then
+            echo "connected-games/$SERVICE:$tag is already in ECR"
+            exit 0
+          fi
+          image="$REGISTRY/connected-games/$SERVICE:$tag"
+          docker build --build-arg SERVICE="$SERVICE" -t "$image" services
+          docker push "$image"
+
+  player:
+    name: Player site
+    runs-on: ubuntu-latest
+    environment: aws
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        env:
+          VITE_USE_MOCKS: "false"
+          VITE_API_BASE_URL: ${{ vars.API_URL }}
+        run: npm run build:player
+
+      - name: Sign in to AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Upload
+        env:
+          BUCKET: ${{ vars.PLAYER_BUCKET }}
+        run: |
+          aws s3 sync dist/player/assets "s3://$BUCKET/assets" --delete --cache-control "public, max-age=31536000, immutable"
+          aws s3 sync dist/player "s3://$BUCKET" --delete --exclude "assets/*" --exclude "_headers" --cache-control "public, max-age=0, must-revalidate"
+
+  rollout:
+    name: Services on ECS
+    needs: images
+    runs-on: ubuntu-latest
+    environment: aws
+    timeout-minutes: 20
+    steps:
+      - name: Sign in to AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Remember the version for the next apply
+        run: aws ssm put-parameter --name /connected-games/image-tag --value "${GITHUB_SHA::7}" --overwrite > /dev/null
+
+      - name: Roll the services
+        run: |
+          tag="${GITHUB_SHA::7}"
+          active=$(aws ecs describe-clusters --clusters connected-games --query 'length(clusters[?status==`ACTIVE`])')
+          if [ "$active" = 0 ]; then
+            echo "The platform is off: the next terraform apply starts from $tag"
+            exit 0
+          fi
+          for service in $SERVICES; do
+            aws ecs describe-task-definition --task-definition "connected-games-$service" --query taskDefinition \
+              | jq --arg tag "$tag" '.containerDefinitions[0].image |= sub(":[^:]+$"; ":" + $tag)
+                  | {family, taskRoleArn, executionRoleArn, networkMode, requiresCompatibilities, containerDefinitions}
+                  | del(.. | nulls)' > task.json
+            revision=$(aws ecs register-task-definition --cli-input-json file://task.json --query taskDefinition.taskDefinitionArn --output text)
+            aws ecs update-service --cluster connected-games --service "$service" --task-definition "$revision" --query service.serviceName --output text
+          done
+          aws ecs wait services-stable --cluster connected-games --services $SERVICES
