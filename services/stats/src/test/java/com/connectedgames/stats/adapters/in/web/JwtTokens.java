@@ -41,6 +41,12 @@ final class JwtTokens {
         return token("USER", UUID.randomUUID().toString(), List.of(Map.of("role", "PLATFORM_ADMIN")), playerId, null);
     }
 
+    static JwtRequestPostProcessor adminAndManager(String organization) {
+        return token("USER", UUID.randomUUID().toString(), List.of(Map.of("role", "PLATFORM_ADMIN"),
+                Map.of("role", "VENUE_MANAGER", "venueId", UUID.randomUUID().toString(), "organizationId", organization)),
+                null, null);
+    }
+
     static JwtRequestPostProcessor guest(String playerId) {
         return token("GUEST", playerId, List.of(Map.of("role", "PLAYER")), null, null);
     }

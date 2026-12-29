@@ -26,3 +26,4 @@
 | [ADR021](ADR021.md) | Only foosball: the model stays generic, the demo has one game |
 | [ADR022](ADR022.md) | Catalog writes by role, read from the `roles` claim of the token |
 | [ADR023](ADR023.md) | Game rules and sensors in catalog, defined by the game administrator |
+| [ADR024](ADR024.md) | Who reads the statistics: players a venue leaderboard, the platform administrator everything |

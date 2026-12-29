@@ -15,6 +15,9 @@ public sealed interface Viewer {
         }
     }
 
+    record OfPlatform() implements Viewer {
+    }
+
     record OfPlayer(String playerId) implements Viewer {
         public OfPlayer {
             Objects.requireNonNull(playerId, "playerId");

@@ -28,6 +28,7 @@ class StatsQueryServicesTest {
     private static final TenantId ACME = new TenantId("acme");
     private static final Viewer MANAGER = new Viewer.OfTenants(Set.of(ACME));
     private static final Viewer PLAYER = new Viewer.OfPlayer("player-1");
+    private static final Viewer PLATFORM = new Viewer.OfPlatform();
 
     private final StubStatsQueries queries = new StubStatsQueries();
     private final StatsFilter filter = StatsFilter.none();
@@ -48,10 +49,37 @@ class StatsQueryServicesTest {
     }
 
     @Test
-    void aPlayerCannotReadTheLeaderboard() {
+    void aPlayerReadsTheLeaderboardOfOneVenueOfAnyOrganization() {
+        StatsFilter ofOneVenue = new StatsFilter(new VenueId(UUID.randomUUID()), null, null, null);
+
+        new GetLeaderboardService(queries).leaderboard(PLAYER, ofOneVenue, 20);
+
+        assertThat(queries.lastScope).isEqualTo(new TenantScope.All());
+        assertThat(queries.lastFilter).isEqualTo(ofOneVenue);
+    }
+
+    @Test
+    void aPlayerCannotReadTheLeaderboardOfAVenueWhereItNeverPlayed() {
+        queries.playedAtVenue = false;
+        StatsFilter ofOneVenue = new StatsFilter(new VenueId(UUID.randomUUID()), null, null, null);
+
+        assertThatThrownBy(() -> new GetLeaderboardService(queries).leaderboard(PLAYER, ofOneVenue, 20))
+                .isInstanceOf(NotAllowedException.class);
+        assertThat(queries.calls).containsExactly("playedAtVenue");
+    }
+
+    @Test
+    void aPlayerCannotReadTheLeaderboardOfEveryVenue() {
         assertThatThrownBy(() -> new GetLeaderboardService(queries).leaderboard(PLAYER, filter, 20))
                 .isInstanceOf(NotAllowedException.class);
         assertThat(queries.calls).isEmpty();
+    }
+
+    @Test
+    void thePlatformReadsTheLeaderboardOfEveryOrganization() {
+        new GetLeaderboardService(queries).leaderboard(PLATFORM, filter, 20);
+
+        assertThat(queries.lastScope).isEqualTo(new TenantScope.All());
     }
 
     @Test
@@ -161,6 +189,20 @@ class StatsQueryServicesTest {
 
         assertThat(result).isPresent();
         assertThat(queries.lastTenants).containsExactly(ACME);
+    }
+
+    @Test
+    void thePlatformReadsTheSummaryOfAnyVenue() {
+        VenueId venue = new VenueId(UUID.randomUUID());
+
+        assertThat(new GetVenueSummaryService(queries).venueSummary(PLATFORM, venue, filter)).isPresent();
+        assertThat(queries.lastScope).isEqualTo(new TenantScope.All());
+    }
+
+    @Test
+    void thePlatformReadsTheSummaryOfAnyParticipant() {
+        assertThat(new GetParticipantSummaryService(queries).summary(PLATFORM, "team-1", filter)).isPresent();
+        assertThat(queries.lastViewer).isEqualTo(PLATFORM);
     }
 
     @Test

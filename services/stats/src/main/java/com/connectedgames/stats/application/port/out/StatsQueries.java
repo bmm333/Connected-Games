@@ -2,11 +2,10 @@ package com.connectedgames.stats.application.port.out;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
+import com.connectedgames.stats.application.TenantScope;
 import com.connectedgames.stats.application.Viewer;
 import com.connectedgames.stats.domain.MatchId;
-import com.connectedgames.stats.domain.TenantId;
 import com.connectedgames.stats.domain.VenueId;
 import com.connectedgames.stats.domain.result.MatchResult;
 import com.connectedgames.stats.domain.stats.LeaderboardEntry;
@@ -17,7 +16,7 @@ import com.connectedgames.stats.domain.stats.StatsFilter;
 import com.connectedgames.stats.domain.stats.VenueSummary;
 
 public interface StatsQueries {
-    List<LeaderboardEntry> leaderboard(Set<TenantId> tenants, StatsFilter filter, int limit);
+    List<LeaderboardEntry> leaderboard(TenantScope scope, StatsFilter filter, int limit);
 
     boolean participantKnown(Viewer viewer, String participantId);
 
@@ -27,7 +26,9 @@ public interface StatsQueries {
 
     Optional<MatchResult> matchResult(Viewer viewer, MatchId matchId);
 
-    boolean venueKnown(Set<TenantId> tenants, VenueId venueId);
+    boolean venueKnown(TenantScope scope, VenueId venueId);
 
-    VenueSummary venueSummary(Set<TenantId> tenants, VenueId venueId, StatsFilter filter);
+    boolean playedAtVenue(String participantId, VenueId venueId);
+
+    VenueSummary venueSummary(TenantScope scope, VenueId venueId, StatsFilter filter);
 }

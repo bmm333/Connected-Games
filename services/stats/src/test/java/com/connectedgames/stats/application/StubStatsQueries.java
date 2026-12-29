@@ -22,6 +22,7 @@ import com.connectedgames.stats.domain.stats.VenueSummary;
 class StubStatsQueries implements StatsQueries {
 
     final List<String> calls = new ArrayList<>();
+    TenantScope lastScope;
     Set<TenantId> lastTenants;
     Viewer lastViewer;
     StatsFilter lastFilter;
@@ -34,12 +35,13 @@ class StubStatsQueries implements StatsQueries {
     List<ParticipantMatch> participantMatches = List.of();
     Optional<MatchResult> matchResult = Optional.empty();
     boolean venueKnown = true;
+    boolean playedAtVenue = true;
     VenueSummary venueSummary;
 
     @Override
-    public List<LeaderboardEntry> leaderboard(Set<TenantId> tenants, StatsFilter filter, int limit) {
+    public List<LeaderboardEntry> leaderboard(TenantScope scope, StatsFilter filter, int limit) {
         calls.add("leaderboard");
-        lastTenants = tenants;
+        remember(scope);
         lastFilter = filter;
         lastLimit = limit;
         return leaderboard;
@@ -79,17 +81,28 @@ class StubStatsQueries implements StatsQueries {
     }
 
     @Override
-    public boolean venueKnown(Set<TenantId> tenants, VenueId venueId) {
+    public boolean venueKnown(TenantScope scope, VenueId venueId) {
         calls.add("venueKnown");
-        lastTenants = tenants;
+        remember(scope);
         return venueKnown;
     }
 
     @Override
-    public VenueSummary venueSummary(Set<TenantId> tenants, VenueId venueId, StatsFilter filter) {
+    public boolean playedAtVenue(String participantId, VenueId venueId) {
+        calls.add("playedAtVenue");
+        return playedAtVenue;
+    }
+
+    @Override
+    public VenueSummary venueSummary(TenantScope scope, VenueId venueId, StatsFilter filter) {
         calls.add("venueSummary");
-        lastTenants = tenants;
+        remember(scope);
         lastFilter = filter;
         return venueSummary != null ? venueSummary : new VenueSummary(venueId, 0, 0, 0, null, List.of());
+    }
+
+    private void remember(TenantScope scope) {
+        lastScope = scope;
+        lastTenants = scope instanceof TenantScope.Of of ? of.tenants() : null;
     }
 }

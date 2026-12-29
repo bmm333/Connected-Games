@@ -17,6 +17,12 @@ class ViewerTest {
     }
 
     @Test
+    void aScopeOfTenantsNeedsAtLeastOne() {
+        assertThatThrownBy(() -> new TenantScope.Of(Set.of())).isInstanceOf(IllegalArgumentException.class);
+        assertThat(new TenantScope.Of(Set.of(new TenantId("acme"))).tenants()).hasSize(1);
+    }
+
+    @Test
     void aPlayerViewerNeedsAnId() {
         assertThatThrownBy(() -> new Viewer.OfPlayer(" ")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new Viewer.OfPlayer(null)).isInstanceOf(NullPointerException.class);

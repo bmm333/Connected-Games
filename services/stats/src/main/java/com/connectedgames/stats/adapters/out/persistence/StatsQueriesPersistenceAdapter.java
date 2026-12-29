@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
+import com.connectedgames.stats.application.TenantScope;
 import com.connectedgames.stats.application.Viewer;
 import com.connectedgames.stats.application.port.out.StatsQueries;
 import com.connectedgames.stats.domain.EndReason;
@@ -67,9 +68,8 @@ class StatsQueriesPersistenceAdapter implements StatsQueries{
     }
 
     @Override
-    public List<LeaderboardEntry> leaderboard(Set<TenantId> tenants, StatsFilter filter, int limit) {
+    public List<LeaderboardEntry> leaderboard(TenantScope scope, StatsFilter filter, int limit) {
         Map<String, Object> params = new HashMap<>();
-        params.put("tenants", tenantValues(tenants));
         params.put("limit", limit);
         String sql = """
                 SELECT RANK() OVER (ORDER BY wins DESC, points_for - points_against DESC) AS ranking,
@@ -79,8 +79,8 @@ class StatsQueriesPersistenceAdapter implements StatsQueries{
                            (ARRAY_AGG(s.display_name ORDER BY m.ended_at DESC)
                                 FILTER (WHERE s.display_name IS NOT NULL))[1] AS display_name,
                 """ + TOTALS + PARTICIPANT_SIDES + """
-                    WHERE s.participant_id IS NOT NULL AND m.tenant_id IN (:tenants)
-                """ + filterSql(filter, params) + """
+                    WHERE s.participant_id IS NOT NULL
+                """ + tenantSql(scope, params) + filterSql(filter, params) + """
                     GROUP BY s.participant_id
                 ) totals
                 ORDER BY ranking, participant_id
@@ -179,6 +179,7 @@ class StatsQueriesPersistenceAdapter implements StatsQueries{
                 params.put("viewerTenants", tenantValues(t.tenants()));
                 yield "m.tenant_id IN (:viewerTenants)";
             }
+            case Viewer.OfPlatform _ -> "TRUE";
             case Viewer.OfPlayer p -> {
                 params.put("viewerPlayer", p.playerId());
                 yield "EXISTS (SELECT 1 FROM match_side_result v WHERE v.match_id = m.match_id "
@@ -213,17 +214,26 @@ class StatsQueriesPersistenceAdapter implements StatsQueries{
                 instant(rs, "started_at"), instant(rs, "ended_at"), sides, points);
     }
     @Override
-    public boolean venueKnown(Set<TenantId> tenants, VenueId venueId) {
+    public boolean venueKnown(TenantScope scope, VenueId venueId) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("venueId", venueId.value());
         return Boolean.TRUE.equals(jdbc.sql("SELECT EXISTS (SELECT 1 FROM match_result m "
-                        + "WHERE m.tenant_id IN (:tenants) AND m.venue_id = :venueId)")
-                .param("tenants", tenantValues(tenants)).param("venueId", venueId.value())
+                        + "WHERE m.venue_id = :venueId" + tenantSql(scope, params) + ")")
+                .params(params).query(Boolean.class).single());
+    }
+
+    @Override
+    public boolean playedAtVenue(String participantId, VenueId venueId) {
+        return Boolean.TRUE.equals(jdbc.sql("SELECT EXISTS (SELECT 1 FROM match_side_result s "
+                        + "JOIN match_result m ON m.match_id = s.match_id "
+                        + "WHERE s.participant_id = :participantId AND m.venue_id = :venueId)")
+                .param("participantId", participantId).param("venueId", venueId.value())
                 .query(Boolean.class).single());
     }
 
     @Override
-    public VenueSummary venueSummary(Set<TenantId> tenants, VenueId venueId, StatsFilter filter) {
+    public VenueSummary venueSummary(TenantScope scope, VenueId venueId, StatsFilter filter) {
         Map<String, Object> params = new HashMap<>();
-        params.put("tenants", tenantValues(tenants));
         params.put("venueId", venueId.value());
         StatsFilter withoutVenue = new StatsFilter(null, filter.gameTypeId(), filter.from(), filter.to());
         String sql = """
@@ -233,8 +243,8 @@ class StatsQueriesPersistenceAdapter implements StatsQueries{
                        SUM(EXTRACT(EPOCH FROM (m.ended_at - m.started_at))) AS duration_seconds,
                        MAX(m.ended_at) AS last_match_at
                 FROM match_result m
-                WHERE m.tenant_id IN (:tenants) AND m.venue_id = :venueId
-                """ + filterSql(withoutVenue, params) + """
+                WHERE m.venue_id = :venueId
+                """ + tenantSql(scope, params) + filterSql(withoutVenue, params) + """
                 GROUP BY m.game_type_id
                 ORDER BY matches DESC, m.game_type_id
                 """;
@@ -279,12 +289,23 @@ class StatsQueriesPersistenceAdapter implements StatsQueries{
         return tenants.stream().map(TenantId::value).toList();
     }
 
+    private static String tenantSql(TenantScope scope, Map<String, Object> params) {
+        return switch (scope) {
+            case TenantScope.All _ -> " ";
+            case TenantScope.Of of -> {
+                params.put("tenants", tenantValues(of.tenants()));
+                yield " AND m.tenant_id IN (:tenants) ";
+            }
+        };
+    }
+
     private static String viewerSql(Viewer viewer, Map<String, Object> params) {
         return switch (viewer) {
             case Viewer.OfTenants t -> {
                 params.put("viewerTenants", tenantValues(t.tenants()));
                 yield " AND m.tenant_id IN (:viewerTenants)";
             }
+            case Viewer.OfPlatform _ -> "";
             case Viewer.OfPlayer p -> {
                 params.put("viewerPlayer", p.playerId());
                 yield " AND s.participant_id = :viewerPlayer";
