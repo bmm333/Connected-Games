@@ -8,6 +8,7 @@ locals {
       environment = {
         SPRING_DATASOURCE_URL   = local.database_url
         SPRING_FLYWAY_LOCATIONS = local.with_demo
+        CATALOG_URL             = "http://catalog:8102/api/catalog"
       }
       secrets = {
         IDENTITY_DB_PASSWORD        = aws_ssm_parameter.db_password["identity"].arn

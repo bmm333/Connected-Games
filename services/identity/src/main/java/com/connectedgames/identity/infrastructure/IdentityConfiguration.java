@@ -1,5 +1,7 @@
 package com.connectedgames.identity.infrastructure;
 
+import com.connectedgames.identity.adapters.out.catalog.CatalogVenues;
+import com.connectedgames.identity.application.BrowseUsersService;
 import com.connectedgames.identity.application.CreateGuestSessionService;
 import com.connectedgames.identity.application.CreatePairingCodeService;
 import com.connectedgames.identity.application.GetCurrentUserService;
@@ -8,7 +10,9 @@ import com.connectedgames.identity.application.LogoutService;
 import com.connectedgames.identity.application.PairDeviceService;
 import com.connectedgames.identity.application.RefreshSessionService;
 import com.connectedgames.identity.application.RegisterService;
+import com.connectedgames.identity.application.ReplaceRolesService;
 import com.connectedgames.identity.application.SessionTokens;
+import com.connectedgames.identity.application.port.in.BrowseUsersUseCase;
 import com.connectedgames.identity.application.port.in.CreateGuestSessionUseCase;
 import com.connectedgames.identity.application.port.in.CreatePairingCodeUseCase;
 import com.connectedgames.identity.application.port.in.GetCurrentUserUseCase;
@@ -17,6 +21,7 @@ import com.connectedgames.identity.application.port.in.LogoutUseCase;
 import com.connectedgames.identity.application.port.in.PairDeviceUseCase;
 import com.connectedgames.identity.application.port.in.RefreshSessionUseCase;
 import com.connectedgames.identity.application.port.in.RegisterUseCase;
+import com.connectedgames.identity.application.port.in.ReplaceRolesUseCase;
 import com.connectedgames.identity.application.port.out.AccessTokenIssuer;
 import com.connectedgames.identity.application.port.out.DeviceRepository;
 import com.connectedgames.identity.application.port.out.GuestRepository;
@@ -27,11 +32,16 @@ import com.connectedgames.identity.application.port.out.RefreshTokenGenerator;
 import com.connectedgames.identity.application.port.out.RefreshTokenRepository;
 import com.connectedgames.identity.application.port.out.SessionRepository;
 import com.connectedgames.identity.application.port.out.UserRepository;
+import com.connectedgames.identity.application.port.out.VenueDirectory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
+import java.time.Duration;
 
 /**
  * Creates the use cases. The application layer has no Spring, so this is the only place where
@@ -39,6 +49,8 @@ import java.time.Clock;
  */
 @Configuration
 class IdentityConfiguration {
+
+    private static final Duration CATALOG_TIMEOUT = Duration.ofSeconds(2);
 
     @Bean
     Clock clock() {
@@ -67,8 +79,8 @@ class IdentityConfiguration {
 
     /**
      * No transaction around the refresh: when a used token comes back the session is revoked and
-     * then the call fails with 401, and a rollback would undo that revocation. Two refreshes at the
-     * same moment are stopped by the conditional update of the refresh token adapter.
+     * then the call fails with 401, and a rollback would undo that revocation. A token used again within
+     * a minute, or at the same moment, is a retry and gets new tokens (ADR025).
      */
     @Bean
     RefreshSessionUseCase refreshSession(RefreshTokenRepository refreshTokens, RefreshTokenGenerator tokenGenerator,
@@ -94,6 +106,25 @@ class IdentityConfiguration {
     @Bean
     GetCurrentUserUseCase getCurrentUser(UserRepository users) {
         return new GetCurrentUserService(users);
+    }
+
+    @Bean
+    BrowseUsersUseCase browseUsers(UserRepository users) {
+        return new BrowseUsersService(users);
+    }
+
+    @Bean
+    VenueDirectory venueDirectory(@Value("${identity.catalog.url}") String catalogUrl) {
+        SimpleClientHttpRequestFactory requests = new SimpleClientHttpRequestFactory();
+        requests.setConnectTimeout(CATALOG_TIMEOUT);
+        requests.setReadTimeout(CATALOG_TIMEOUT);
+        return new CatalogVenues(RestClient.builder().baseUrl(catalogUrl).requestFactory(requests).build());
+    }
+
+    @Bean
+    ReplaceRolesUseCase replaceRoles(UserRepository users, VenueDirectory venues, TransactionTemplate transaction) {
+        ReplaceRolesService service = new ReplaceRolesService(users, venues);
+        return (requester, userId, roles) -> transaction.execute(status -> service.replaceRoles(requester, userId, roles));
     }
 
     @Bean

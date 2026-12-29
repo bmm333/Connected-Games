@@ -4,7 +4,11 @@ import com.connectedgames.identity.application.EmailAlreadyRegisteredException;
 import com.connectedgames.identity.application.InvalidCredentialsException;
 import com.connectedgames.identity.application.InvalidPairingCodeException;
 import com.connectedgames.identity.application.InvalidRefreshTokenException;
+import com.connectedgames.identity.application.NotPlatformAdminException;
 import com.connectedgames.identity.application.NotVenueManagerException;
+import com.connectedgames.identity.application.OwnAdminRoleException;
+import com.connectedgames.identity.application.UserNotFoundException;
+import com.connectedgames.identity.application.port.out.CatalogUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -23,9 +27,21 @@ class IdentityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, e.getMessage());
     }
 
-    @ExceptionHandler(EmailAlreadyRegisteredException.class)
-    ProblemDetail conflict(EmailAlreadyRegisteredException e) {
+    @ExceptionHandler({EmailAlreadyRegisteredException.class, OwnAdminRoleException.class})
+    ProblemDetail conflict(RuntimeException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    @ExceptionHandler(UserNotFoundException.class)
+    ProblemDetail userNotFound(UserNotFoundException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
+    @ExceptionHandler(CatalogUnavailableException.class)
+    ProblemDetail catalogUnavailable(CatalogUnavailableException e) {
+        log.warn("Catalog does not answer", e);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "The catalog does not answer, try again later");
     }
 
     @ExceptionHandler(InvalidPairingCodeException.class)
@@ -33,8 +49,8 @@ class IdentityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
-    @ExceptionHandler(NotVenueManagerException.class)
-    ProblemDetail forbidden(NotVenueManagerException e) {
+    @ExceptionHandler({NotVenueManagerException.class, NotPlatformAdminException.class})
+    ProblemDetail forbidden(RuntimeException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
     }
 

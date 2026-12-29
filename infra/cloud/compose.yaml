@@ -61,6 +61,7 @@ services:
       <<: *database
       IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?}
       IDENTITY_JWT_PRIVATE_KEY: ${IDENTITY_JWT_PRIVATE_KEY:?}
+      CATALOG_URL: http://catalog:8102/api/catalog
 
   catalog:
     <<: *java

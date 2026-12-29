@@ -27,3 +27,4 @@
 | [ADR022](ADR022.md) | Catalog writes by role, read from the `roles` claim of the token |
 | [ADR023](ADR023.md) | Game rules and sensors in catalog, defined by the game administrator |
 | [ADR024](ADR024.md) | Who reads the statistics: players a venue leaderboard, the platform administrator everything |
+| [ADR025](ADR025.md) | Users and roles managed by the platform administrator, and a minute to retry a refresh |

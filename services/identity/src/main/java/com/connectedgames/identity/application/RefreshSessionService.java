@@ -1,6 +1,7 @@
 package com.connectedgames.identity.application;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 
 import com.connectedgames.identity.application.port.in.ActiveSession;
@@ -25,6 +26,8 @@ import com.connectedgames.identity.domain.user.UserId;
 
 public final class RefreshSessionService implements RefreshSessionUseCase
 {
+    public static final Duration RETRY_WINDOW = Duration.ofSeconds(60);
+
     private final RefreshTokenRepository refreshTokens;
     private final RefreshTokenGenerator tokenGenerator;
     private final SessionRepository sessions;
@@ -58,27 +61,59 @@ public final class RefreshSessionService implements RefreshSessionUseCase
         Session session=sessions.findById(token.sessionId())
                 .orElseThrow(() -> new IllegalStateException("Refresh token references a missing session"));
 
-        // a used token sent again means someone has a copy: end the session for whoever holds it
+        // a used token sent again means someone has a copy: end the session for whoever holds it,
+        // unless it is the first retry within the window, which takes the place of a lost answer
         if(token.isUsed())
         {
-            sessions.save(session.revoked(now));
-            throw new InvalidRefreshTokenException();
+            if(!token.canBeRetried(RETRY_WINDOW, now) || !session.isActive(now)
+                    || !refreshTokens.claimRetry(token.tokenHash(), now))
+            {
+                sessions.save(session.revoked(now));
+                throw new InvalidRefreshTokenException();
+            }
+            if(token.replacedBy()!=null)
+            {
+                refreshTokens.invalidate(token.replacedBy(), now);
+            }
+            return renewed(token, session, now);
         }
         if(!session.isActive(now))
         {
             throw new InvalidRefreshTokenException();
         }
+        if(!markUsed(token, now) && !refreshTokens.claimRetry(token.tokenHash(), now))
+        {
+            sessions.save(session.revoked(now));
+            throw new InvalidRefreshTokenException();
+        }
+        return renewed(token, session, now);
+    }
 
-        refreshTokens.save(token.used(now));
+    private ActiveSession renewed(RefreshToken token, Session session, Instant now)
+    {
         Session refreshed=session.refreshed(now);
         sessions.save(refreshed);
-
-        return switch(refreshed.kind())
+        ActiveSession renewed=switch(refreshed.kind())
         {
             case GUEST -> guestSession(refreshed,now);
             case USER -> userSession(refreshed,now);
             case DEVICE -> deviceSession(refreshed,now);
         };
+        refreshTokens.recordSuccessor(token.tokenHash(), tokenGenerator.hash(renewed.session().refreshToken()));
+        return renewed;
+    }
+
+    private boolean markUsed(RefreshToken token, Instant now)
+    {
+        try
+        {
+            refreshTokens.save(token.used(now));
+            return true;
+        }
+        catch(InvalidRefreshTokenException usedAtTheSameMoment)
+        {
+            return false;
+        }
     }
 
     private GuestSession guestSession(Session session,Instant now)

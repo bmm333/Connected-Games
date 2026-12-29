@@ -11,6 +11,16 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.datasource.DataSourceUtils;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
+
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.List;
 
 import java.util.UUID;
 
@@ -27,6 +37,8 @@ class DemoDataTest {
     private static final UUID GRUPPO_BELVEDERE = UUID.fromString("a0000000-0000-4000-8000-000000000001");
 
     @Autowired UserPersistenceAdapter users;
+    @Autowired TestEntityManager em;
+    @Autowired DataSource dataSource;
 
     @Test
     void theManagerOfBarBelvedereIsAlsoAPlayer() {
@@ -34,6 +46,30 @@ class DemoDataTest {
 
         assertThat(manager.roles()).containsExactly(RoleAssignment.of(Role.PLAYER),
                 RoleAssignment.venueManager(BAR_BELVEDERE, GRUPPO_BELVEDERE));
+    }
+
+    @Test
+    void aRoleTheAdminRemovedDoesNotComeBackWhenTheScriptRunsAgain() throws SQLException {
+        User manager = users.findByEmail(new Email("gestore@belvedere.example")).orElseThrow();
+        users.save(manager.withRoles(List.of(RoleAssignment.of(Role.PLAYER))));
+        em.flush();
+        em.clear();
+
+        Connection connection = DataSourceUtils.getConnection(dataSource);
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("SET search_path TO identity");
+        }
+        ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/demo/R__demo_data.sql"));
+        em.clear();
+
+        assertThat(users.findByEmail(new Email("gestore@belvedere.example")).orElseThrow().roles())
+                .containsExactly(RoleAssignment.of(Role.PLAYER));
+    }
+
+    @Test
+    void thereIsAGameAdmin() {
+        assertThat(users.findByEmail(new Email("giochi@connectedgames.example")).orElseThrow().roles())
+                .containsExactly(RoleAssignment.of(Role.GAME_ADMIN));
     }
 
     @Test

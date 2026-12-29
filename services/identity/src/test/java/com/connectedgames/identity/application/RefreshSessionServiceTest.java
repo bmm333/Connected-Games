@@ -151,6 +151,75 @@ class RefreshSessionServiceTest {
     }
 
     @Test
+    void aTokenSentAgainWithinAMinuteIsARetryThatTakesThePlaceOfTheLostAnswer() {
+        String first = loginAsMario();
+        String lost = service.refreshSession(first).session().refreshToken();
+        clock.advance(RefreshSessionService.RETRY_WINDOW);
+
+        ActiveSession retried = service.refreshSession(first);
+        String third = retried.session().refreshToken();
+
+        assertThat(third).isNotIn(first, lost);
+        assertThat(savedSession(retried).revokedAt()).isNull();
+        assertThat(service.refreshSession(third).session().refreshToken()).isNotNull();
+    }
+
+    @Test
+    void theTokenOfTheLostAnswerNoLongerWorksAndShowsACopy() {
+        String first = loginAsMario();
+        String second = service.refreshSession(first).session().refreshToken();
+        ActiveSession byACopy = service.refreshSession(first);
+        clock.advance(Duration.ofMinutes(15));
+
+        assertThatThrownBy(() -> service.refreshSession(second)).isInstanceOf(InvalidRefreshTokenException.class);
+
+        assertThat(savedSession(byACopy).revokedAt()).isNotNull();
+        assertThatThrownBy(() -> service.refreshSession(byACopy.session().refreshToken()))
+                .isInstanceOf(InvalidRefreshTokenException.class);
+    }
+
+    @Test
+    void aTokenIsRetriedOnlyOnce() {
+        String first = loginAsMario();
+        service.refreshSession(first);
+        ActiveSession retried = service.refreshSession(first);
+
+        assertThatThrownBy(() -> service.refreshSession(first)).isInstanceOf(InvalidRefreshTokenException.class);
+        assertThat(savedSession(retried).revokedAt()).isNotNull();
+    }
+
+    @Test
+    void twoRefreshesAtTheSameMomentAreARetry() {
+        String first = loginAsMario();
+        refreshTokens.useBehindTheService("hash:" + first, clock.instant());
+
+        ActiveSession second = service.refreshSession(first);
+
+        assertThat(savedSession(second).revokedAt()).isNull();
+        assertThat(refreshTokens.findByHash("hash:" + first).orElseThrow().retriedAt()).isEqualTo(clock.instant());
+    }
+
+    @Test
+    void aTokenSentAgainAfterTheMinuteRevokesTheSession() {
+        String first = loginAsMario();
+        service.refreshSession(first);
+        clock.advance(RefreshSessionService.RETRY_WINDOW.plusSeconds(1));
+
+        assertThatThrownBy(() -> service.refreshSession(first)).isInstanceOf(InvalidRefreshTokenException.class);
+    }
+
+    @Test
+    void aRetryDoesNotBringBackASessionThatEnded() {
+        UserSession logged = login.login(new Email("mario@example.com"), "secret123");
+        String first = logged.session().refreshToken();
+        service.refreshSession(first);
+        Session session = sessions.findById(logged.session().id()).orElseThrow();
+        sessions.save(session.revoked(clock.instant()));
+
+        assertThatThrownBy(() -> service.refreshSession(first)).isInstanceOf(InvalidRefreshTokenException.class);
+    }
+
+    @Test
     void rejectsTheTokenOfAnExpiredSession() {
         String token = guestSessions.createGuestSession(new Nickname("Bomber")).session().refreshToken();
         clock.advance(Duration.ofHours(12));

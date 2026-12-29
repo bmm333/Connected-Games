@@ -94,15 +94,19 @@ class IdentityApplicationTests {
     }
 
     @Test
-    void refreshRotatesTheTokenAndDetectsReuse() throws Exception {
+    void refreshRotatesTheTokenAndTakesASecondSendingOfTheLastMinuteAsARetry() throws Exception {
         String first = json.readTree(send("POST", "/sessions", MANAGER, null).body()).get("refreshToken").asString();
 
         HttpResponse<String> refreshed = refresh(first);
         assertThat(refreshed.statusCode()).isEqualTo(200);
         String second = json.readTree(refreshed.body()).get("refreshToken").asString();
 
+        HttpResponse<String> retried = refresh(first);
+        assertThat(retried.statusCode()).isEqualTo(200);
+        String third = json.readTree(retried.body()).get("refreshToken").asString();
+        assertThat(third).isNotEqualTo(second).isNotEqualTo(first);
         assertThat(refresh(first).statusCode()).isEqualTo(401);
-        assertThat(refresh(second).statusCode()).isEqualTo(401);
+        assertThat(refresh(third).statusCode()).isEqualTo(401);
     }
 
     @Test
