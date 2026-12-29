@@ -1,10 +1,16 @@
 #pragma once
 
+#include <cstdint>
+#include <cstdio>
+#include <map>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <variant>
 #include <vector>
 
+#include "cg/core/lobbies.hpp"
 #include "cg/core/match.hpp"
 #include "cg/core/ports.hpp"
 
@@ -72,7 +78,7 @@ struct FakeListener : MatchListener {
     void committed(const std::vector<Event>& events) override { batches.push_back(events); }
 };
 
-struct FakeOutbox : Outbox {
+struct FakeOutbox : Outbox, SeatStore {
     std::vector<std::vector<Event>> batches;
     bool broken = false;
     std::vector<std::vector<Event>> stored;
@@ -80,17 +86,34 @@ struct FakeOutbox : Outbox {
 
     std::set<std::string> causes;
     bool failNext = false;
+    std::map<TableId, Seats> seats;
 
     void append(const std::vector<Event>& events, const CommandId& cause) override {
+        remember(cause);
+        if (!events.empty()) {
+            batches.push_back(events);
+        }
+        for (const Event& event : events) {
+            if (std::holds_alternative<MatchStarted>(event.payload)) {
+                seats.erase(event.table.table);
+            }
+        }
+    }
+
+    void keep(const TableId& table, const Seats& kept, const CommandId& cause) override {
+        remember(cause);
+        seats[table] = kept;
+    }
+
+    std::map<TableId, Seats> seated() override { return seats; }
+
+    void remember(const CommandId& cause) {
         if (broken || failNext) {
             failNext = false;
             throw std::runtime_error("disk full");
         }
         if (!causes.insert(cause.value).second) {
             throw std::runtime_error("command stored twice");
-        }
-        if (!events.empty()) {
-            batches.push_back(events);
         }
     }
 
@@ -102,6 +125,31 @@ struct FakeOutbox : Outbox {
         }
         return stored;
     }
+};
+
+struct FakeRandom : Random {
+    std::uint64_t value = 0;
+
+    std::uint64_t next() override { return ++value; }
+};
+
+inline std::string codeOf(std::uint64_t high, std::uint64_t low) {
+    char text[33];
+    std::snprintf(text, sizeof text, "%016llx%016llx", static_cast<unsigned long long>(high),
+                  static_cast<unsigned long long>(low));
+    return text;
+}
+
+struct FakeLobbyScreen : LobbyScreen {
+    std::vector<std::pair<TableId, Lobby>> shown;
+
+    void show(const TableId& table, const Lobby& lobby) override { shown.emplace_back(table, lobby); }
+};
+
+struct FakeReplies : SeatReplies {
+    std::vector<SeatAnswer> answers;
+
+    void answer(const SeatAnswer& answer) override { answers.push_back(answer); }
 };
 
 }

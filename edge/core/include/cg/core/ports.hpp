@@ -1,9 +1,13 @@
 #pragma once
 
+#include <cstdint>
+#include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "cg/core/event.hpp"
+#include "cg/core/seat.hpp"
 
 namespace cg {
 
@@ -19,6 +23,12 @@ public:
     virtual std::string next() = 0;
 };
 
+class Random {
+public:
+    virtual ~Random() = default;
+    virtual std::uint64_t next() = 0;
+};
+
 class Outbox {
 public:
     virtual ~Outbox() = default;
@@ -27,6 +37,25 @@ public:
     virtual void append(const std::vector<Event>& events,const CommandId& cause) = 0;
     virtual bool handled(const CommandId& command)=0;
     virtual std::vector<std::vector<Event>> openMatches()=0;
+};
+
+class SeatStore {
+public:
+    virtual ~SeatStore() = default;
+    virtual void keep(const TableId& table, const Seats& seats, const CommandId& cause) = 0;
+    virtual std::map<TableId, Seats> seated() = 0;
+};
+
+struct SeatAnswer {
+    CommandId command;
+    TableId table;
+    std::optional<Refusal> refusal;
+};
+
+class SeatReplies {
+public:
+    virtual ~SeatReplies() = default;
+    virtual void answer(const SeatAnswer& answer) = 0;
 };
 
 //an event ready to leave, exactly as it was stored

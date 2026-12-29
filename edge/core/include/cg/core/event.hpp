@@ -14,7 +14,7 @@ namespace cg{
     enum class Side {Red,Blue};
     enum class GameMode {Individual,Team};
     enum class EndReason {ScoreReached,TimeExpired,Cancelled};
-    enum class Source {Camera,Ir,Button,Emulated};
+    enum class Source {Camera,Ir,Button,Emulated,App};
 
     struct TableRef{
         TenantId tenant;

@@ -132,7 +132,7 @@ struct MqttTest : ::testing::Test {
     hub::Bell bell;
 
     hub::MqttSettings settings() {
-        return {"127.0.0.1", broker.port, "hub-" + REF.venue.value, answerTopic(), std::nullopt, std::nullopt};
+        return {"127.0.0.1", broker.port, "hub-" + REF.venue.value, {answerTopic()}, std::nullopt, std::nullopt};
     }
 
     std::vector<Answer> receive(hub::MqttTransport& transport, std::chrono::milliseconds patience) {
@@ -313,12 +313,12 @@ TEST_F(MqttTest, TheBellRingsWhenSomethingArrives) {
 
 TEST_F(MqttTest, ARetainedMessageReachesWhoSubscribesLater) {
     broker.start();
-    hub::MqttTransport writer({"127.0.0.1", broker.port, "writer", "nothing", std::nullopt, std::nullopt}, bell);
+    hub::MqttTransport writer({"127.0.0.1", broker.port, "writer", {"nothing"}, std::nullopt, std::nullopt}, bell);
     ASSERT_TRUE(waitConnected(writer));
     ASSERT_TRUE(writer.retain("screens/one", "score"));
     std::this_thread::sleep_for(500ms);
 
-    hub::MqttTransport reader({"127.0.0.1", broker.port, "reader", "screens/+", std::nullopt, std::nullopt}, bell);
+    hub::MqttTransport reader({"127.0.0.1", broker.port, "reader", {"screens/+"}, std::nullopt, std::nullopt}, bell);
     std::vector<hub::Incoming> messages;
     const auto deadline = Steady::now() + 20s;
     while (messages.empty() && Steady::now() < deadline) {
@@ -510,7 +510,7 @@ struct TlsTest : ::testing::Test {
 
     bool connects(const std::string& host, const hub::TlsFiles& files, std::chrono::seconds patience) {
         hub::Bell bell;
-        hub::MqttTransport transport({host, broker.port, "hub", "venue/ack", files, std::nullopt}, bell);
+        hub::MqttTransport transport({host, broker.port, "hub", {"venue/ack"}, files, std::nullopt}, bell);
         const auto deadline = Steady::now() + patience;
         while (!transport.connected() && Steady::now() < deadline) {
             bell.wait(50ms);
@@ -536,7 +536,7 @@ TEST_F(TlsTest, TheNameInTheServerCertificateIsChecked) {
 }
 
 hub::MqttSettings alone(const std::string& host, int port) {
-    return {host, port, "hub", "venue/ack", std::nullopt, std::nullopt};
+    return {host, port, "hub", {"venue/ack"}, std::nullopt, std::nullopt};
 }
 
 TEST(Bell, SleepsUntilTheTimeIsUp) {

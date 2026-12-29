@@ -1,4 +1,6 @@
 add_library(edge_core
+    src/lobbies.cpp
+    src/lobby.cpp
     src/match.cpp
     src/match_service.cpp
     src/system.cpp

@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <regex>
 #include <set>
 #include <string>
@@ -68,6 +69,19 @@ TEST(SystemClockTest, TellsTheCurrentTime) {
     const auto after = std::chrono::system_clock::now();
     EXPECT_GE(now, before);
     EXPECT_LE(now, after);
+}
+
+TEST(SystemRandomTest, DrawsAllSixtyFourBits) {
+    SystemRandom random;
+    std::uint64_t seen = 0;
+    std::set<std::uint64_t> draws;
+    for (int i = 0; i < 64; ++i) {
+        const std::uint64_t draw = random.next();
+        seen |= draw;
+        draws.insert(draw);
+    }
+    EXPECT_EQ(seen, ~std::uint64_t{0});
+    EXPECT_EQ(draws.size(), 64u);
 }
 
 }

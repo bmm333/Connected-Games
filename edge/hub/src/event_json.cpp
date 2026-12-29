@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cstdio>
 #include <stdexcept>
+#include <utility>
 
 #include <nlohmann/json.hpp>
 
@@ -17,9 +18,10 @@ using nlohmann::json;
 constexpr std::array SIDES{"RED","BLUE"};
 constexpr std::array MODES{"INDIVIDUAL","TEAM"};
 constexpr std::array REASONS{"SCORE_REACHED", "TIME_EXPIRED", "CANCELLED"};
-constexpr std::array SOURCES{"CAMERA", "IR", "BUTTON", "EMULATED"};
+constexpr std::array SOURCES{"CAMERA", "IR", "BUTTON", "EMULATED", "APP"};
 constexpr std::array TYPES{"MatchStarted", "GoalScored", "MatchEnded"};
 constexpr std::array STATUSES{"IN_PROGRESS", "COMPLETED", "CANCELLED"};
+constexpr std::array REFUSALS{"BAD_CODE", "SIDE_TAKEN", "ALREADY_SEATED", "NOT_SEATED", "UNKNOWN_TABLE"};
 
 template <class Names,class E>
 std::string nameOf(const Names& names,E value){
@@ -60,6 +62,25 @@ Instant parseTime(const std::string& text){
 }
 std::string text(const json& object,const char* key){
     return object.at(key).get<std::string>();
+}
+
+std::size_t characters(const std::string& value) {
+    std::size_t count = 0;
+    for (const char byte : value) {
+        if ((static_cast<unsigned char>(byte) & 0xC0) != 0x80) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+std::string bounded(const json& object, const char* key, std::size_t longest) {
+    std::string value = text(object, key);
+    const std::size_t length = characters(value);
+    if (length < 1 || length > longest) {
+        throw std::invalid_argument(std::string(key) + " must have 1 to " + std::to_string(longest) + " characters");
+    }
+    return value;
 }
 
 std::optional<std::string> optionalText(const json& object,const char* key){
@@ -162,6 +183,34 @@ struct PayloadJson {
         return out;
     }
 };
+
+struct ActionJson {
+    std::pair<std::string, json> operator()(const StartMatch& start) const {
+        return {"StartMatch", PayloadJson{}(MatchStarted{start.game})};
+    }
+
+    std::pair<std::string, json> operator()(const ScoreGoal& goal) const {
+        return {"ScoreGoal", PayloadJson{}(GoalScored{goal.side})};
+    }
+
+    std::pair<std::string, json> operator()(const EndMatch& end) const {
+        return {"EndMatch", json{{"reason", nameOf(REASONS, end.reason)}}};
+    }
+
+    std::pair<std::string, json> operator()(const ClearSeats&) const { return {"ClearSeats", json::object()}; }
+
+    std::pair<std::string, json> operator()(const JoinSide& join) const {
+        return {"JoinSide", json{{"side", nameOf(SIDES, join.side)},
+                                 {"participantId", join.seat.participantId},
+                                 {"displayName", join.seat.displayName},
+                                 {"joinCode", join.joinCode}}};
+    }
+
+    std::pair<std::string, json> operator()(const LeaveSide& leave) const {
+        return {"LeaveSide", json{{"participantId", leave.participantId}}};
+    }
+};
+
 Payload payloadFrom(const std::string& type, const json& payload) {
     if (type == "MatchStarted") {
         return MatchStarted{gameFrom(payload)};
@@ -271,6 +320,14 @@ Command commandFromJson(const std::string& topic, const std::string& document) {
         command.action = ScoreGoal{valueOf<Side>(SIDES, text(payload, "side"))};
     } else if (type == "EndMatch") {
         command.action = EndMatch{valueOf<EndReason>(REASONS, text(payload, "reason"))};
+    } else if (type == "ClearSeats") {
+        command.action = ClearSeats{};
+    } else if (type == "JoinSide") {
+        command.action = JoinSide{valueOf<Side>(SIDES, text(payload, "side")),
+                                  Seat{bounded(payload, "participantId", 64), bounded(payload, "displayName", 40)},
+                                  bounded(payload, "joinCode", 64)};
+    } else if (type == "LeaveSide") {
+        command.action = LeaveSide{bounded(payload, "participantId", 64)};
     } else {
         throw std::invalid_argument("Unknown command: " + type);
     }
@@ -308,18 +365,12 @@ std::string statusTopicOf(const TableState& state) {
 }
 
 std::string toJson(const Command& command) {
-    json out{{"commandId", command.id.value}, {"source", nameOf(SOURCES, command.source)}};
-    if (const auto* start = std::get_if<StartMatch>(&command.action)) {
-        out["type"] = "StartMatch";
-        out["payload"] = PayloadJson{}(MatchStarted{start->game});
-    } else if (const auto* goal = std::get_if<ScoreGoal>(&command.action)) {
-        out["type"] = "ScoreGoal";
-        out["payload"] = PayloadJson{}(GoalScored{goal->side});
-    } else {
-        out["type"] = "EndMatch";
-        out["payload"] = json{{"reason", nameOf(REASONS, std::get<EndMatch>(command.action).reason)}};
-    }
-    return out.dump();
+    const auto [type, payload] = std::visit(ActionJson{}, command.action);
+    return json{{"commandId", command.id.value},
+                {"type", type},
+                {"source", nameOf(SOURCES, command.source)},
+                {"payload", payload}}
+        .dump();
 }
 
 std::string commandTopicOf(const VenueId& venue, const TableId& table) {
@@ -332,6 +383,50 @@ std::string presenceTopicOf(const VenueId& venue) {
 
 std::string presenceJson(bool online) {
     return json{{"online", online}}.dump();
+}
+
+std::string commandsTopicOf(const VenueId& venue) {
+    return "venues/" + venue.value + "/tables/+/commands";
+}
+
+std::string ackTopicOf(const VenueId& venue) {
+    return "venues/" + venue.value + "/hub/ack";
+}
+
+std::string toJson(const Lobby& lobby) {
+    json seats = json::array();
+    for (const auto& [side, seat] : lobby.seats()) {
+        seats.push_back(json{{"side", nameOf(SIDES, side)},
+                             {"participantId", seat.participantId},
+                             {"displayName", seat.displayName}});
+    }
+    return json{{"joinCode", lobby.code()}, {"seats", seats}}.dump();
+}
+
+std::string lobbyTopicOf(const VenueId& venue, const TableId& table) {
+    return "venues/" + venue.value + "/tables/" + table.value + "/lobby";
+}
+
+std::string toJson(const SeatAnswer& answer) {
+    json out{{"commandId", answer.command.value},
+             {"tableId", answer.table.value},
+             {"outcome", answer.refusal ? "REFUSED" : "ACCEPTED"}};
+    if (answer.refusal) {
+        out["reason"] = nameOf(REFUSALS, *answer.refusal);
+    }
+    return out.dump();
+}
+
+std::string repliesTopicOf(const VenueId& venue) {
+    return "venues/" + venue.value + "/hub/replies";
+}
+
+std::string sideName(Side side) {
+    return nameOf(SIDES, side);
+}
+
+Side sideNamed(const std::string& name) {
+    return valueOf<Side>(SIDES, name);
 }
 
 }

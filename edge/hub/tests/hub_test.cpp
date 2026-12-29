@@ -44,6 +44,15 @@ std::string goalCommand(int id, const std::string& side = "RED", const std::stri
     return command(uuid(id), "ScoreGoal", {{"side", side}}, source);
 }
 
+std::string joinCommand(int id, const std::string& side, const std::string& player, const std::string& code) {
+    return command(uuid(id), "JoinSide",
+                   {{"side", side}, {"participantId", player}, {"displayName", "Anna"}, {"joinCode", code}}, "APP");
+}
+
+std::string clearCommand(int id) {
+    return command(uuid(id), "ClearSeats", json::object(), "BUTTON");
+}
+
 int red(const json& status) {
     return status.is_null() ? -1 : status.at("sides").at(0).at("score").get<int>();
 }
@@ -58,6 +67,9 @@ struct HubTest : ::testing::Test {
     const std::string statuses = "venues/" + REF.venue.value + "/tables/+/status";
     const std::string status = "venues/" + REF.venue.value + "/tables/" + REF.table.value + "/status";
     const std::string events = "venues/" + REF.venue.value + "/tables/+/matches/+/events";
+    const std::string lobby = "venues/" + REF.venue.value + "/tables/" + REF.table.value + "/lobby";
+    const std::string replies = "venues/" + REF.venue.value + "/hub/replies";
+    const std::string presence = "venues/" + REF.venue.value + "/hub/presence";
 
     void SetUp() override {
         local.options = "-v " + configuration.path + ":/mosquitto/config:ro";
@@ -75,7 +87,8 @@ struct HubTest : ::testing::Test {
                                                         {"CG_LOCAL_PASSWORD", password},
                                                         {"CG_CLOUD_HOST", "127.0.0.1"},
                                                         {"CG_CLOUD_PORT", std::to_string(cloud.port)},
-                                                        {"CG_CLOUD_PLAINTEXT", "yes"}};
+                                                        {"CG_CLOUD_PLAINTEXT", "yes"},
+                                                        {"CG_TABLES", REF.table.value}};
         return hub::settingsFrom([&](const std::string& name) {
             const auto found = values.find(name);
             return found == values.end() ? std::string() : found->second;
@@ -436,6 +449,158 @@ TEST_F(HubTest, NobodyGetsInWithoutAPassword) {
 
     EXPECT_TRUE(console.connected());
     EXPECT_TRUE(kiosk.received().empty());
+}
+
+std::string codeOf(Device& screen) {
+    const json last = screen.last();
+    return last.is_object() ? last.at("joinCode").get<std::string>() : "";
+}
+
+TEST_F(HubTest, AJoinFromTheCloudSeatsThePlayerOfTheNextMatch) {
+    Device server(cloud.port, "server", events);
+    Device answers(cloud.port, "answers", replies);
+    Device alive(cloud.port, "alive", presence);
+    Device console(local.port, "console", "", "console");
+    Device kiosk(local.port, "kiosk", statuses, "kiosk");
+    Device qr(local.port, "qr", lobby, "kiosk");
+    hub::Hub app(settings());
+    ASSERT_TRUE(run(app, [&] { return says(alive, true, 0s) && !codeOf(qr).empty(); }));
+    const std::string code = codeOf(qr);
+
+    server.publish(commands, joinCommand(300, "RED", "player-1", code));
+
+    ASSERT_TRUE(run(app, [&] { return !answers.received().empty(); }));
+    EXPECT_EQ(answers.last(), (json{{"commandId", uuid(300)}, {"tableId", REF.table.value}, {"outcome", "ACCEPTED"}}));
+    ASSERT_TRUE(run(app, [&] { return !qr.last().at("seats").empty(); }));
+    EXPECT_EQ(qr.last().at("seats"),
+              json::array({json{{"side", "RED"}, {"participantId", "player-1"}, {"displayName", "Anna"}}}));
+    EXPECT_NE(codeOf(qr), code);
+    EXPECT_EQ(answers.received().back().payload.find(code), std::string::npos);
+
+    startMatch(app, console, kiosk);
+
+    ASSERT_TRUE(run(app, [&] { return !server.received().empty(); }));
+    const json started = json::parse(server.received().front().payload);
+    EXPECT_EQ(started.at("type"), "MatchStarted");
+    EXPECT_EQ(started.at("payload").at("sides").at(0),
+              (json{{"side", "RED"}, {"participantId", "player-1"}, {"displayName", "Anna"}}));
+    EXPECT_EQ(started.at("payload").at("sides").at(1), (json{{"side", "BLUE"}, {"displayName", "Blu"}}));
+    EXPECT_EQ(kiosk.last().at("sides").at(0).at("participantId"), "player-1");
+    ASSERT_TRUE(run(app, [&] { return qr.last().at("seats").empty(); }));
+    EXPECT_EQ(answers.received().size(), 1u);
+}
+
+TEST_F(HubTest, AJoinWithAnOldCodeOrForAnotherTableIsRefused) {
+    Device server(cloud.port, "server", "");
+    Device answers(cloud.port, "answers", replies);
+    Device alive(cloud.port, "alive", presence);
+    Device console(local.port, "console", "", "console");
+    Device qr(local.port, "qr", lobby, "kiosk");
+    hub::Hub app(settings());
+    ASSERT_TRUE(run(app, [&] { return says(alive, true, 0s) && !codeOf(qr).empty(); }));
+    const std::string photo = codeOf(qr);
+    console.publish(commands, clearCommand(301));
+    ASSERT_TRUE(run(app, [&] { return codeOf(qr) != photo; }));
+    const std::string second = codeOf(qr);
+    console.publish(commands, clearCommand(302));
+    ASSERT_TRUE(run(app, [&] { return codeOf(qr) != second; }));
+
+    server.publish(commands, joinCommand(303, "RED", "player-1", photo));
+    server.publish("venues/" + venue + "/tables/" + uuid(999) + "/commands",
+                   joinCommand(304, "RED", "player-1", codeOf(qr)));
+
+    ASSERT_TRUE(run(app, [&] { return answers.received().size() >= 2; }));
+    const auto received = answers.received();
+    EXPECT_EQ(json::parse(received[0].payload),
+              (json{{"commandId", uuid(303)},
+                    {"tableId", REF.table.value},
+                    {"outcome", "REFUSED"},
+                    {"reason", "BAD_CODE"}}));
+    EXPECT_EQ(json::parse(received[1].payload).at("reason"), "UNKNOWN_TABLE");
+    EXPECT_EQ(json::parse(received[1].payload).at("tableId"), uuid(999));
+    EXPECT_TRUE(qr.last().at("seats").empty());
+}
+
+TEST_F(HubTest, TheCloudCanNeitherPlayNorClearAndTheVenueCannotSeat) {
+    Device server(cloud.port, "server", "");
+    Device answers(cloud.port, "answers", replies);
+    Device alive(cloud.port, "alive", presence);
+    Device console(local.port, "console", "", "console");
+    Device kiosk(local.port, "kiosk", statuses, "kiosk");
+    Device qr(local.port, "qr", lobby, "kiosk");
+    hub::Hub app(settings());
+    ASSERT_TRUE(run(app, [&] { return says(alive, true, 0s) && !codeOf(qr).empty(); }));
+    const std::string code = codeOf(qr);
+
+    server.publish(commands, startCommand(5, uuid(310)));
+    server.publish(commands, clearCommand(311));
+    console.publish(commands, joinCommand(312, "RED", "player-1", code));
+    idle(app, 3s);
+
+    EXPECT_TRUE(kiosk.received().empty());
+    EXPECT_EQ(rows(), 0);
+    EXPECT_EQ(codeOf(qr), code);
+    EXPECT_TRUE(answers.received().empty());
+}
+
+TEST_F(HubTest, TheLobbyWaitsRetainedForTheScreensAndSurvivesARestart) {
+    Device server(cloud.port, "server", "");
+    Device alive(cloud.port, "alive", presence);
+    std::string code;
+    {
+        Device qr(local.port, "qr", lobby, "kiosk");
+        hub::Hub app(settings());
+        ASSERT_TRUE(run(app, [&] { return says(alive, true, 0s) && !codeOf(qr).empty(); }));
+        server.publish(commands, joinCommand(320, "BLUE", "player-1", codeOf(qr)));
+        ASSERT_TRUE(run(app, [&] { return !qr.last().at("seats").empty(); }));
+        code = codeOf(qr);
+
+        Device late(local.port, "late", lobby, "kiosk");
+        ASSERT_EQ(late.received().size(), 1u);
+        EXPECT_TRUE(late.received()[0].retained);
+        EXPECT_EQ(codeOf(late), code);
+    }
+
+    Device console(local.port, "console", lobby, "console");
+    hub::Hub again(settings());
+
+    ASSERT_TRUE(run(again, [&] { return codeOf(console) != code && !codeOf(console).empty(); }));
+    EXPECT_EQ(console.last().at("seats"),
+              json::array({json{{"side", "BLUE"}, {"participantId", "player-1"}, {"displayName", "Anna"}}}));
+    local.recreate();
+    std::this_thread::sleep_for(1s);
+    Device late(local.port, "late", lobby, "kiosk");
+    EXPECT_TRUE(run(again, [&] { return !codeOf(late).empty(); }));
+}
+
+TEST_F(HubTest, TheHubSaysOnTheCloudIfItIsAlive) {
+    Device service(cloud.port, "service", presence);
+    {
+        hub::Hub app(settings());
+        ASSERT_TRUE(run(app, [&] { return says(service, true, 0s); }));
+        Device latecomer(cloud.port, "latecomer", presence);
+        EXPECT_TRUE(says(latecomer, true));
+    }
+
+    EXPECT_TRUE(says(service, false));
+}
+
+TEST_F(HubTest, OnlyTheHubWritesTheLobbyAndASensorCannotReadIt) {
+    Device console(local.port, "console", "", "console");
+    Device sensor(local.port, "sensor", lobby, "sensor");
+    Device qr(local.port, "qr", lobby, "kiosk");
+    hub::Hub app(settings());
+    ASSERT_TRUE(run(app, [&] { return !codeOf(qr).empty(); }));
+    const std::string code = codeOf(qr);
+
+    console.publish(lobby, R"({"joinCode":"forged","seats":[]})", true);
+    qr.publish(lobby, R"({"joinCode":"forged","seats":[]})", true);
+    idle(app);
+
+    EXPECT_EQ(codeOf(qr), code);
+    EXPECT_TRUE(sensor.received().empty());
+    Device late(local.port, "late", lobby, "kiosk");
+    EXPECT_EQ(codeOf(late), code);
 }
 
 }

@@ -2,6 +2,7 @@
 #include <stdexcept>
 #include <string>
 #include <variant>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -87,8 +88,8 @@ TEST(SimulatorSettings, NeedsOnlyTheVenueAndTheTable) {
     EXPECT_EQ(settings.broker.host, "127.0.0.1");
     EXPECT_EQ(settings.broker.port, 1883);
     EXPECT_EQ(settings.broker.clientId, "sim-" + REF.table.value);
-    EXPECT_EQ(settings.broker.subscription,
-              "venues/" + REF.venue.value + "/tables/" + REF.table.value + "/status");
+    EXPECT_EQ(settings.broker.subscriptions,
+              std::vector<std::string>{"venues/" + REF.venue.value + "/tables/" + REF.table.value + "/status"});
 }
 
 TEST(SimulatorSettings, TakesTheBrokerAndTheGame) {

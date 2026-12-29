@@ -40,7 +40,7 @@ struct MqttSettings {
     std::string host;
     int port = 8883;
     std::string clientId;
-    std::string subscription;
+    std::vector<std::string> subscriptions;
     // Empty only for the broker of the development machine.
     std::optional<TlsFiles> tls;
     std::optional<Login> login;
@@ -75,7 +75,7 @@ private:
     void network(const std::string& host, int port);
     bool send(const std::string& topic, const std::string& payload, bool retained);
 
-    std::string subscription_;
+    std::vector<std::string> subscriptions_;
     std::optional<Presence> presence_;
     Bell& bell_;
     std::atomic<bool> connected_ = false;

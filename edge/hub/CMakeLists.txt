@@ -6,6 +6,7 @@ add_library(edge_hub
     src/config.cpp
     src/event_json.cpp
     src/hub.cpp
+    src/mqtt_replies.cpp
     src/mqtt_screen.cpp
     src/mqtt_transport.cpp
     src/sqlite_outbox.cpp)
