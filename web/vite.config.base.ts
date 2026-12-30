@@ -7,8 +7,9 @@ import path from 'node:path'
 import { loadEnv } from 'vite'
 
 const r = (...parts: string[]) => path.resolve(import.meta.dirname, 'src', ...parts)
+// The live stream (SSE) never goes in the cache: a stored copy would replay old events as live.
 export const isApiRequest = ({ url }: { url: URL }) =>
-  /^\/api\/(?:auth|catalog|games|identity|match|stats|tournament|tournaments)(?:\/|$)/i.test(url.pathname)
+  /^\/api\/(?!match\/tables\/[^/]+\/live\/?$)(?:auth|catalog|games|identity|match|stats|tournament|tournaments)(?:\/|$)/i.test(url.pathname)
 
 const MODULES = ['catalog', 'identity', 'match', 'stats', 'tournament'] as const
 const LAYERS  = ['domain', 'application', 'adapters', 'ui'] as const
