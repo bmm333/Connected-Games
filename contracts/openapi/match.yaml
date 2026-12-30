@@ -50,9 +50,11 @@ paths:
       description: |
         Public, like the current match. Server-sent events: the current Match is sent as soon as the
         stream opens, then again at every change. When a match ends the last event carries the final
-        score, and the next match at the table is sent as soon as it starts. The stream also opens
-        when the table has no match yet and stays silent until one starts: match does not know the
-        tables (catalog does), so it cannot tell an empty table from one that does not exist.
+        score, and the next match at the table is sent as soon as it starts. Every stream begins with
+        the comment line `:open`, so browsers and proxies see it open at once, and a `:keep-alive`
+        comment follows every 20 seconds. The stream also opens when the table has no match yet and
+        sends no event until one starts: match does not know the tables (catalog does), so it cannot
+        tell an empty table from one that does not exist.
       parameters:
         - name: tableId
           in: path

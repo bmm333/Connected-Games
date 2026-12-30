@@ -63,6 +63,7 @@ class TableStreams implements LiveScreens{
     SseEmitter subscribe(TableId tableId)
     {
         SseEmitter emitter=new SseEmitter(TIMEOUT_MS);
+        deliver(tableId, emitter, SseEmitter.event().comment("open"));
         emitters.compute(tableId,(id,list)-> {
             List<SseEmitter> updated=list==null ? new CopyOnWriteArrayList<>() : list;
             updated.add(emitter);
