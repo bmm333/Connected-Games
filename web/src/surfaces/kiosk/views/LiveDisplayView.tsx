@@ -10,6 +10,7 @@ import {
   type MatchSseClient,
   type MatchStreamStatus,
   type ObservedGoals,
+  type TableLobbyClient,
 } from '@domain/simulator'
 import { MatchEventFeed } from '@match/ui/MatchEventFeed'
 import { MatchScoreboard } from '@match/ui/MatchScoreboard'
@@ -22,12 +23,14 @@ const LAST_GOALS = 5
 
 export function LiveDisplayView({
   matches,
+  lobbies,
   catalog,
   venueId,
   playerUrl,
 }: {
   // Without the timeline the page shows only the goals scored while it is open.
   matches: MatchSseClient & Partial<Pick<MatchRestClient, 'getMatchTimeline'>>
+  lobbies?: TableLobbyClient
   // With these the page shows the QR code of the table; without them, only the score.
   catalog?: Pick<SimulatorCatalogRepository, 'listTables'>
   venueId?: string
@@ -176,7 +179,14 @@ export function LiveDisplayView({
           </section>
         )}
         {catalog && tableId && (
-          <TableQrCard catalog={catalog} venueId={tableVenueId} tableId={tableId} playerUrl={playerUrl} />
+          <TableQrCard
+            key={tableId}
+            catalog={catalog}
+            venueId={tableVenueId}
+            tableId={tableId}
+            playerUrl={playerUrl}
+            lobbies={lobbies}
+          />
         )}
       </aside>
     </main>

@@ -12,7 +12,7 @@ import {
 } from '@use-cases/catalog/ResolveTableByCode'
 import { createAuthDependencies } from '@surfaces/shared/auth-dependencies'
 import type { SimulatorCatalogRepository } from '@domain/catalog/CatalogRepository'
-import type { MatchRestClient, MatchSseClient } from '@domain/simulator'
+import type { MatchRestClient, MatchSseClient, SeatClient } from '@domain/simulator'
 import type { StatsRepository } from '@domain/stats/StatsRepository'
 
 export interface PlayerDependencies {
@@ -26,6 +26,7 @@ export interface PlayerDependencies {
     listGameTypes: SimulatorCatalogRepository['listGameTypes']
   }
   matches: MatchRestClient & MatchSseClient
+  seats: SeatClient
   stats: StatsRepository
 }
 
@@ -48,6 +49,7 @@ export function createPlayerDependencies(): PlayerDependencies {
       listGameTypes: () => communication.catalog.listGameTypes(),
     },
     matches: communication.matches,
+    seats: communication.seats,
     stats: communication.stats,
   }
 }

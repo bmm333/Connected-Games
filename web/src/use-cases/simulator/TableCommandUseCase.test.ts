@@ -11,13 +11,14 @@ const table = {
 } as unknown as SimulatorTable
 
 describe('createTableCommandUseCase', () => {
-  it('sends start, goal and cancel commands to the table, each with its own commandId', async () => {
+  it('sends start, goal, cancel and clear seats commands to the table, each with its own commandId', async () => {
     const publisher: TableCommandPublisher = { connect: vi.fn(), send: vi.fn(async () => undefined) }
     const commands = createTableCommandUseCase(publisher)
 
     const start = await commands.startMatch(table)
     const goal = await commands.scoreGoal(table, 'BLUE')
     const cancel = await commands.cancelMatch(table)
+    const clear = await commands.clearSeats(table)
 
     expect(start).toMatchObject({
       type: 'StartMatch',
@@ -31,7 +32,8 @@ describe('createTableCommandUseCase', () => {
     })
     expect(goal).toMatchObject({ type: 'ScoreGoal', payload: { side: 'BLUE' } })
     expect(cancel).toMatchObject({ type: 'EndMatch', payload: { reason: 'CANCELLED' } })
-    expect(new Set([start.commandId, goal.commandId, cancel.commandId]).size).toBe(3)
+    expect(clear).toEqual({ commandId: clear.commandId, type: 'ClearSeats', source: 'EMULATED', payload: {} })
+    expect(new Set([start.commandId, goal.commandId, cancel.commandId, clear.commandId]).size).toBe(4)
     expect(start.commandId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     expect(publisher.send).toHaveBeenCalledWith('venue-1', 'table-1', start)
   })

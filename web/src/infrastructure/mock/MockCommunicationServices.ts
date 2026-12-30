@@ -8,7 +8,7 @@ import type {
   TournamentRegistration,
   TournamentRepository,
 } from '@domain/tournament/TournamentRepository'
-import { createUuidV7 } from '@domain/simulator'
+import { createUuidV7, SeatHttpError } from '@domain/simulator'
 import type {
   Match,
   MatchCompleted,
@@ -18,6 +18,8 @@ import type {
   MatchTimelineEntry,
   MqttConnectionStatus,
   CommunicationServices,
+  SeatClient,
+  SeatRequest,
 } from '@domain/simulator'
 import { communicationRoutes } from '@shared/communication/config'
 
@@ -697,11 +699,48 @@ function createMockTournaments(): TournamentRepository {
   }
 }
 
+// The hub of the mock: one seat for this player, taken with the code DEMO; any other code is an old one.
+function createMockSeats(): SeatClient {
+  const answers = new Map<string, SeatRequest>()
+  const seated = new Set<string>()
+  const answerLater = (answer: Omit<SeatRequest, 'id'>): SeatRequest => {
+    const id = createUuidV7()
+    answers.set(id, { id, ...answer })
+    return { id, status: 'PENDING' }
+  }
+  return {
+    async takeSeat({ tableId, joinCode }) {
+      if (joinCode !== 'DEMO') return answerLater({ status: 'REFUSED', reason: 'BAD_CODE' })
+      if (seated.has(tableId)) return answerLater({ status: 'REFUSED', reason: 'ALREADY_SEATED' })
+      seated.add(tableId)
+      return answerLater({ status: 'ACCEPTED' })
+    },
+    async leaveSeat(tableId) {
+      return answerLater(seated.delete(tableId)
+        ? { status: 'ACCEPTED' }
+        : { status: 'REFUSED', reason: 'NOT_SEATED' })
+    },
+    async getSeatRequest(requestId) {
+      const answer = answers.get(requestId)
+      if (!answer) throw new SeatHttpError(404)
+      return answer
+    },
+  }
+}
+
 export function createMockCommunicationServices(): CommunicationServices {
   const matches = createMockMatchServices()
   return {
     catalog: createMockCatalog(),
     matches,
+    seats: createMockSeats(),
+    // The code that createMockSeats accepts. The surfaces do not share a hub here, so nobody is seated.
+    lobbies: {
+      subscribe(_tableId, onState) {
+        onState({ hubOnline: true, lobby: { joinCode: 'DEMO', seats: [] } })
+        return () => undefined
+      },
+    },
     matchDisplay: {
       subscribe(match, onMatch, onStatus) {
         return matches.subscribe(match.tableId, onMatch, onStatus)

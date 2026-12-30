@@ -1,6 +1,7 @@
 import { createUuidV7 } from '@domain/simulator'
 import { createCatalogRepository } from '@infrastructure/api/CatalogRepository'
 import { createMatchRestClient } from '@infrastructure/api/MatchRestClient'
+import { createSeatRestClient } from '@infrastructure/api/SeatRestClient'
 import { createStatsRepository } from '@infrastructure/api/StatsRepository'
 import { createTournamentRepository } from '@infrastructure/api/TournamentRepository'
 import { createMockCommunicationServices } from '@infrastructure/mock/MockCommunicationServices'
@@ -50,6 +51,8 @@ export function createCommunicationServices(
       ...createMatchRestClient(config.apiBaseUrl, publicFetch),
       ...createMatchSseClient(config.sseUrl ?? config.apiBaseUrl),
     },
+    // Without retries: a seat must be asked for once.
+    seats: createSeatRestClient(apiUrl(config.apiBaseUrl, communicationRoutes.match), authenticatedFetch),
     matchDisplay,
     stats: createStatsRepository(
       apiUrl(config.apiBaseUrl, communicationRoutes.stats),

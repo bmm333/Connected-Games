@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { tableCodeFromQr } from '@shared/communication/config'
+import { joinCodeFromQr, tableCodeFromQr } from '@shared/communication/config'
 import { Button, Card, Input, PageHeader } from '@ui'
 import { getPlayerDependencies } from '../composition-root'
 
@@ -30,12 +30,22 @@ export function TableScanView() {
     }
   }, [])
 
+  function openTable(text: string) {
+    const tableCode = tableCodeFromQr(text)
+    const joinCode = joinCodeFromQr(text)
+    if (!tableCode) return
+    void navigate(`/table/${encodeURIComponent(tableCode)}${joinCode ? `?join=${encodeURIComponent(joinCode)}` : ''}`)
+  }
+
   async function scanTable() {
     setError(undefined)
     cancelled.current = false
     setScanning(true)
     try {
-      setCode(tableCodeFromQr(await scanner.scan(videoRef.current ?? undefined)))
+      const text = await scanner.scan(videoRef.current ?? undefined)
+      // The join code lasts a minute: straight to the table.
+      if (joinCodeFromQr(text)) openTable(text)
+      else setCode(tableCodeFromQr(text))
     } catch {
       if (!cancelled.current) {
         setError('Non riesco a leggere il QR. Controlla il permesso della fotocamera o scrivi il codice.')
@@ -52,8 +62,7 @@ export function TableScanView() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const tableCode = tableCodeFromQr(code)
-    if (tableCode) navigate(`/table/${encodeURIComponent(tableCode)}`)
+    openTable(code)
   }
 
   return (

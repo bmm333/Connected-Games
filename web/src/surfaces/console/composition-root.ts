@@ -20,11 +20,12 @@ import { createMatchSimulatorUseCase } from '@use-cases/simulator/MatchSimulator
 import { createCommunicationServices } from '@infrastructure/communication/createCommunicationServices'
 import { createAuthenticatedFetch } from '@infrastructure/api/AuthenticatedFetch'
 import type { SimulatorCatalogRepository } from '@domain/catalog/CatalogRepository'
-import { createUuidV7, type MatchRestClient, type MatchSseClient } from '@domain/simulator'
+import { createUuidV7, type MatchRestClient, type MatchSseClient, type TableLobbyClient } from '@domain/simulator'
 import { createMqttClientService } from '@infrastructure/realtime/MqttClientService'
 import { createMqttTableCommandPublisher } from '@infrastructure/realtime/MqttTableCommandPublisher'
+import { createMqttTableLobbyClient } from '@infrastructure/realtime/MqttTableLobbyClient'
 import { createMqttTableStatusClient } from '@infrastructure/realtime/MqttTableStatusClient'
-import { buildVenueConfig, type VenueBrokerConfig } from '@shared/communication/config'
+import { buildVenueConfig, communicationConfig, type VenueBrokerConfig } from '@shared/communication/config'
 import {
   createTableCommandUseCase,
   type TableCommandUseCase,
@@ -56,6 +57,8 @@ export interface ConsoleDependencies {
     readonly venueId: string
     readonly commands: TableCommandUseCase
     readonly status: MatchSseClient
+    readonly lobbies: TableLobbyClient
+    readonly playerUrl?: string
   }
 }
 
@@ -63,7 +66,7 @@ function createVenueCommands(
   venue: VenueBrokerConfig | undefined,
 ): ConsoleDependencies['venueCommands'] {
   if (!venue) return undefined
-  // One connection as the console user: it writes the commands and reads the status
+  // One connection as the console user: it writes the commands and reads the status and the lobbies
   const mqtt = createMqttClientService()
   const connection = {
     url: venue.mqttUrl,
@@ -75,6 +78,8 @@ function createVenueCommands(
     venueId: venue.venueId,
     commands: createTableCommandUseCase(createMqttTableCommandPublisher(mqtt, connection)),
     status: createMqttTableStatusClient(mqtt, connection, venue.venueId),
+    lobbies: createMqttTableLobbyClient(mqtt, connection, venue.venueId),
+    playerUrl: communicationConfig.playerUrl,
   }
 }
 

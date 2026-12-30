@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apiUrl, communicationRoutes, identityApiUrl, playerTableUrl, readCommunicationConfig, tableCodeFromQr } from './config'
+import { apiUrl, communicationRoutes, identityApiUrl, joinCodeFromQr, playerTableUrl, readCommunicationConfig, tableCodeFromQr } from './config'
 
 describe('communication config', () => {
   it('defaults to mock mode in development and a relative API base', () => {
@@ -79,5 +79,16 @@ describe('tableCodeFromQr', () => {
     ['a code alone', ' belvedere-t1 ', 'belvedere-t1'],
   ])('reads %s', (_case, text, code) => {
     expect(tableCodeFromQr(text)).toBe(code)
+  })
+})
+
+describe('joinCodeFromQr', () => {
+  it.each([
+    ['the join code of the link', playerTableUrl('https://play.example.test', 'belvedere-t1', 'a+b'), 'a+b'],
+    ['nothing in a link without it', 'https://play.example.test/#/table/belvedere-t1', undefined],
+    ['nothing in an empty one', 'https://play.example.test/#/table/belvedere-t1?join=', undefined],
+    ['nothing in a code alone', 'belvedere-t1', undefined],
+  ])('reads %s', (_case, text, code) => {
+    expect(joinCodeFromQr(text)).toBe(code)
   })
 })

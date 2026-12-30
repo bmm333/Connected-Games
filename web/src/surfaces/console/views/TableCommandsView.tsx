@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type {
   Match,
-  MatchSseClient,
   MatchStreamStatus,
   SimulatorTable,
   TableCommand,
 } from '@domain/simulator'
-import type { TableCommandUseCase } from '@use-cases/simulator/TableCommandUseCase'
+import { TableQrCode } from '@surfaces/shared/TableQrCode'
+import { TableSeats } from '@surfaces/shared/TableSeats'
+import { useTableLobby } from '@surfaces/shared/useTableLobby'
 import { Badge, Card } from '@ui'
+import type { ConsoleDependencies } from '../composition-root'
 import { useConsoleDependencies } from '../dependencies'
 import { AdminSectionShell } from './AdminSectionShell'
 
@@ -43,8 +45,7 @@ export function TableCommandsView() {
             <TableCommandCard
               key={table.table.id}
               table={table}
-              commands={venueCommands.commands}
-              status={venueCommands.status}
+              venue={venueCommands}
             />
           ))}
         </div>
@@ -55,13 +56,12 @@ export function TableCommandsView() {
 
 function TableCommandCard({
   table,
-  commands,
-  status,
+  venue: { commands, status, lobbies, playerUrl },
 }: {
   table: SimulatorTable
-  commands: TableCommandUseCase
-  status: MatchSseClient
+  venue: NonNullable<ConsoleDependencies['venueCommands']>
 }) {
+  const { hubOnline, lobby } = useTableLobby(lobbies, table.table.id) ?? { hubOnline: false }
   const [match, setMatch] = useState<Match>()
   const [connection, setConnection] = useState<MatchStreamStatus>('connecting')
   const [sending, setSending] = useState(false)
@@ -116,6 +116,20 @@ function TableCommandCard({
           <button type="button" className="cg-button cg-button-primary text-sm" disabled={disabled} onClick={() => void send(() => commands.startMatch(table))}>Avvia partita</button>
         )}
       </div>
+      {lobby && (
+        <section className="flex flex-wrap items-center gap-4" aria-label="Prossima partita">
+          {playerUrl && (
+            <TableQrCode table={table.table} playerUrl={playerUrl} joinCode={lobby.joinCode} />
+          )}
+          <div className="min-w-0 space-y-3">
+            <TableSeats seats={lobby.seats} />
+            <button type="button" className="cg-button cg-button-secondary text-sm" disabled={disabled || lobby.seats.length === 0} onClick={() => void send(() => commands.clearSeats(table))}>Libera i posti</button>
+          </div>
+        </section>
+      )}
+      {connection === 'connected' && !hubOnline && (
+        <p role="status" className="text-sm text-[var(--cg-color-status-warning)]">L’hub del locale non risponde: i giocatori non possono prendere posto.</p>
+      )}
       {error && <p role="alert" className="text-xs text-[var(--cg-color-status-warning)]">{error}</p>}
     </Card>
   )

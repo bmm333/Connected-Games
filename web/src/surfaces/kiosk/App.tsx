@@ -16,6 +16,7 @@ export function App({ dependencies }: { dependencies: KioskDependencies }) {
           catalog={dependencies.catalog}
           venueId={dependencies.venueId}
           matches={dependencies.matches}
+          lobbies={dependencies.lobbies}
           matchEvents={dependencies.matchEvents}
           stats={dependencies.stats}
           tournaments={dependencies.tournaments}

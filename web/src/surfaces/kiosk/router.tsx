@@ -7,7 +7,7 @@ import { KioskQrPage } from './pages/QrPage/QrPage'
 import { LiveDisplayView } from './views/LiveDisplayView'
 import { StatisticsHistoryView } from './views/StatisticsHistoryView'
 import { AppShell } from '@ui'
-import type { MatchEventPublisher, MatchRestClient, MatchSseClient } from '@domain/simulator'
+import type { MatchEventPublisher, MatchRestClient, MatchSseClient, TableLobbyClient } from '@domain/simulator'
 import type { StatsRepository } from '@domain/stats/StatsRepository'
 import type { TournamentRepository } from '@domain/tournament/TournamentRepository'
 import type { KeyValueStoreUseCases } from '@use-cases/storage/CreateKeyValueStoreUseCases'
@@ -33,6 +33,7 @@ export function KioskRouter({
   catalog,
   venueId,
   matches,
+  lobbies,
   matchEvents,
   stats,
   tournaments,
@@ -42,6 +43,7 @@ export function KioskRouter({
   catalog: SimulatorCatalogRepository
   venueId?: string
   matches: MatchRestClient & MatchSseClient
+  lobbies?: TableLobbyClient
   matchEvents: MatchEventPublisher
   stats: StatsRepository
   tournaments: TournamentRepository
@@ -50,6 +52,7 @@ export function KioskRouter({
   const live = (
     <LiveDisplayView
       matches={matches}
+      lobbies={lobbies}
       catalog={catalog}
       venueId={venueId}
       playerUrl={communicationConfig.playerUrl}

@@ -11,6 +11,7 @@ export interface TableCommandUseCase {
   startMatch(table: SimulatorTable): Promise<TableCommand>
   scoreGoal(table: SimulatorTable, side: MatchSide): Promise<TableCommand>
   cancelMatch(table: SimulatorTable): Promise<TableCommand>
+  clearSeats(table: SimulatorTable): Promise<TableCommand>
 }
 
 // The console only asks: the hub owns the match, counts the score and ends it at pointsToWin.
@@ -24,8 +25,8 @@ export function createTableCommandUseCase(publisher: TableCommandPublisher): Tab
 
   return {
     connect: () => publisher.connect(),
-    // shortcut: anonymous match with the game type defaults; add participants and
-    // tournament match here when the operator must pick them in this view.
+    // shortcut: game type defaults, and the hub fills the sides with the seated players (ADR026);
+    // add the tournament match here when the operator must pick it in this view.
     startMatch: (table) => send(table, {
       commandId: createUuidV7(),
       type: 'StartMatch',
@@ -48,6 +49,12 @@ export function createTableCommandUseCase(publisher: TableCommandPublisher): Tab
       type: 'EndMatch',
       source: 'EMULATED',
       payload: { reason: 'CANCELLED' },
+    }),
+    clearSeats: (table) => send(table, {
+      commandId: createUuidV7(),
+      type: 'ClearSeats',
+      source: 'EMULATED',
+      payload: {},
     }),
   }
 }

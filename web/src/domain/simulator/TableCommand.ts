@@ -8,6 +8,7 @@ export type TableCommand =
     readonly type: 'EndMatch'
     readonly payload: { readonly reason: 'TIME_EXPIRED' | 'CANCELLED' }
   }
+  | TableCommandEnvelope & { readonly type: 'ClearSeats'; readonly payload: Readonly<Record<string, never>> }
 
 interface TableCommandEnvelope {
   // Chosen by the sender and kept on every retry: the hub applies a command once

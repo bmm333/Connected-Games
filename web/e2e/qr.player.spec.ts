@@ -50,8 +50,9 @@ test.describe('QR code of a table', () => {
     await page.goto(`${URLS.player}/scan-table`)
     await page.getByRole('button', { name: 'Scansiona QR del tavolo' }).click()
 
-    await expect(page.getByLabel('Codice tavolo')).toHaveValue(DEMO.tableCode)
-    await expect(page.getByLabel('Anteprima della fotocamera')).toBeHidden()
+    // That QR code has the join code: the table opens at once, with its seats.
+    await expect(page).toHaveURL(new RegExp(`#/table/${DEMO.tableCode}\\?join=DEMO$`))
+    await expect(page.getByRole('heading', { name: 'Prendi posto' })).toBeVisible()
   })
 
   test('a code of no table says so and leads back', async ({ page }) => {

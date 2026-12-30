@@ -21,7 +21,8 @@ vi.mock('../composition-root', () => ({
 }))
 
 function LocationProbe() {
-  return <span data-testid="location">{useLocation().pathname}</span>
+  const { pathname, search } = useLocation()
+  return <span data-testid="location">{pathname + search}</span>
 }
 
 describe('TableScanView', () => {
@@ -36,6 +37,15 @@ describe('TableScanView', () => {
     await user.click(await screen.findByRole('button', { name: 'Scansiona QR del tavolo' }))
 
     expect(await screen.findByDisplayValue('belvedere-t1')).toBeInTheDocument()
+  })
+
+  it('opens the table at once when the QR code has a join code, which soon expires', async () => {
+    mocks.scan.mockResolvedValue('https://play.example.test/#/table/belvedere-t1?join=abc')
+    const { user } = renderWithProviders(<MemoryRouter><TableScanView /><LocationProbe /></MemoryRouter>)
+
+    await user.click(await screen.findByRole('button', { name: 'Scansiona QR del tavolo' }))
+
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/table/belvedere-t1?join=abc'))
   })
 
   it('does not let the phone change the letters of a typed code', () => {

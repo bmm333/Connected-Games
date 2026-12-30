@@ -29,11 +29,15 @@ export const communicationRoutes = {
     `venues/${encodeURIComponent(venueId)}/tables/${encodeURIComponent(tableId)}/matches/${encodeURIComponent(matchId)}/events`,
   mqttHubAck: (venueId: string) =>
     `venues/${encodeURIComponent(venueId)}/hub/ack`,
+  mqttHubPresence: (venueId: string) =>
+    `venues/${encodeURIComponent(venueId)}/hub/presence`,
   mqttMatchCompleted: 'platform/matches/completed',
   mqttTableCommands: (venueId: string, tableId: string) =>
     `venues/${encodeURIComponent(venueId)}/tables/${encodeURIComponent(tableId)}/commands`,
   mqttTableStatus: (venueId: string, tableId: string) =>
     `venues/${encodeURIComponent(venueId)}/tables/${encodeURIComponent(tableId)}/status`,
+  mqttTableLobby: (venueId: string, tableId: string) =>
+    `venues/${encodeURIComponent(venueId)}/tables/${encodeURIComponent(tableId)}/lobby`,
 } as const
 
 function normalizeBaseUrl(value: string | undefined): string {
@@ -49,9 +53,13 @@ function parsePlayerUrl(value: string | undefined): string | undefined {
   return normalizeBaseUrl(value.replace(/#.*$/, ''))
 }
 
-/** The page of a table on the player surface, which uses a hash router: `<player>/#/table/<code>`. */
-export function playerTableUrl(playerUrl: string, tableCode: string): string {
-  return `${playerUrl}/#/table/${encodeURIComponent(tableCode)}`
+/**
+ * The page of a table on the player surface, which uses a hash router: `<player>/#/table/<code>`.
+ * With `?join=<joinCode>` the player can also take a seat (ADR026).
+ */
+export function playerTableUrl(playerUrl: string, tableCode: string, joinCode?: string): string {
+  const join = joinCode ? `?join=${encodeURIComponent(joinCode)}` : ''
+  return `${playerUrl}/#/table/${encodeURIComponent(tableCode)}${join}`
 }
 
 /** The table code in the text of a QR code: the link of `playerTableUrl`, or the code alone. */
@@ -63,6 +71,12 @@ export function tableCodeFromQr(text: string): string {
   } catch {
     return code
   }
+}
+
+/** The join code in the text of a QR code: the one of `playerTableUrl`. */
+export function joinCodeFromQr(text: string): string | undefined {
+  const query = /#\/table\/[^/?#\s]+\?([^#\s]+)/.exec(text)?.[1]
+  return new URLSearchParams(query).get('join') || undefined
 }
 
 function parseUseMocks(value: string | undefined, isProduction: boolean): boolean {

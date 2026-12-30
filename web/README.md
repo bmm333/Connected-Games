@@ -157,6 +157,8 @@ Le letture REST Catalog, Match e Stats hanno timeout e un retry limitato per
 errori di rete, HTTP 5xx e 429. Gli endpoint protetti usano il fetch autenticato
 della rispettiva sessione; in caso di 401 tentano il refresh con rotazione del
 refresh token e ritentano la richiesta.
+Le richieste di posto a un tavolo (ADR026) non hanno retry automatico: una seconda
+richiesta sarebbe rifiutata con `ALREADY_SEATED`.
 La risoluzione del codice QR Catalog resta pubblica come da contratto. Le sessioni
 vengono persistite; i dati Stats Player usano `user.playerId` o `guest.playerId`,
 mai l'ID della sessione. Il Player crea
