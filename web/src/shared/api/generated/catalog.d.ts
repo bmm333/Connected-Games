@@ -24,6 +24,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organizations that own the venues */
+        get: operations["listOrganizations"];
+        put?: never;
+        /**
+         * The platform administrator adds an organization
+         * @description Only a PLATFORM_ADMIN (ADR022). An organization is never deleted.
+         */
+        post: operations["createOrganization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/{organizationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * The platform administrator renames an organization
+         * @description Only a PLATFORM_ADMIN (ADR022).
+         */
+        patch: operations["renameOrganization"];
+        trace?: never;
+    };
     "/venues": {
         parameters: {
             query?: never;
@@ -34,7 +75,11 @@ export interface paths {
         /** Locals List */
         get: operations["listVenues"];
         put?: never;
-        post?: never;
+        /**
+         * The platform administrator adds a venue to an organization
+         * @description Only a PLATFORM_ADMIN (ADR022). The organization must exist (400 otherwise).
+         */
+        post: operations["createVenue"];
         delete?: never;
         options?: never;
         head?: never;
@@ -52,10 +97,18 @@ export interface paths {
         get: operations["getVenue"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * The platform administrator removes a venue with no tables
+         * @description Only a PLATFORM_ADMIN (ADR022). A venue that still has tables cannot be deleted (409).
+         */
+        delete: operations["deleteVenue"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * The platform administrator changes a venue
+         * @description Only a PLATFORM_ADMIN (ADR022). A venue never moves to another organization.
+         */
+        patch: operations["updateVenue"];
         trace?: never;
     };
     "/venues/{venueId}/tables": {
@@ -68,11 +121,39 @@ export interface paths {
         /** Table of a local with their status */
         get: operations["listTables"];
         put?: never;
-        post?: never;
+        /**
+         * A manager adds a table to its venue
+         * @description Only a VENUE_MANAGER of the venue (ADR022). The table starts FREE and catalog generates its QR code.
+         */
+        post: operations["createTable"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/tables/{tableId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * A manager removes a table
+         * @description Only a VENUE_MANAGER of the venue of the table (ADR022). A table in use (OCCUPIED in catalog, or with a match in progress in match) cannot be deleted; 503 when match does not answer.
+         */
+        delete: operations["deleteTable"];
+        options?: never;
+        head?: never;
+        /**
+         * A manager renames a table, changes its game or its status
+         * @description Only a VENUE_MANAGER of the venue of the table (ADR022). OCCUPIED is set only by the matches, and a table in use (OCCUPIED in catalog, or with a match in progress in match) cannot change game; 503 when match does not answer.
+         */
+        patch: operations["updateTable"];
         trace?: never;
     };
     "/game-types": {
@@ -85,6 +166,55 @@ export interface paths {
         /** Game types supported */
         get: operations["listGameTypes"];
         put?: never;
+        /**
+         * A game administrator adds a game type with its rules
+         * @description Only a GAME_ADMIN (ADR022). The rules are the mode, the participants per side and the points to win (ADR023).
+         */
+        post: operations["createGameType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/game-types/{gameTypeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * A game administrator removes a game type and its sensors
+         * @description Only a GAME_ADMIN (ADR022). A game type that a table uses cannot be deleted.
+         */
+        delete: operations["deleteGameType"];
+        options?: never;
+        head?: never;
+        /**
+         * A game administrator changes the name or the points to win of a game type
+         * @description Only a GAME_ADMIN (ADR022). The points to win apply from the next match. The mode and the participants per side never change: a different way of playing is a new game type (ADR023).
+         */
+        patch: operations["updateGameType"];
+        trace?: never;
+    };
+    "/game-types/{gameTypeId}/sensors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The sensors that a table of this game type has */
+        get: operations["listSensors"];
+        /**
+         * A game administrator sets the sensors of a game type
+         * @description Only a GAME_ADMIN (ADR022). The list replaces the previous one, in its order. The hub does not read it yet (ADR023).
+         */
+        put: operations["replaceSensors"];
         post?: never;
         delete?: never;
         options?: never;
@@ -100,8 +230,42 @@ export interface components {
         VenueType: "PUBLIC" | "PRIVATE";
         /** @enum {string} */
         TableStatus: "FREE" | "OCCUPIED" | "OFFLINE" | "MAINTENANCE";
+        /**
+         * @description The statuses a manager can set; OCCUPIED is set by the matches
+         * @enum {string}
+         */
+        ManagedTableStatus: "FREE" | "OFFLINE" | "MAINTENANCE";
         /** @enum {string} */
         GameMode: "INDIVIDUAL" | "TEAM";
+        /** @enum {string} */
+        SensorKind: "CAMERA" | "IR" | "EMULATED";
+        /** @enum {string} */
+        SensorSignal: "SCORE" | "START" | "END";
+        /** @enum {string} */
+        Side: "RED" | "BLUE";
+        Organization: {
+            /** Format: uuid */
+            id: string;
+            /** @example Gruppo Belvedere */
+            name: string;
+        };
+        NewOrganization: {
+            name: string;
+        };
+        NewVenue: {
+            /** Format: uuid */
+            organizationId: string;
+            name: string;
+            address: string;
+            city: string;
+            type: components["schemas"]["VenueType"];
+        };
+        VenueChanges: {
+            name?: string;
+            address?: string;
+            city?: string;
+            type?: components["schemas"]["VenueType"];
+        };
         VenueSummary: {
             /** Format: uuid */
             id: string;
@@ -138,6 +302,51 @@ export interface components {
             participantsPerSide: number;
             pointsToWin: number;
         };
+        NewTable: {
+            /**
+             * @description Unique among the tables of the venue, without leading or trailing spaces
+             * @example Calciobalilla verde - Tavolo 5
+             */
+            name: string;
+            /** Format: uuid */
+            gameTypeId: string;
+        };
+        TableChanges: {
+            /** @description Unique among the tables of the venue, without leading or trailing spaces */
+            name?: string;
+            /** Format: uuid */
+            gameTypeId?: string;
+            status?: components["schemas"]["ManagedTableStatus"];
+        };
+        NewGameType: {
+            /**
+             * @description Unique among the game types
+             * @example Calciobalilla
+             */
+            name: string;
+            mode: components["schemas"]["GameMode"];
+            /** @description 1 for INDIVIDUAL, at least 2 for TEAM */
+            participantsPerSide: number;
+            pointsToWin: number;
+        };
+        GameTypeChanges: {
+            name?: string;
+            pointsToWin?: number;
+        };
+        Sensor: {
+            /**
+             * @description Unique in the list of the game type, ignoring case
+             * @example Gol rosso
+             */
+            name: string;
+            kind: components["schemas"]["SensorKind"];
+            signal: components["schemas"]["SensorSignal"];
+            /** @description Only for SCORE, and required there; the side that gets the point, as in GoalScored */
+            side?: components["schemas"]["Side"];
+        };
+        SensorList: {
+            sensors: components["schemas"]["Sensor"][];
+        };
         TableLookup: {
             table: components["schemas"]["Table"];
             venue: components["schemas"]["VenueSummary"];
@@ -171,9 +380,48 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The request is not valid */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The caller does not have the role for this write */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The write clashes with the current catalog */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description A service that catalog needs for this write does not answer */
+        Unavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
+        OrganizationId: string;
         VenueId: string;
+        TableId: string;
+        GameTypeId: string;
     };
     requestBodies: never;
     headers: never;
@@ -204,6 +452,84 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listOrganizations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Organizations by name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Organization"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewOrganization"];
+            };
+        };
+        responses: {
+            /** @description Organization created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Organization"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    renameOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewOrganization"];
+            };
+        };
+        responses: {
+            /** @description Organization renamed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Organization"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listVenues: {
         parameters: {
             query?: {
@@ -227,6 +553,33 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    createVenue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewVenue"];
+            };
+        };
+        responses: {
+            /** @description Venue created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Venue"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getVenue: {
         parameters: {
             query?: never;
@@ -248,6 +601,60 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteVenue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venueId: components["parameters"]["VenueId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Venue deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateVenue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venueId: components["parameters"]["VenueId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenueChanges"];
+            };
+        };
+        responses: {
+            /** @description Venue changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Venue"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -275,6 +682,94 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    createTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venueId: components["parameters"]["VenueId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTable"];
+            };
+        };
+        responses: {
+            /** @description Table created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Table"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: components["parameters"]["TableId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Table deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    updateTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: components["parameters"]["TableId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableChanges"];
+            };
+        };
+        responses: {
+            /** @description Table changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Table"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     listGameTypes: {
         parameters: {
             query?: never;
@@ -294,6 +789,143 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    createGameType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewGameType"];
+            };
+        };
+        responses: {
+            /** @description Game type created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameType"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteGameType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameTypeId: components["parameters"]["GameTypeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Game type deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateGameType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameTypeId: components["parameters"]["GameTypeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameTypeChanges"];
+            };
+        };
+        responses: {
+            /** @description Game type changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameType"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listSensors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameTypeId: components["parameters"]["GameTypeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sensors in their order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sensor"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    replaceSensors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gameTypeId: components["parameters"]["GameTypeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SensorList"];
+            };
+        };
+        responses: {
+            /** @description The sensors now set */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sensor"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

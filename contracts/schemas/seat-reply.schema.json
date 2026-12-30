@@ -1,0 +1,57 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SeatReply",
+  "description": "Cloud broker: what the hub did with a JoinSide or LeaveSide command (ADR026). It never carries the join code.",
+  "type": "object",
+  "required": [
+    "commandId",
+    "tableId",
+    "outcome"
+  ],
+  "properties": {
+    "commandId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tableId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "outcome": {
+      "enum": [
+        "ACCEPTED",
+        "REFUSED"
+      ]
+    },
+    "reason": {
+      "enum": [
+        "BAD_CODE",
+        "SIDE_TAKEN",
+        "ALREADY_SEATED",
+        "NOT_SEATED",
+        "UNKNOWN_TABLE"
+      ],
+      "description": "Present when the outcome is REFUSED"
+    }
+  },
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "outcome": {
+        "const": "REFUSED"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "reason"
+    ]
+  },
+  "else": {
+    "not": {
+      "required": [
+        "reason"
+      ]
+    }
+  }
+}

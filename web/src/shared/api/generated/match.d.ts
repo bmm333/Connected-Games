@@ -48,6 +48,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tables/{tableId}/seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A player takes a side of the next match of a table
+         * @description The player is the one of the token, a GUEST or a USER: its playerId becomes the participant of the side, never a value of the body. The match service sends a JoinSide command to the hub of the venue, which checks the code of the QR and answers; the request is then followed with GET /seat-requests/{requestId}. 503 when the hub is offline. The console starts the match, with the seats taken (ADR026).
+         */
+        post: operations["takeSeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tables/{tableId}/seats/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * A player frees its seat of the next match of a table
+         * @description The player of the token; the match service sends a LeaveSide command to the hub of the venue.
+         */
+        delete: operations["leaveSeat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seat-requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the hub did with a seat request
+         * @description Only the player that made the request reads it; for anybody else it does not exist.
+         */
+        get: operations["getSeatRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/matches/{matchId}": {
         parameters: {
             query?: never;
@@ -90,6 +150,34 @@ export interface components {
         Side: "RED" | "BLUE";
         /** @enum {string} */
         MatchStatus: "WAITING" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+        SeatRequestBody: {
+            /**
+             * Format: uuid
+             * @description The venue of the table, from the QR lookup of catalog; the hub of that venue checks the code
+             */
+            venueId: string;
+            side: components["schemas"]["Side"];
+            /** @description The code in the QR shown by the kiosk or the console, which changes every minute */
+            joinCode: string;
+            displayName: string;
+        };
+        /** @enum {string} */
+        SeatRequestStatus: "PENDING" | "ACCEPTED" | "REFUSED";
+        SeatRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tableId: string;
+            /** @enum {string} */
+            kind: "JOIN" | "LEAVE";
+            side?: components["schemas"]["Side"];
+            status: components["schemas"]["SeatRequestStatus"];
+            /**
+             * @description Present when the status is REFUSED; NO_ANSWER when the hub did not answer in time
+             * @enum {string}
+             */
+            reason?: "BAD_CODE" | "SIDE_TAKEN" | "ALREADY_SEATED" | "NOT_SEATED" | "UNKNOWN_TABLE" | "NO_ANSWER";
+        };
         /** @enum {string} */
         GameMode: "INDIVIDUAL" | "TEAM";
         MatchSide: {
@@ -151,8 +239,54 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The request is not valid */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Token missing or invalid */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The token is not of a player (a display has no player) */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Rate limit exceeded */
+        TooManyRequests: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The hub of the venue is offline, so nobody can take a seat now; the match can still be played */
+        HubOffline: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
+        TableId: string;
         MatchId: string;
     };
     requestBodies: never;
@@ -204,6 +338,93 @@ export interface operations {
                     "text/event-stream": components["schemas"]["Match"];
                 };
             };
+        };
+    };
+    takeSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: components["parameters"]["TableId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeatRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Sent to the hub, which has not answered yet */
+            202: {
+                headers: {
+                    /** @description Where to follow the request */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["HubOffline"];
+        };
+    };
+    leaveSeat: {
+        parameters: {
+            query: {
+                venueId: string;
+            };
+            header?: never;
+            path: {
+                tableId: components["parameters"]["TableId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sent to the hub */
+            202: {
+                headers: {
+                    /** @description Where to follow the request */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["HubOffline"];
+        };
+    };
+    getSeatRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getMatch: {

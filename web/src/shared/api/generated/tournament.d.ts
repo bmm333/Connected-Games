@@ -20,6 +20,7 @@ export interface paths {
         /**
          * Create a tournament as a draft
          * @description Manager of `organizationId`. The game type must exist in the catalog: `participantKind` and `squadSize` come from it. Nothing is visible to players until the tournament is published.
+         *     With the same `Idempotency-Key` a repeated call returns the tournament of the first one, as it is now. If that tournament was deleted in the meantime the answer is 404.
          */
         post: operations["createTournament"];
         delete?: never;
@@ -141,8 +142,9 @@ export interface paths {
          *     one of them; a manager can register any squad. A player is in at most one registration of a
          *     tournament.
          *
-         *     With the same `Idempotency-Key` a repeated call returns the registration of the first one.
-         *     Without it, a player already registered gets 409.
+         *     With the same `Idempotency-Key` a repeated call returns the registration of the first one, as it
+         *     is now. If that registration was withdrawn in the meantime the answer is 404. Without the header,
+         *     a player already registered gets 409.
          */
         post: operations["registerParticipant"];
         delete?: never;
@@ -285,7 +287,7 @@ export interface components {
          * @enum {string}
          */
         Tiebreaker: "WINS" | "SCORE_DIFFERENCE" | "SCORE_FOR" | "HEAD_TO_HEAD" | "BUCHHOLZ";
-        /** @description Points for a result, and how ties are broken. A single elimination ranks by round and ignores it. */
+        /** @description Points for a result, and how ties are broken. A single elimination ranks by round and ignores it. A round robin ranks by points and then by `tiebreakers` in the order listed, and who is still tied shares the rank. `HEAD_TO_HEAD` counts only the matches between the tied participants, `BUCHHOLZ` the points of the opponents faced. */
         ScoringPolicy: {
             /** @default 3 */
             win: number;
@@ -319,6 +321,7 @@ export interface components {
              */
             thirdPlaceMatch: boolean;
         };
+        /** @description Everybody plays everybody, `legs` times. A round has no match for the participant that rests when their number is odd. At most 32 participants, whatever `maxParticipants` says. */
         RoundRobin: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -331,6 +334,7 @@ export interface components {
              */
             legs: number;
         };
+        /** @description Not supported yet, a request with it gets 400 */
         Swiss: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -491,6 +495,7 @@ export interface components {
             advancesTo?: components["schemas"]["AdvancesTo"];
             result?: components["schemas"]["TournamentMatchResult"];
         };
+        /** @description Without `winnerSide` the match is a draw, which only a round robin accepts */
         ManualResult: {
             winnerSide?: components["schemas"]["Side"];
             redScore: number;
@@ -574,6 +579,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The catalog did not answer, so the game type cannot be checked. Try again later */
+        ServiceUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         TournamentId: string;
@@ -581,8 +595,10 @@ export interface components {
         RegistrationId: string;
         Limit: number;
         Offset: number;
-        /** @description A UUID the client makes up for each action and sends again if it does not know whether the call arrived. The same key with the same body, within 24 hours, gets the response of the first call. The same key with another body gets 422. */
+        /** @description A UUID the client makes up for each action and sends again if it does not know whether the call arrived. The same key with the same body, within 24 hours, gets the response of the first call. The same key with another body gets 422. A call that fails does not use the key. */
         IdempotencyKey: string;
+        /** @description Same as the required one. Without it the call is not repeatable: a second call registers again, or gets 409 when the player is already registered. */
+        OptionalIdempotencyKey: string;
     };
     requestBodies: never;
     headers: {
@@ -628,7 +644,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description A UUID the client makes up for each action and sends again if it does not know whether the call arrived. The same key with the same body, within 24 hours, gets the response of the first call. The same key with another body gets 422. */
+                /** @description A UUID the client makes up for each action and sends again if it does not know whether the call arrived. The same key with the same body, within 24 hours, gets the response of the first call. The same key with another body gets 422. A call that fails does not use the key. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -653,7 +669,9 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["IdempotencyKeyReused"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getTournament: {
@@ -733,6 +751,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     publishTournament: {
@@ -844,9 +863,9 @@ export interface operations {
     registerParticipant: {
         parameters: {
             query?: never;
-            header: {
-                /** @description A UUID the client makes up for each action and sends again if it does not know whether the call arrived. The same key with the same body, within 24 hours, gets the response of the first call. The same key with another body gets 422. */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            header?: {
+                /** @description Same as the required one. Without it the call is not repeatable: a second call registers again, or gets 409 when the player is already registered. */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
             };
             path: {
                 tournamentId: components["parameters"]["TournamentId"];

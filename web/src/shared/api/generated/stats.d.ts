@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Ranking of the participants
-         * @description Ordered by wins, then by point difference (pointsFor minus pointsAgainst). Participants with the same wins and the same difference share the rank. Only managers and displays can read it.
+         * @description Ordered by wins, then by point difference (pointsFor minus pointsAgainst). Participants with the same wins and the same difference share the rank. Managers and displays read their organizations, the platform administrator every organization. A player or a guest reads the leaderboard of a venue where it played and must send venueId (403 otherwise).
          */
         get: operations["getLeaderboard"];
         put?: never;
@@ -243,7 +243,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The token is valid but cannot read this. A player can read only its own participant and matches, never a leaderboard or a venue. A token with no organization and no player cannot read anything. */
+        /** @description The token is valid but cannot read this. A player can read only its own participant and matches, and the leaderboard of a venue where it played, never a venue summary. A token with no organization, no player and no platform administrator role cannot read anything. */
         Forbidden: {
             headers: {
                 [name: string]: unknown;
