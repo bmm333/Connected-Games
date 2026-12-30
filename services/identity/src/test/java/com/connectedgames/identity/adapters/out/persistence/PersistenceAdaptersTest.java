@@ -168,6 +168,53 @@ class PersistenceAdaptersTest {
     }
 
     @Test
+    void extendsAnActiveSession() {
+        Session session = savedSession();
+        flushAndClear();
+        Instant later = NOW.plus(Duration.ofDays(31));
+
+        assertThat(sessions.extend(session.id(), later, NOW.plus(Duration.ofDays(1)))).isTrue();
+        flushAndClear();
+
+        assertThat(sessions.findById(session.id()).orElseThrow().refreshExpiresAt()).isEqualTo(later);
+    }
+
+    @Test
+    void extendingAGuestSessionWithTheSameExpiryCountsAsDone() {
+        Session guest = Session.start(new SessionId(UUID.randomUUID()), SessionKind.GUEST, UUID.randomUUID(), NOW);
+        sessions.save(guest);
+        flushAndClear();
+
+        assertThat(sessions.extend(guest.id(), guest.refreshExpiresAt(), NOW.plus(Duration.ofHours(1)))).isTrue();
+        flushAndClear();
+
+        assertThat(sessions.findById(guest.id())).contains(guest);
+    }
+
+    @Test
+    void extendingDoesNotBringBackARevokedSession() {
+        Session revoked = savedSession().revoked(NOW.plus(Duration.ofHours(1)));
+        sessions.save(revoked);
+        flushAndClear();
+
+        assertThat(sessions.extend(revoked.id(), NOW.plus(Duration.ofDays(31)), NOW.plus(Duration.ofHours(2)))).isFalse();
+        flushAndClear();
+
+        assertThat(sessions.findById(revoked.id())).contains(revoked);
+    }
+
+    @Test
+    void extendingDoesNotBringBackAnExpiredSession() {
+        Session session = savedSession();
+        flushAndClear();
+
+        assertThat(sessions.extend(session.id(), NOW.plus(Duration.ofDays(61)), session.refreshExpiresAt())).isFalse();
+        flushAndClear();
+
+        assertThat(sessions.findById(session.id())).contains(session);
+    }
+
+    @Test
     void savesARefreshTokenAndMarksItUsed() {
         Session session = savedSession();
         RefreshToken token = RefreshToken.issue("hash-1", session.id(), NOW);

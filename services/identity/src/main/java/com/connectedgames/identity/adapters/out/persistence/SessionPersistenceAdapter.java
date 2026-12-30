@@ -5,6 +5,7 @@ import com.connectedgames.identity.domain.session.Session;
 import com.connectedgames.identity.domain.session.SessionId;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,5 +32,10 @@ class SessionPersistenceAdapter implements SessionRepository {
     @Override
     public List<Session> findBySubject(UUID subjectId) {
         return jpa.findBySubjectId(subjectId).stream().map(SessionEntity::toDomain).toList();
+    }
+
+    @Override
+    public boolean extend(SessionId id, Instant refreshExpiresAt, Instant now) {
+        return jpa.extend(id.value(), refreshExpiresAt, now) == 1;
     }
 }

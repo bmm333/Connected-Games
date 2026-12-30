@@ -92,7 +92,10 @@ public final class RefreshSessionService implements RefreshSessionUseCase
     private ActiveSession renewed(RefreshToken token, Session session, Instant now)
     {
         Session refreshed=session.refreshed(now);
-        sessions.save(refreshed);
+        if(!sessions.extend(refreshed.id(), refreshed.refreshExpiresAt(), now))
+        {
+            throw new InvalidRefreshTokenException();
+        }
         ActiveSession renewed=switch(refreshed.kind())
         {
             case GUEST -> guestSession(refreshed,now);

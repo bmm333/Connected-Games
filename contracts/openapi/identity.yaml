@@ -166,6 +166,9 @@ paths:
       tags: [Sessions]
       operationId: logout
       summary: Ends the current session and revokes its refresh token
+      description: >-
+        A refresh running at the same moment cannot bring the session back: it gets 401, or its new refresh
+        token gets 401 at the next refresh. An access token already issued stays valid until it expires.
       responses:
         '204':
           description: Session ended

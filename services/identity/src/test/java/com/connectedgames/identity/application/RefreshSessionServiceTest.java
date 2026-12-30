@@ -220,6 +220,31 @@ class RefreshSessionServiceTest {
     }
 
     @Test
+    void aLogoutDuringARefreshIsNotUndone() {
+        UserSession logged = login.login(new Email("mario@example.com"), "secret123");
+        LogoutService logout = new LogoutService(sessions, clock);
+        sessions.afterNextRead(() -> logout.logout(logged.session().id()));
+
+        assertThatThrownBy(() -> service.refreshSession(logged.session().refreshToken()))
+                .isInstanceOf(InvalidRefreshTokenException.class);
+
+        assertThat(sessions.findById(logged.session().id()).orElseThrow().revokedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void aLogoutDuringARetryIsNotUndone() {
+        UserSession logged = login.login(new Email("mario@example.com"), "secret123");
+        String first = logged.session().refreshToken();
+        service.refreshSession(first);
+        LogoutService logout = new LogoutService(sessions, clock);
+        sessions.afterNextRead(() -> logout.logout(logged.session().id()));
+
+        assertThatThrownBy(() -> service.refreshSession(first)).isInstanceOf(InvalidRefreshTokenException.class);
+
+        assertThat(sessions.findById(logged.session().id()).orElseThrow().revokedAt()).isEqualTo(NOW);
+    }
+
+    @Test
     void rejectsTheTokenOfAnExpiredSession() {
         String token = guestSessions.createGuestSession(new Nickname("Bomber")).session().refreshToken();
         clock.advance(Duration.ofHours(12));
