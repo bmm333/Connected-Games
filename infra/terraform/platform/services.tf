@@ -1,22 +1,26 @@
 locals {
   database_url = "jdbc:postgresql://${aws_db_instance.main.address}:5432/connectedgames"
   jwks_uri     = "http://identity:8101/api/identity/.well-known/jwks.json"
+  with_demo    = "classpath:db/migration,classpath:db/demo"
   apps = {
     identity = {
       port = 8101
       environment = {
-        SPRING_DATASOURCE_URL = local.database_url
+        SPRING_DATASOURCE_URL   = local.database_url
+        SPRING_FLYWAY_LOCATIONS = local.with_demo
       }
       secrets = {
-        IDENTITY_DB_PASSWORD     = aws_ssm_parameter.db_password["identity"].arn
-        IDENTITY_JWT_PRIVATE_KEY = aws_ssm_parameter.jwt_private_key.arn
+        IDENTITY_DB_PASSWORD        = aws_ssm_parameter.db_password["identity"].arn
+        IDENTITY_JWT_PRIVATE_KEY    = aws_ssm_parameter.jwt_private_key.arn
+        IDENTITY_DEMO_PASSWORD_HASH = data.aws_ssm_parameter.demo_password_hash.arn
       }
     }
     catalog = {
       port = 8102
       environment = {
-        SPRING_DATASOURCE_URL = local.database_url
-        IDENTITY_JWKS_URI     = local.jwks_uri
+        SPRING_DATASOURCE_URL   = local.database_url
+        SPRING_FLYWAY_LOCATIONS = local.with_demo
+        IDENTITY_JWKS_URI       = local.jwks_uri
       }
       secrets = {
         CATALOG_DB_PASSWORD = aws_ssm_parameter.db_password["catalog"].arn

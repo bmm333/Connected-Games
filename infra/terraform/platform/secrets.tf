@@ -22,3 +22,7 @@ resource "aws_ssm_parameter" "jwt_private_key" {
   type  = "SecureString"
   value = replace(tls_private_key.jwt.private_key_pem_pkcs8, "/-----[A-Z ]+-----|\\n/", "")
 }
+
+data "aws_ssm_parameter" "demo_password_hash" {
+  name = "/connected-games/identity/demo-password-hash"
+}
