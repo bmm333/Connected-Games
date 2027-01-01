@@ -46,7 +46,7 @@ describe('GameTypesView', () => {
   it('counts the tables and the venues where each game type is installed', async () => {
     mocks.listGameTypes.mockResolvedValue([
       { id: 'foosball', name: 'Calcio balilla', mode: 'TEAM', participantsPerSide: 2, pointsToWin: 10 },
-      { id: 'chess', name: 'Scacchi', mode: 'INDIVIDUAL', participantsPerSide: 1, pointsToWin: 1 },
+      { id: 'foosball-single', name: 'Calcio balilla uno contro uno', mode: 'INDIVIDUAL', participantsPerSide: 1, pointsToWin: 7 },
     ])
     mocks.listVenues.mockResolvedValue([
       { id: 'venue-1', name: 'Uno', city: 'Milano', type: 'PUBLIC' },

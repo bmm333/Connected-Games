@@ -90,22 +90,22 @@ export function TournamentCreateForm({
 
   return (
     <Card elevated>
-      <form className="space-y-4" onSubmit={(event) => void submit(event)}>
-        <h2 className="text-lg font-semibold">Crea torneo</h2>
+      <form className="max-w-2xl space-y-4" onSubmit={(event) => void submit(event)}>
+        <h2 className="text-lg font-semibold">Nuovo torneo</h2>
         <Input
-          label="Organization ID"
+          label="ID organizzazione"
           value={organizationId}
           onChange={(event) => setOrganizationOverride(event.target.value)}
           required
         />
         {gameTypesQuery.isError || venuesQuery.isError ? (
           <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">
-            Impossibile caricare giochi o locali da Catalog.
+            Impossibile caricare giochi o locali.
           </p>
         ) : (
           <>
-            <label className="block space-y-2 text-sm">
-              <span>Tipologia di gioco</span>
+            <label className="cg-field">
+              <span className="cg-field-label">Tipologia di gioco</span>
               <select
                 className="cg-input w-full"
                 value={gameTypeId}
@@ -119,8 +119,8 @@ export function TournamentCreateForm({
                 ))}
               </select>
             </label>
-            <label className="block space-y-2 text-sm">
-              <span>Locale (opzionale)</span>
+            <label className="cg-field">
+              <span className="cg-field-label">Locale (opzionale)</span>
               <select
                 className="cg-input w-full"
                 value={venueId}
@@ -148,8 +148,8 @@ export function TournamentCreateForm({
           onChange={(event) => setDescription(event.target.value)}
           maxLength={2000}
         />
-        <label className="block space-y-2 text-sm">
-          <span>Formato</span>
+        <label className="cg-field">
+          <span className="cg-field-label">Formato</span>
           <select
             className="cg-input w-full"
             value={formatType}
@@ -162,8 +162,8 @@ export function TournamentCreateForm({
           </select>
         </label>
         {formatType === 'ROUND_ROBIN' && (
-          <label className="block space-y-2 text-sm">
-            <span>Incontri per coppia</span>
+          <label className="cg-field">
+            <span className="cg-field-label">Incontri per coppia</span>
             <select
               className="cg-input w-full"
               value={roundRobinLegs}
@@ -176,15 +176,15 @@ export function TournamentCreateForm({
         )}
         {formatType === 'SINGLE_ELIMINATION' && (
           <>
-            <label className="block space-y-2 text-sm">
-              <span>Tabellone</span>
+            <label className="cg-field">
+              <span className="cg-field-label">Tabellone</span>
               <select
                 className="cg-input w-full"
                 value={seeding}
                 onChange={(event) => setSeeding(event.target.value === 'MANUAL' ? 'MANUAL' : 'RANDOM')}
               >
                 <option value="RANDOM">Sorteggio all’avvio</option>
-                <option value="MANUAL">Seed manuali delle iscrizioni</option>
+                <option value="MANUAL">Teste di serie scelte a mano</option>
               </select>
             </label>
             <label className="flex items-center gap-2 text-sm">
@@ -228,9 +228,6 @@ export function TournamentCreateForm({
             onChange={(event) => setRegistrationClosesAt(event.target.value)}
           />
         </div>
-        <p className="text-xs text-[var(--cg-color-label-secondary)]">
-          Il servizio supporta eliminazione singola fino a 128 partecipanti e girone all’italiana fino a 32.
-        </p>
         {error && <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">{error}</p>}
         <div className="flex gap-2">
           <Button type="submit" disabled={submitting || gameTypesQuery.isPending || venuesQuery.isPending}>

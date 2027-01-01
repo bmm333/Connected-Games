@@ -1,5 +1,6 @@
 export interface QrScannerRepository {
   isAvailable(): Promise<boolean>
-  scan(): Promise<string>
+  /** Reads one QR code. The camera is shown in `preview` when there is one. */
+  scan(preview?: HTMLVideoElement): Promise<string>
   stop(): Promise<void>
 }

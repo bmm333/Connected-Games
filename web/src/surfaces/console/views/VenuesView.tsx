@@ -1,16 +1,9 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Badge, Button, Card, Input } from '@ui'
-import type { Table } from '@domain/catalog/TableLookup'
+import { TABLE_STATUS_LABELS, TABLE_STATUS_TONES } from '@shared/lib/tableStatus'
 import { useConsoleDependencies } from '../dependencies'
 import { AdminSectionShell } from './AdminSectionShell'
-
-const TABLE_STATUS: Record<Table['status'], string> = {
-  FREE: 'Libero',
-  OCCUPIED: 'Occupato',
-  OFFLINE: 'Offline',
-  MAINTENANCE: 'Manutenzione',
-}
 
 export function VenuesView() {
   const { catalog } = useConsoleDependencies()
@@ -47,7 +40,6 @@ export function VenuesView() {
   return (
     <AdminSectionShell
       title="Locali"
-      description="Consulta i locali, i loro dettagli e i tavoli installati."
     >
       {venuesQuery.isPending ? (
         <Card elevated><p role="status">Caricamento locali…</p></Card>
@@ -73,17 +65,17 @@ export function VenuesView() {
             {visibleVenues.length === 0 ? (
               <p role="status" className="text-sm">Nessun locale corrisponde alla ricerca.</p>
             ) : (
-              <ul className="space-y-2">
+              <ul>
                 {visibleVenues.map((venue) => (
                   <li key={venue.id}>
                     <button
                       type="button"
                       aria-pressed={activeVenueId === venue.id}
                       onClick={() => setSelectedVenueId(venue.id)}
-                      className={`w-full rounded-xl border p-3 text-left ${
+                      className={`cg-list-choice ${
                         activeVenueId === venue.id
-                          ? 'border-[var(--cg-color-accent)] bg-[var(--cg-color-accent-tinted)]'
-                          : 'border-[var(--cg-color-border-subtle)] bg-[var(--cg-color-bg-grouped)]'
+                          ? 'is-active'
+                          : ''
                       }`}
                     >
                       <span className="block font-semibold">{venue.name}</span>
@@ -143,7 +135,7 @@ export function VenuesView() {
               ) : (
                 <>
                   <p className="text-sm text-[var(--cg-color-label-secondary)]">
-                    {tablesQuery.data.length} tavoli · {tablesQuery.data.filter((table) => table.status === 'FREE').length} liberi
+                    {tablesQuery.data.length === 1 ? '1 tavolo' : `${tablesQuery.data.length} tavoli`} · {tablesQuery.data.filter((table) => table.status === 'FREE').length} liberi
                   </p>
                   <ul className="divide-y divide-[var(--cg-color-border-subtle)]">
                     {tablesQuery.data.map((table) => (
@@ -154,7 +146,7 @@ export function VenuesView() {
                             {gameTypeName(table.gameTypeId)} · <span className="font-mono">{table.code}</span>
                           </span>
                         </span>
-                        <Badge>{TABLE_STATUS[table.status]}</Badge>
+                        <Badge tone={TABLE_STATUS_TONES[table.status]}>{TABLE_STATUS_LABELS[table.status]}</Badge>
                       </li>
                     ))}
                   </ul>

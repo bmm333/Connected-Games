@@ -1,25 +1,38 @@
 import { Link, useParams } from 'react-router'
+import { Card, PageHeader } from '@ui'
 import { useResolveTableByCode } from '../hooks/useResolveTableByCode'
+
+const BACK = { to: '/lobby', label: 'Torna alla lobby' }
 
 export function TableLookupView() {
   const { code = '' } = useParams()
   const lookup = useResolveTableByCode(code)
 
-  if (lookup.isPending) return <p>Caricamento tavolo...</p>
+  if (lookup.isPending) {
+    return <div className="cg-mobile-page"><p role="status">Caricamento tavolo…</p></div>
+  }
   if (lookup.isError) {
     return (
-      <div className="space-y-4">
-        <p role="alert">Impossibile trovare il tavolo.</p>
-        <Link className="text-purple-400" to="/">Torna alla lobby</Link>
+      <div className="cg-mobile-page space-y-6">
+        <PageHeader back={BACK} title="Tavolo non trovato" />
+        <Card elevated className="space-y-4">
+          <p role="alert">Impossibile trovare il tavolo.</p>
+          <p className="text-[var(--cg-color-label-secondary)]">
+            Controlla il codice stampato sotto il QR e riprova.
+          </p>
+          <Link className="cg-button cg-button-primary" to="/scan-table">Inserisci un altro codice</Link>
+        </Card>
       </div>
     )
   }
 
+  const { venue, table, gameType } = lookup.data
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">{lookup.data.venue.name}</h1>
-      <p>{lookup.data.table.name} · {lookup.data.gameType.name}</p>
-      <Link className="text-purple-400" to="/">Torna alla lobby</Link>
+    <div className="cg-mobile-page space-y-6">
+      <PageHeader back={BACK} title={venue.name} description={`${table.name} · ${gameType.name}`} />
+      <Link className="cg-button cg-button-primary w-full" to={`/match/${table.id}`} state={{ tableName: table.name }}>
+        Guarda la partita
+      </Link>
     </div>
   )
 }

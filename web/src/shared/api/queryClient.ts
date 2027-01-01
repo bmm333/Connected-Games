@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
+import { isSessionEndedError } from '@shared/communication/sessionEnded'
 
 /**
  * 24-hour persistence retention time.
@@ -23,10 +24,11 @@ export function createApplicationQueryClient(): QueryClient {
         refetchOnWindowFocus: true,
         refetchOnReconnect: true,
         retry: (failureCount, error) => {
-          // Do not retry on 4xx client errors (e.g. 401 unauthorized, 404 not found)
+          if (isSessionEndedError(error)) return false
+          // Do not retry on 4xx client errors (e.g. 401 unauthorized, 404 not found), but a 429 passes by waiting
           if (error && typeof error === 'object' && 'status' in error) {
             const status = (error as { status: number }).status
-            if (status >= 400 && status < 500) return false
+            if (status >= 400 && status < 500 && status !== 429) return false
           }
           return failureCount < 3
         },

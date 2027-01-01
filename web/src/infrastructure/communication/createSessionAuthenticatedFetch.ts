@@ -11,8 +11,6 @@ export function createSessionAuthenticatedFetch(store: KeyValueStore): typeof fe
     getSession: () => sessions.getStoredSession(),
     refreshToken: (refreshToken) => auth.refreshToken(refreshToken),
     saveSession: (session) => sessions.saveSession(session),
-    onUnauthorized() {
-      void sessions.clearSession()
-    },
+    onUnauthorized: () => sessions.clearSession(),
   })
 }

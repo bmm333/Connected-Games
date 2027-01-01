@@ -37,10 +37,8 @@ export function createKioskDependencies(
   venue: VenueBrokerConfig | undefined = buildVenueConfig,
 ): KioskDependencies {
   const platformStore = createPlatformKeyValueStore()
-  const communication = createCommunicationServices(
-    undefined,
-    createSessionAuthenticatedFetch(platformStore),
-  )
+  const authenticatedFetch = createSessionAuthenticatedFetch(platformStore)
+  const communication = createCommunicationServices(undefined, authenticatedFetch)
   // shortcut: with a venue the live score comes only from its broker, with no fallback to SSE;
   // add one if a kiosk must also work where no hub is installed.
   const rest = communication.matches
@@ -69,7 +67,7 @@ export function createKioskDependencies(
       platformStore,
       'PARTITA_QUERY_CACHE_KIOSK_V1',
     ),
-    auth: createAuthDependencies(platformStore),
+    auth: createAuthDependencies(platformStore, authenticatedFetch),
     catalog: communication.catalog,
     venueId: venue?.venueId,
     matches,

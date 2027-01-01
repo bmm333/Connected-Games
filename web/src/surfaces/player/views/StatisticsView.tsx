@@ -1,10 +1,14 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { Card, ThemeToggle } from '@ui'
+import { MatchEventFeed } from '@match/ui/MatchEventFeed'
+import { MatchScoreboard } from '@match/ui/MatchScoreboard'
+import { Card, PageHeader } from '@ui'
 import { getPlayerDependencies } from '../composition-root'
 
 const dependencies = getPlayerDependencies()
+
+const RESULT_LABELS: Record<string, string> = { WIN: 'Vittoria', LOSS: 'Sconfitta', DRAW: 'Pareggio' }
 
 export function StatisticsView() {
   const [selectedMatchId, setSelectedMatchId] = useState('')
@@ -48,15 +52,7 @@ export function StatisticsView() {
 
   return (
     <div className="cg-mobile-page space-y-8">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <Link to="/lobby" className="text-sm font-semibold text-[var(--cg-color-accent-label)]">← Lobby</Link>
-          <p className="mt-4 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cg-color-accent-label)]">Il tuo rendimento</p>
-          <h1 className="mt-1 text-3xl font-bold">Le tue statistiche</h1>
-          <p className="mt-1 text-sm text-[var(--cg-color-label-secondary)]">Segui i tuoi progressi e i risultati ufficiali.</p>
-        </div>
-        <ThemeToggle />
-      </header>
+      <PageHeader title="Le tue statistiche" />
 
       {sessionQuery.isError ? (
         <Card elevated>
@@ -67,10 +63,10 @@ export function StatisticsView() {
       ) : !participantId && !sessionQuery.isPending ? (
         <Card elevated>
           <p className="text-sm text-[var(--cg-color-label-secondary)]">
-            Crea una sessione guest o accedi al tuo profilo per visualizzare le statistiche.
+            Crea una sessione ospite o accedi al tuo profilo per visualizzare le statistiche.
           </p>
-          <Link to="/" className="mt-3 inline-block text-sm font-semibold text-[var(--cg-color-accent-label)]">
-            Continua come guest
+          <Link to="/" className="cg-button cg-button-primary mt-4">
+            Continua come ospite
           </Link>
         </Card>
       ) : summaryQuery.isPending ? (
@@ -81,32 +77,31 @@ export function StatisticsView() {
         <Card elevated><p className="text-sm text-[var(--cg-color-label-secondary)]">Nessuna partita completata finora.</p></Card>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Card elevated>
-              <p className="text-sm text-[var(--cg-color-label-secondary)]">Partite giocate</p>
-              <p className="mt-2 text-4xl font-bold">{summary.matches}</p>
-              <p className="mt-2 text-sm text-[var(--cg-color-label-secondary)]">{summary.draws} pareggi</p>
-            </Card>
-            <Card>
-              <p className="text-sm text-[var(--cg-color-label-secondary)]">Vittorie</p>
-              <p className="mt-2 text-3xl font-bold">{summary.wins}</p>
-              <p className="mt-2 text-sm text-[var(--cg-color-label-secondary)]">{winRate}% delle partite</p>
-            </Card>
-            <Card>
-              <p className="text-sm text-[var(--cg-color-label-secondary)]">Punti fatti / subiti</p>
-              <p className="mt-2 text-3xl font-bold">{summary.pointsFor} <span className="text-base font-medium">/ {summary.pointsAgainst}</span></p>
-              <p className="mt-2 text-sm text-[var(--cg-color-label-secondary)]">Sconfitte: {summary.losses}</p>
-            </Card>
+          <div className="cg-metrics">
+            <div className="cg-metric">
+              <p className="cg-metric-label">Partite giocate</p>
+              <p className="cg-metric-value">{summary.matches}</p>
+              <p className="cg-metric-detail">{summary.draws} pareggi</p>
+            </div>
+            <div className="cg-metric">
+              <p className="cg-metric-label">Vittorie</p>
+              <p className="cg-metric-value">{summary.wins}</p>
+              <p className="cg-metric-detail">{winRate}% delle partite, {summary.losses} perse</p>
+            </div>
+            <div className="cg-metric">
+              <p className="cg-metric-label">Punti fatti / subiti</p>
+              <p className="cg-metric-value">{summary.pointsFor} / {summary.pointsAgainst}</p>
+            </div>
           </div>
 
           {summary.byGameType.length > 0 && (
             <Card>
-              <h2 className="font-semibold">Per tipologia di gioco</h2>
+              <h2 className="font-semibold">Per gioco</h2>
               <div className="mt-4 space-y-3">
                 {summary.byGameType.map((gt) => (
                   <div key={gt.gameTypeId} className="flex items-center justify-between text-sm border-b border-[var(--cg-color-border-subtle)] pb-2 last:border-0">
                     <span>{gameTypeNames.get(gt.gameTypeId) ?? gt.gameTypeId}</span>
-                    <span>{gt.wins}V / {gt.losses}P ({gt.matches} totali)</span>
+                    <span>{gt.matches} partite, {gt.wins} vinte</span>
                   </div>
                 ))}
               </div>
@@ -153,10 +148,10 @@ export function StatisticsView() {
                           {match.opponentDisplayName ?? 'Avversario'}
                         </span>
                         <span className="text-xs text-[var(--cg-color-label-secondary)]">
-                          {new Date(match.endedAt).toLocaleDateString('it-IT')} · {match.result}
+                          {new Date(match.endedAt).toLocaleDateString('it-IT')} · {RESULT_LABELS[match.result] ?? match.result}
                         </span>
                       </span>
-                      <span className="font-mono text-lg">
+                      <span className="text-lg font-bold tabular-nums">
                         {match.pointsFor} – {match.pointsAgainst}
                       </span>
                     </button>
@@ -184,29 +179,22 @@ export function StatisticsView() {
                 <p className="text-sm text-[var(--cg-color-label-secondary)]">Dettaglio non disponibile.</p>
               ) : (
                 <>
-                  <div className="flex justify-around text-center">
-                    {matchResultQuery.data.sides.map((side) => (
-                      <div key={side.side}>
-                        <p className="text-sm text-[var(--cg-color-label-secondary)]">
-                          {side.displayName ?? side.side}
-                        </p>
-                        <p className="text-3xl font-bold">{side.score}</p>
-                      </div>
-                    ))}
-                  </div>
+                  <MatchScoreboard match={matchResultQuery.data} compact />
                   {matchResultQuery.data.tournamentMatchId && (
                     <p className="text-xs text-[var(--cg-color-label-secondary)]">
-                      Incontro torneo: {matchResultQuery.data.tournamentMatchId}
+                      Partita di torneo
                     </p>
                   )}
                   {matchResultQuery.data.points.length > 0 && (
-                    <ol className="space-y-1 border-t border-[var(--cg-color-border-subtle)] pt-3 text-xs">
-                      {matchResultQuery.data.points.map((point) => (
-                        <li key={point.seq}>
-                          Punto {point.seq}: {point.side} · {point.redScore}–{point.blueScore}
-                        </li>
-                      ))}
-                    </ol>
+                    <MatchEventFeed
+                      match={{ ...matchResultQuery.data, status: 'COMPLETED' }}
+                      goals={matchResultQuery.data.points.map((point) => ({
+                        side: point.side,
+                        occurredAt: point.occurredAt,
+                        red: point.redScore,
+                        blue: point.blueScore,
+                      }))}
+                    />
                   )}
                 </>
               )}

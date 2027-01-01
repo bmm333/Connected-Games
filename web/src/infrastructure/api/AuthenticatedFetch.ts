@@ -11,10 +11,27 @@ export interface AuthenticatedFetchOptions<TSession extends AuthenticatedSession
   readonly getSession: () => Promise<TSession | undefined>
   readonly refreshToken?: (refreshToken: string) => Promise<AuthenticatedToken>
   readonly saveSession?: (session: TSession) => Promise<void>
-  readonly onUnauthorized: () => void
+  readonly onUnauthorized: () => void | Promise<void>
   readonly fetcher?: typeof fetch
 }
 
+/** The answer of Identity to a refresh that did not work. */
+export class TokenRefreshHttpError extends Error {
+  readonly status: number
+
+  constructor(status: number) {
+    super(`Identity token refresh failed (HTTP ${status})`)
+    this.name = 'TokenRefreshHttpError'
+    this.status = status
+  }
+
+  /** Only these say that the token is not good. A 429, a 5xx or no network say nothing about it. */
+  get isRefused(): boolean {
+    return this.status === 400 || this.status === 401
+  }
+}
+
+/** The session is over: Identity refused to renew it. */
 export class AuthenticationRefreshError extends Error {
   constructor(cause: unknown) {
     super('Unable to refresh the authenticated session', { cause })
@@ -83,7 +100,10 @@ export function createAuthenticatedFetch<TSession extends AuthenticatedSession>(
       try {
         refreshed = await refreshPromise
       } catch (error) {
-        options.onUnauthorized()
+        // The session is still good: this request fails, and the next one tries again.
+        if (!(error instanceof TokenRefreshHttpError && error.isRefused)) throw error
+        // Before the error: who gets it must not find the old session.
+        await options.onUnauthorized()
         throw new AuthenticationRefreshError(error)
       }
     }

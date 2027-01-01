@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { QRCodeSVG } from 'qrcode.react'
 import type { SimulatorCatalogRepository } from '@domain/catalog/CatalogRepository'
 import { playerTableUrl } from '@shared/communication/config'
-import { Card } from '@ui'
 
 /**
  * The QR code that a player scans to open the table on the phone. ADR013: it holds the full address of the
@@ -28,31 +27,29 @@ export function TableQrCard({
   if (!table) return null
 
   return (
-    <Card elevated className="mx-auto mt-8 flex max-w-4xl flex-col items-center gap-6 p-6 sm:flex-row sm:p-8">
+    <section className="cg-card flex items-center gap-5">
       {playerUrl && (
-        <div className="rounded-xl bg-white p-3">
+        <div className="shrink-0 bg-white p-1.5">
           <QRCodeSVG
             value={playerTableUrl(playerUrl, table.code)}
-            size={168}
+            className="h-32 w-32"
             marginSize={1}
             title={`QR code del tavolo ${table.name}`}
           />
         </div>
       )}
-      <div className="space-y-2 text-center sm:text-left">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--cg-color-accent-label)]">
-          Gioca da smartphone
-        </p>
-        <h2 className="text-2xl font-bold">{table.name}</h2>
+      <div className="min-w-0 space-y-1">
+        <h2 className="text-xl font-bold">Segui dal telefono</h2>
         <p className="text-sm text-[var(--cg-color-label-secondary)]">
           {playerUrl
             ? 'Inquadra il QR code o inserisci il codice del tavolo nell’app.'
             : 'Inserisci il codice del tavolo nell’app.'}
         </p>
-        <p className="text-sm">
-          Codice tavolo <strong className="font-mono text-lg tracking-widest">{table.code}</strong>
+        <p>
+          <span className="sr-only">Codice tavolo </span>
+          <strong className="text-2xl">{table.code}</strong>
         </p>
       </div>
-    </Card>
+    </section>
   )
 }

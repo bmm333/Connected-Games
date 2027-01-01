@@ -1,3 +1,5 @@
+import { isSessionEndedError } from './sessionEnded'
+
 export interface RetryingFetchOptions {
   readonly fetcher?: typeof fetch
   readonly timeoutMs?: number
@@ -30,7 +32,7 @@ export function createRetryingFetch(options: RetryingFetchOptions = {}): typeof 
         }
         return response
       } catch (error) {
-        if (attempt >= retries || externalSignal?.aborted) throw error
+        if (attempt >= retries || externalSignal?.aborted || isSessionEndedError(error)) throw error
         await wait(150 * (attempt + 1))
       } finally {
         clearTimeout(timeout)

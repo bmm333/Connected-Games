@@ -54,6 +54,17 @@ export function playerTableUrl(playerUrl: string, tableCode: string): string {
   return `${playerUrl}/#/table/${encodeURIComponent(tableCode)}`
 }
 
+/** The table code in the text of a QR code: the link of `playerTableUrl`, or the code alone. */
+export function tableCodeFromQr(text: string): string {
+  const code = /#\/table\/([^/?#\s]+)/.exec(text)?.[1]
+  if (code === undefined) return text.trim()
+  try {
+    return decodeURIComponent(code)
+  } catch {
+    return code
+  }
+}
+
 function parseUseMocks(value: string | undefined, isProduction: boolean): boolean {
   if (value === undefined || value === '') return !isProduction
   if (value === 'true') {

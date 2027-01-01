@@ -1,101 +1,61 @@
-import { useEffect, useRef, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router'
-import type { Match, MatchStreamStatus, MatchTimelineEntry } from '@domain/simulator'
-import { MatchEventFeed, type MatchEvent } from '@match/ui/MatchEventFeed'
-import { Badge, Card } from '@ui'
+import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Link, useLocation, useParams } from 'react-router'
+import { observeGoals, type Match, type MatchStreamStatus, type ObservedGoals } from '@domain/simulator'
+import { MatchEventFeed } from '@match/ui/MatchEventFeed'
+import { MatchScoreboard } from '@match/ui/MatchScoreboard'
+import { useMatchGoals } from '@surfaces/shared/useMatchGoals'
+import { Badge, Card, PageHeader } from '@ui'
 import { getPlayerDependencies } from '../composition-root'
 
 const dependencies = getPlayerDependencies()
 
-function formatTime(iso?: string): string {
-  const date = iso ? new Date(iso) : new Date()
-  return date.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+const STREAM_LABELS: Record<Exclude<MatchStreamStatus, 'connected'>, string> = {
+  connecting: 'Connessione…',
+  retrying: 'Riconnessione…',
+  disconnected: 'Non collegato',
+  error: 'Diretta non disponibile',
 }
 
 export function MatchView() {
   const { id = '' } = useParams()
+  // The page that led here knows the table: listing the tables of a venue needs a session and a match.
+  const knownName = (useLocation().state as { tableName?: string } | null)?.tableName
   const [match, setMatch] = useState<Match | undefined>(undefined)
+  const [observed, setObserved] = useState<ObservedGoals | undefined>(undefined)
   const [loading, setLoading] = useState(Boolean(id))
   const [error, setError] = useState<string | undefined>(undefined)
   const [streamStatus, setStreamStatus] = useState<MatchStreamStatus>(id ? 'connecting' : 'disconnected')
-  const [events, setEvents] = useState<MatchEvent[]>([])
-  const previousScoresRef = useRef<{ red: number; blue: number } | null>(null)
-  const queryClient = useQueryClient()
-  const isMatchFinal = match?.status === 'COMPLETED' || match?.status === 'CANCELLED'
+  const isFinal = match?.status === 'COMPLETED' || match?.status === 'CANCELLED'
   const matchDetailQuery = useQuery({
     queryKey: ['match', 'detail', match?.id],
     queryFn: async () => (await dependencies.matches.getMatch(match!.id)) ?? null,
-    enabled: Boolean(match?.id && isMatchFinal),
+    enabled: Boolean(match?.id && isFinal),
   })
-  const timelineQuery = useQuery({
-    queryKey: ['match', 'timeline', match?.id],
-    queryFn: async () => (await dependencies.matches.getMatchTimeline(match!.id)) ?? [],
-    enabled: Boolean(match?.id),
+  const tablesQuery = useQuery({
+    queryKey: ['catalog', 'tables', match?.venueId],
+    queryFn: () => dependencies.catalog.listTables(match!.venueId),
+    enabled: Boolean(match?.venueId) && !knownName,
   })
 
   useEffect(() => {
     if (!id) return
     let cancelled = false
     let streamUpdated = false
-    previousScoresRef.current = null
 
-    const recordMatchUpdate = (nextMatch: Match) => {
-      const redScore = nextMatch.sides.find((s) => s.side === 'RED')?.score ?? 0
-      const blueScore = nextMatch.sides.find((s) => s.side === 'BLUE')?.score ?? 0
-      const redName = nextMatch.sides.find((s) => s.side === 'RED')?.displayName ?? 'Rosso'
-      const blueName = nextMatch.sides.find((s) => s.side === 'BLUE')?.displayName ?? 'Blu'
-
-      setEvents((current) => {
-        const prev = previousScoresRef.current
-        if (!prev) {
-          previousScoresRef.current = { red: redScore, blue: blueScore }
-          return [
-            {
-              id: `init-${nextMatch.id}`,
-              time: formatTime(nextMatch.startedAt),
-              message: `Partita ${nextMatch.status === 'IN_PROGRESS' ? 'in corso' : nextMatch.status.toLowerCase()} · ${redName} vs ${blueName}`,
-              tone: 'system',
-            },
-          ]
-        }
-
-        const updates: MatchEvent[] = []
-        if (redScore > prev.red) {
-          updates.push({
-            id: crypto.randomUUID(),
-            time: formatTime(),
-            message: `${redName} ha segnato · ${redScore}-${blueScore}`,
-            tone: 'score',
-          })
-        }
-        if (blueScore > prev.blue) {
-          updates.push({
-            id: crypto.randomUUID(),
-            time: formatTime(),
-            message: `${blueName} ha segnato · ${redScore}-${blueScore}`,
-            tone: 'score',
-          })
-        }
-        previousScoresRef.current = { red: redScore, blue: blueScore }
-        return updates.length > 0 ? [...updates, ...current] : current
-      })
-      if (nextMatch.status === 'COMPLETED' || nextMatch.status === 'CANCELLED') {
-        void queryClient.invalidateQueries({
-          queryKey: ['match', 'timeline', nextMatch.id],
-        })
-      }
+    const showMatch = (nextMatch: Match) => {
+      const seenAt = new Date().toISOString()
+      setMatch(nextMatch)
+      setObserved((current) => observeGoals(current, nextMatch, seenAt))
+      setLoading(false)
+      setError(undefined)
     }
 
     const unsubscribe = dependencies.matches.subscribe(
       id,
       (nextMatch) => {
         streamUpdated = true
-        if (cancelled) return
-        setMatch(nextMatch)
-        setLoading(false)
-        setError(undefined)
-        recordMatchUpdate(nextMatch)
+        if (!cancelled) showMatch(nextMatch)
       },
       (status) => {
         if (!cancelled) setStreamStatus(status)
@@ -105,10 +65,7 @@ export function MatchView() {
     void dependencies.matches.getCurrentMatch(id)
       .then((currentMatch) => {
         if (cancelled) return
-        if (!streamUpdated && currentMatch) {
-          setMatch(currentMatch)
-          recordMatchUpdate(currentMatch)
-        }
+        if (!streamUpdated && currentMatch) showMatch(currentMatch)
         setLoading(false)
       })
       .catch((reason: unknown) => {
@@ -122,70 +79,53 @@ export function MatchView() {
       cancelled = true
       unsubscribe()
     }
-  }, [id, queryClient])
+  }, [id])
 
-  const renderedMatch = isMatchFinal && matchDetailQuery.data
-    ? matchDetailQuery.data
-    : match
-  const red = renderedMatch?.sides.find((s) => s.side === 'RED')
-  const blue = renderedMatch?.sides.find((s) => s.side === 'BLUE')
-  const isFinal = isMatchFinal
-  const timelineEvents = isFinal && timelineQuery.data?.length
-    ? mapTimelineEvents(timelineQuery.data, renderedMatch)
-    : events
+  const renderedMatch = isFinal && matchDetailQuery.data ? matchDetailQuery.data : match
+  const feed = useMatchGoals(dependencies.matches, renderedMatch, observed)
+  const tableName = knownName ?? tablesQuery.data?.find((table) => table.id === id)?.name
 
   return (
     <div className="cg-mobile-page space-y-6">
-      <div className="flex items-start justify-between gap-4 border-b border-[var(--cg-color-border-subtle)] pb-5">
-        <div>
-          <Badge tone={streamStatus === 'connected' ? 'blue' : 'warning'}>
-            {streamStatus === 'connected' ? 'Sessione live' : streamStatus}
+      <PageHeader
+        back={{ to: '/lobby', label: 'Torna alla lobby' }}
+        title={tableName ?? 'Partita'}
+        description={renderedMatch ? `Si vince a ${renderedMatch.pointsToWin} gol` : undefined}
+        actions={renderedMatch && (
+          <Badge tone={isFinal ? 'neutral' : streamStatus === 'connected' ? 'success' : 'warning'}>
+            {isFinal
+              ? renderedMatch.status === 'CANCELLED' ? 'Annullata' : 'Conclusa'
+              : streamStatus === 'connected' ? 'In corso' : STREAM_LABELS[streamStatus]}
           </Badge>
-          <h1 className="mt-2 text-2xl font-bold">Stanza di gioco</h1>
-          <p className="mt-1 text-xs text-[var(--cg-color-label-secondary)]">
-            {id ? `Tavolo #${id}` : 'Nessun tavolo selezionato'}
-          </p>
-        </div>
-        <Link to="/lobby" className="cg-button cg-button-secondary text-sm">← Lobby</Link>
-      </div>
+        )}
+      />
 
       {loading ? (
-        <Card elevated><p role="status" className="text-sm text-[var(--cg-color-label-secondary)]">Caricamento partita…</p></Card>
-      ) : error ? (
-        <Card elevated><p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">{error}</p></Card>
+        <Card elevated><p role="status" className="text-[var(--cg-color-label-secondary)]">Caricamento partita…</p></Card>
+      ) : error && !renderedMatch ? (
+        <Card elevated><p role="alert" className="text-[var(--cg-color-status-warning)]">{error}</p></Card>
       ) : !renderedMatch ? (
-        <Card elevated><p className="text-sm text-[var(--cg-color-label-secondary)]">Nessuna partita attiva su questo tavolo.</p></Card>
-      ) : (
-        <Card elevated className="space-y-5">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--cg-color-accent-label)]">
-                {isFinal ? 'Risultato finale' : 'Punteggio live'}
-              </p>
-              <h2 className="mt-1 text-xl font-bold">Primo a {renderedMatch.pointsToWin}</h2>
-            </div>
-            <Badge tone={isFinal ? 'neutral' : 'success'}>
-              {isFinal ? 'Conclusa' : 'In corso'}
-            </Badge>
-          </div>
-          <div className="flex items-center justify-between gap-6">
-            <div className="text-center flex-1">
-              <p className="font-semibold">{red?.displayName ?? 'Rosso'}</p>
-              <p data-testid="home-points" className="mt-2 text-6xl font-black leading-none tracking-tight">{red?.score ?? 0}</p>
-            </div>
-            <span className="text-2xl font-light text-[var(--cg-color-label-tertiary)]">VS</span>
-            <div className="text-center flex-1">
-              <p className="font-semibold">{blue?.displayName ?? 'Blu'}</p>
-              <p data-testid="away-points" className="mt-2 text-6xl font-black leading-none tracking-tight">{blue?.score ?? 0}</p>
-            </div>
-          </div>
+        <Card elevated className="space-y-4">
+          <p>Nessuna partita attiva su questo tavolo. Appena ne inizia una, la vedi qui.</p>
+          <Link to="/lobby" className="cg-button cg-button-secondary">Scegli un altro tavolo</Link>
         </Card>
+      ) : (
+        <>
+          <MatchScoreboard match={renderedMatch} />
+          <section aria-labelledby="match-feed-title">
+            <h2 id="match-feed-title" className="mb-1 text-lg font-bold">Cronaca</h2>
+            <MatchEventFeed
+              match={renderedMatch}
+              goals={feed.goals}
+              missing={feed.isPending ? 0 : feed.missing}
+            />
+          </section>
+        </>
       )}
 
-      {timelineEvents.length > 0 && <MatchEventFeed events={timelineEvents} />}
-      {timelineQuery.isError && (
+      {feed.isError && (
         <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">
-          Impossibile caricare lo storico degli eventi della partita.
+          Impossibile caricare i gol precedenti della partita.
         </p>
       )}
       {matchDetailQuery.isError && (
@@ -193,28 +133,6 @@ export function MatchView() {
           Impossibile caricare il dettaglio aggiornato della partita.
         </p>
       )}
-      <p className="text-center text-xs text-[var(--cg-color-label-tertiary)]">
-        I punti vengono sincronizzati automaticamente quando sei online.
-      </p>
     </div>
   )
-}
-
-function mapTimelineEvents(
-  entries: readonly MatchTimelineEntry[],
-  match: Match | undefined,
-): MatchEvent[] {
-  const redName = match?.sides.find((side) => side.side === 'RED')?.displayName ?? 'Rosso'
-  const blueName = match?.sides.find((side) => side.side === 'BLUE')?.displayName ?? 'Blu'
-
-  return entries.map((entry) => ({
-    id: `timeline-${match?.id ?? 'match'}-${entry.seq}`,
-    time: formatTime(entry.occurredAt),
-    message: entry.type === 'MatchStarted'
-      ? `Partita iniziata · ${redName} vs ${blueName}`
-      : entry.type === 'MatchEnded'
-        ? 'Partita conclusa'
-        : `${entry.side === 'BLUE' ? blueName : redName} ha segnato`,
-    tone: entry.type === 'GoalScored' ? 'score' : 'system',
-  }))
 }

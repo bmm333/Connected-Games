@@ -45,9 +45,10 @@ export function createCommunicationServices(
       retryingFetch,
       publicFetch,
     ),
+    // Reading a match is public: a session that is over must not hide the score of a table.
     matches: {
-      ...createMatchRestClient(config.apiBaseUrl, retryingFetch),
-      ...createMatchSseClient(config.sseUrl ?? config.apiBaseUrl, authenticatedFetch),
+      ...createMatchRestClient(config.apiBaseUrl, publicFetch),
+      ...createMatchSseClient(config.sseUrl ?? config.apiBaseUrl),
     },
     matchDisplay,
     stats: createStatsRepository(

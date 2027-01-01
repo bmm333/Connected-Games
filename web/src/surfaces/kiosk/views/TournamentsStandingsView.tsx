@@ -9,6 +9,7 @@ import type {
   TournamentStanding,
 } from '@domain/tournament/TournamentRepository'
 import { useNetworkStatus } from '@shared/offline/useNetworkStatus'
+import { tournamentResultText, TOURNAMENT_STATUS_LABELS } from '@shared/lib/tournamentStatus'
 import './TournamentsStandingsView.css'
 
 type TournamentApi = Pick<
@@ -143,16 +144,6 @@ function chooseTournament(tournaments: readonly Tournament[]): string | undefine
     tournaments[0]?.id
 }
 
-function tournamentStatusLabel(status: Tournament['status']): string {
-  switch (status) {
-    case 'REGISTRATION_OPEN': return 'Iscrizioni aperte'
-    case 'IN_PROGRESS': return 'In corso'
-    case 'COMPLETED': return 'Concluso'
-    case 'DRAFT': return 'Bozza'
-    case 'CANCELLED': return 'Annullato'
-  }
-}
-
 function matchSideName(match: TournamentMatch, side: 'RED' | 'BLUE'): string {
   const participant = match.sides.find((entry) => entry.side === side)
   return participant?.displayName ?? (participant?.participantId
@@ -272,10 +263,7 @@ export function TournamentsStandingsView({
     <section className="cg-tournaments-view" aria-label="Tornei e classifiche">
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div>
-          <p className="text-sm font-bold uppercase tracking-[0.18em] text-[var(--cg-color-accent-label)]">
-            Arena · Torneo
-          </p>
-          <h2 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-5xl">
+          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
             Tornei e classifiche
           </h2>
         </div>
@@ -299,17 +287,16 @@ export function TournamentsStandingsView({
             >
               {tournamentOptions.map((tournament) => (
                 <option key={tournament.id} value={tournament.id}>
-                  {tournament.name} · {tournamentStatusLabel(tournament.status)}
+                  {tournament.name} · {TOURNAMENT_STATUS_LABELS[tournament.status]}
                 </option>
               ))}
             </select>
           </label>
           <span
-            className={`cg-kiosk-network-indicator${isOffline ? ' is-offline' : ''}`}
+            className={isOffline ? 'text-[var(--cg-color-status-warning)]' : 'sr-only'}
             role="status"
             aria-live="polite"
           >
-            <span className="cg-status-dot" />
             {isOffline
               ? snapshot || tournamentListQuery.data
                 ? 'Offline · dati salvati'
@@ -326,7 +313,7 @@ export function TournamentsStandingsView({
       )}
 
       {!venueId ? (
-        <p className="mt-8 rounded-xl border border-[var(--cg-color-border-subtle)] p-6 text-lg text-[var(--cg-color-label-secondary)]">
+        <p className="mt-8 text-lg text-[var(--cg-color-label-secondary)]">
           Seleziona il locale aggiungendo <code>?venueId=…</code> all’URL.
         </p>
       ) : tournamentListQuery.isPending ? (
@@ -338,7 +325,7 @@ export function TournamentsStandingsView({
           Impossibile caricare i tornei e non è disponibile una copia locale.
         </p>
       ) : tournamentOptions.length === 0 ? (
-        <p className="mt-8 rounded-xl border border-[var(--cg-color-border-subtle)] p-6 text-lg text-[var(--cg-color-label-secondary)]">
+        <p className="mt-8 text-lg text-[var(--cg-color-label-secondary)]">
           Nessun torneo attivo o concluso per questo locale.
         </p>
       ) : snapshotQuery.isError && !snapshot ? (
@@ -354,25 +341,22 @@ export function TournamentsStandingsView({
                   {snapshot.tournament.name}
                 </h3>
                 <p className="mt-1 text-sm text-[var(--cg-color-label-secondary)]">
-                  {tournamentStatusLabel(snapshot.tournament.status)}
+                  {TOURNAMENT_STATUS_LABELS[snapshot.tournament.status]}
                   {snapshot.tournament.currentRound
                     ? ` · Turno ${snapshot.tournament.currentRound}`
                     : ''}
                 </p>
               </div>
-              <span className="text-sm text-[var(--cg-color-label-secondary)]">
-                Classifica ufficiale
-              </span>
             </div>
             {snapshot.standings.length === 0 ? (
-              <p className="rounded-lg border border-[var(--cg-color-border-subtle)] p-5 text-[var(--cg-color-label-secondary)]">
+              <p className="text-[var(--cg-color-label-secondary)]">
                 La classifica sarà disponibile all’inizio del torneo.
               </p>
             ) : (
               <div className="cg-tournament-table-wrap">
                 <table className="w-full border-collapse text-left">
                   <thead>
-                    <tr className="border-b border-[var(--cg-color-border-default)] text-xs uppercase tracking-wider text-[var(--cg-color-label-secondary)] sm:text-sm">
+                    <tr className="border-b border-[var(--cg-color-border-default)] text-sm text-[var(--cg-color-label-secondary)]">
                       <th className="px-3 py-3">Pos.</th>
                       <th className="px-3 py-3">Partecipante</th>
                       <th className="px-3 py-3 text-right">G</th>
@@ -387,7 +371,7 @@ export function TournamentsStandingsView({
                         key={standing.participantId}
                         className="border-b border-[var(--cg-color-border-subtle)] text-base sm:text-lg"
                       >
-                        <td className="px-3 py-4 font-bold text-[var(--cg-color-accent-label)]">
+                        <td className="px-3 py-4 font-bold text-[var(--cg-color-label-primary)]">
                           {standing.rank}
                         </td>
                         <th scope="row" className="px-3 py-4 font-semibold">
@@ -417,48 +401,45 @@ export function TournamentsStandingsView({
             <div className="mb-5 flex items-baseline justify-between gap-3">
               <div>
                 <h3 id="matches-title" className="text-xl font-bold sm:text-2xl">
-                  Turni e incontri
+                  Partite
                 </h3>
-                <p className="mt-1 text-sm text-[var(--cg-color-label-secondary)]">
-                  Prossime partite e risultati del tabellone
-                </p>
               </div>
               <span className="text-sm font-semibold text-[var(--cg-color-label-secondary)]">
-                {snapshot.matches.length} incontri
+                {snapshot.matches.length} partite
               </span>
             </div>
             {snapshot.matches.length === 0 ? (
-              <p className="rounded-lg border border-[var(--cg-color-border-subtle)] p-5 text-[var(--cg-color-label-secondary)]">
-                Gli incontri compariranno quando il torneo sarà iniziato.
+              <p className="text-[var(--cg-color-label-secondary)]">
+                Le partite compariranno all’inizio del torneo.
               </p>
             ) : (
               <div className="cg-tournament-rounds">
                 {Array.from(new Set(snapshot.matches.map((match) => match.round))).map((round) => (
                   <section key={round} aria-label={`Turno ${round}`}>
-                    <h4 className="mb-3 text-sm font-bold uppercase tracking-wider text-[var(--cg-color-accent-label)]">
+                    <h4 className="mb-3 text-sm font-bold">
                       Turno {round}
                     </h4>
-                    <ul className="grid gap-3">
+                    <ul>
                       {snapshot.matches
                         .filter((match) => match.round === round)
                         .map((match) => (
                           <li
                             key={match.id}
-                            className="rounded-lg border border-[var(--cg-color-border-subtle)] bg-[var(--cg-color-bg-secondary-elevated)] p-4"
+                            className="border-t border-[var(--cg-color-border-subtle)] py-3"
                           >
                             <div className="flex items-center justify-between gap-4">
                               <span className="min-w-0 truncate font-semibold">
                                 {matchSideName(match, 'RED')}
-                                <span className="px-2 text-[var(--cg-color-label-tertiary)]">vs</span>
+                                {' – '}
                                 {matchSideName(match, 'BLUE')}
                               </span>
                               {match.result ? (
                                 <strong className="shrink-0 text-lg tabular-nums">
-                                  {match.result.redScore} – {match.result.blueScore}
+                                  {tournamentResultText(match.result)}
                                 </strong>
                               ) : (
                                 <span className="shrink-0 text-sm text-[var(--cg-color-label-secondary)]">
-                                  {match.status === 'READY' ? 'Pronto' : 'In attesa'}
+                                  {match.status === 'READY' ? 'Da giocare' : 'In attesa'}
                                 </span>
                               )}
                             </div>

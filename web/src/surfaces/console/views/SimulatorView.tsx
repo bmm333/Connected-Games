@@ -9,6 +9,14 @@ import { Badge, Card } from '@ui'
 import { useConsoleDependencies } from '../dependencies'
 import { AdminSectionShell } from './AdminSectionShell'
 
+const MQTT_STATUS_LABELS = {
+  offline: 'Non connesso',
+  connecting: 'Connessione…',
+  connected: 'Connesso',
+  reconnecting: 'Riconnessione…',
+  error: 'Errore di connessione',
+} as const
+
 export function SimulatorView() {
   const { simulator, tournaments } = useConsoleDependencies()
   const [venues, setVenues] = useState<readonly { id: string; name: string; city: string }[]>([])
@@ -180,15 +188,15 @@ export function SimulatorView() {
   }
 
   return (
-    <AdminSectionShell title="Match Simulator" description="Simula un hub e pubblica gli eventi di partita definiti nei contratti AsyncAPI.">
+    <AdminSectionShell title="Simulatore" description="Fa finta di essere un hub: serve per provare le partite senza un tavolo vero.">
       <Card elevated className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold">Connessione hub</h2>
-            <p className="text-sm text-[var(--cg-color-label-secondary)]">Gli ack vengono ascoltati sul topic del locale selezionato.</p>
+            <p className="text-sm text-[var(--cg-color-label-secondary)]">Le conferme arrivano dal locale scelto qui sotto.</p>
           </div>
           <div className="flex items-center gap-2">
-            <Badge tone={mqttStatus === 'connected' ? 'success' : mqttStatus === 'error' || mqttStatus === 'reconnecting' ? 'warning' : 'neutral'}>{mqttStatus}</Badge>
+            <Badge tone={mqttStatus === 'connected' ? 'success' : mqttStatus === 'error' || mqttStatus === 'reconnecting' ? 'warning' : 'neutral'}>{MQTT_STATUS_LABELS[mqttStatus]}</Badge>
             <button type="button" className="cg-button cg-button-secondary text-sm" onClick={() => void connectMqtt()} disabled={
               mqttStatus === 'connecting' ||
               mqttStatus === 'connected' ||
@@ -201,7 +209,7 @@ export function SimulatorView() {
         </div>
         <label className="block text-sm font-semibold">
           Locale
-          <select className="mt-2 block w-full rounded-lg border border-[var(--cg-color-border-subtle)] bg-[var(--cg-color-bg-grouped)] p-2" value={venueId} onChange={(event) => {
+          <select className="mt-2 cg-input block w-full" value={venueId} onChange={(event) => {
             setVenueId(event.target.value)
             setTablesLoading(Boolean(event.target.value))
           }} disabled={venuesLoading}>
@@ -213,7 +221,7 @@ export function SimulatorView() {
           <label className="block text-sm font-semibold">
             Torneo in corso (opzionale)
             <select
-              className="mt-2 block w-full rounded-lg border border-[var(--cg-color-border-subtle)] bg-[var(--cg-color-bg-grouped)] p-2"
+              className="mt-2 cg-input block w-full"
               value={activeTournamentId}
               onChange={(event) => {
                 setSelectedTournamentId(event.target.value)
@@ -242,7 +250,7 @@ export function SimulatorView() {
           <label className="block text-sm font-semibold">
             Partita pronta
             <select
-              className="mt-2 block w-full rounded-lg border border-[var(--cg-color-border-subtle)] bg-[var(--cg-color-bg-grouped)] p-2"
+              className="mt-2 cg-input block w-full"
               value={selectedTournamentMatchId}
               onChange={(event) => selectTournamentMatch(event.target.value)}
               disabled={!activeTournamentId || tournamentMatchesQuery.isPending || !tournamentMatchesQuery.data?.length}
@@ -274,27 +282,27 @@ export function SimulatorView() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm font-semibold">
-            Player ID lato rosso (opzionale)
+            ID giocatore, lato rosso (opzionale)
             <input
-              className="mt-2 block w-full rounded-lg border border-[var(--cg-color-border-subtle)] bg-[var(--cg-color-bg-grouped)] p-2"
+              className="mt-2 cg-input block w-full"
               value={redParticipantId}
               onChange={(event) => {
                 setRedParticipantId(event.target.value)
                 setSelectedTournamentMatchId('')
               }}
-              placeholder="ID player o guest"
+              placeholder="ID di un giocatore o di un ospite"
             />
           </label>
           <label className="block text-sm font-semibold">
-            Player ID lato blu (opzionale)
+            ID giocatore, lato blu (opzionale)
             <input
-              className="mt-2 block w-full rounded-lg border border-[var(--cg-color-border-subtle)] bg-[var(--cg-color-bg-grouped)] p-2"
+              className="mt-2 cg-input block w-full"
               value={blueParticipantId}
               onChange={(event) => {
                 setBlueParticipantId(event.target.value)
                 setSelectedTournamentMatchId('')
               }}
-              placeholder="ID player o guest"
+              placeholder="ID di un giocatore o di un ospite"
             />
           </label>
         </div>
@@ -305,25 +313,25 @@ export function SimulatorView() {
 
       <Card elevated className="space-y-4">
         <div>
-          <h2 className="text-lg font-bold">Tavoli dal catalogo</h2>
-          <p className="text-sm text-[var(--cg-color-label-secondary)]">La lista proviene dall’API Catalog; il simulatore non definisce più dispositivi locali.</p>
+          <h2 className="text-lg font-bold">Tavoli</h2>
+          <p className="text-sm text-[var(--cg-color-label-secondary)]">Avvia una partita e segna i gol a mano.</p>
         </div>
-        {tablesLoading ? <p className="rounded-xl bg-[var(--cg-color-bg-grouped)] p-4 text-sm text-[var(--cg-color-label-secondary)]">Caricamento tavoli…</p> : !venueId || tables.length === 0 ? <p className="rounded-xl bg-[var(--cg-color-bg-grouped)] p-4 text-sm text-[var(--cg-color-label-secondary)]">Nessun tavolo disponibile.</p> : <div className="grid gap-3 sm:grid-cols-2">{tables.map((table) => {
+        {tablesLoading ? <p className="border-t border-[var(--cg-color-border-subtle)] py-4 text-sm text-[var(--cg-color-label-secondary)]">Caricamento tavoli…</p> : !venueId || tables.length === 0 ? <p className="border-t border-[var(--cg-color-border-subtle)] py-4 text-sm text-[var(--cg-color-label-secondary)]">Nessun tavolo disponibile.</p> : <div className="grid gap-3 sm:grid-cols-2">{tables.map((table) => {
           const active = activeTables.has(table.table.id)
           const tournamentMismatch = Boolean(activeTournament && (
             activeTournament.organizationId !== table.venue.organizationId ||
             activeTournament.gameTypeId !== table.gameType.id ||
             (activeTournament.venueId && activeTournament.venueId !== table.venue.id)
           ))
-          return <div key={table.table.id} className="rounded-xl bg-[var(--cg-color-bg-grouped)] p-4">
+          return <div key={table.table.id} className="border-t border-[var(--cg-color-border-subtle)] py-4">
             <div className="flex items-start justify-between gap-3">
-              <div><p className="font-semibold">{table.table.name}</p><p className="text-xs text-[var(--cg-color-label-tertiary)]">{table.gameType.name} · {table.table.status}</p></div>
-              <Badge tone={active ? 'success' : 'neutral'}>{active ? 'match live' : 'disponibile'}</Badge>
+              <div><p className="font-semibold">{table.table.name}</p><p className="text-xs text-[var(--cg-color-label-tertiary)]">{table.gameType.name}</p></div>
+              <Badge tone={active ? 'success' : 'neutral'}>{active ? 'Partita live' : 'Disponibile'}</Badge>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              {!active && <button type="button" className="cg-button cg-button-primary text-sm" onClick={() => startMatch(table)} disabled={publishing || tournamentMismatch}>Start match</button>}
+              {!active && <button type="button" className="cg-button cg-button-primary text-sm" onClick={() => startMatch(table)} disabled={publishing || tournamentMismatch}>Avvia partita</button>}
               {!active && tournamentMismatch && <p className="w-full text-xs text-[var(--cg-color-status-warning)]">Tavolo non compatibile con il gioco o il locale del torneo.</p>}
-              {active && <><button type="button" className="cg-button cg-button-secondary text-sm" onClick={() => scoreGoal(table.table.id, 'RED')} disabled={publishing}>Goal red</button><button type="button" className="cg-button cg-button-secondary text-sm" onClick={() => scoreGoal(table.table.id, 'BLUE')} disabled={publishing}>Goal blue</button><button type="button" className="cg-button cg-button-secondary text-sm" onClick={() => endMatch(table.table.id)} disabled={publishing}>Cancel match</button></>}
+              {active && <><button type="button" className="cg-button cg-button-red" onClick={() => scoreGoal(table.table.id, 'RED')} disabled={publishing}>Gol rosso</button><button type="button" className="cg-button cg-button-blue" onClick={() => scoreGoal(table.table.id, 'BLUE')} disabled={publishing}>Gol blu</button><button type="button" className="cg-button cg-button-secondary text-sm" onClick={() => endMatch(table.table.id)} disabled={publishing}>Annulla partita</button></>}
             </div>
           </div>
         })}</div>}
@@ -332,14 +340,14 @@ export function SimulatorView() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card elevated className="space-y-3">
           <h2 className="text-lg font-bold">Eventi pubblicati</h2>
-          {events.length === 0 ? <p className="text-sm text-[var(--cg-color-label-secondary)]">Nessun evento pubblicato.</p> : <ul className="space-y-2">{events.map((event) => <li key={event.eventId} className="rounded-xl bg-[var(--cg-color-bg-grouped)] p-3 text-xs"><code>{event.type} · seq {event.seq}</code><pre className="mt-2 overflow-x-auto">{JSON.stringify(event)}</pre></li>)}</ul>}
+          {events.length === 0 ? <p className="text-sm text-[var(--cg-color-label-secondary)]">Nessun evento pubblicato.</p> : <ul className="space-y-2">{events.map((event) => <li key={event.eventId} className="border-t border-[var(--cg-color-border-subtle)] py-3 text-xs"><code>{event.type} · seq {event.seq}</code><pre className="mt-2 overflow-x-auto">{JSON.stringify(event)}</pre></li>)}</ul>}
         </Card>
         <Card elevated className="space-y-3">
           <h2 className="text-lg font-bold">Ack hub</h2>
-          {acks.length === 0 ? <p className="text-sm text-[var(--cg-color-label-secondary)]">Nessun ack ricevuto.</p> : <ul className="space-y-2">{acks.map((ack, index) => <li key={`${ack}-${index}`} className="rounded-xl bg-[var(--cg-color-bg-grouped)] p-3 text-xs"><pre className="overflow-x-auto">{ack}</pre></li>)}</ul>}
+          {acks.length === 0 ? <p className="text-sm text-[var(--cg-color-label-secondary)]">Nessun ack ricevuto.</p> : <ul className="space-y-2">{acks.map((ack, index) => <li key={`${ack}-${index}`} className="border-t border-[var(--cg-color-border-subtle)] py-3 text-xs"><pre className="overflow-x-auto">{ack}</pre></li>)}</ul>}
         </Card>
       </div>
-      {error && <p role="alert" className="rounded-xl border border-[var(--cg-color-status-warning)]/30 bg-[var(--cg-color-status-warning)]/10 p-3 text-sm text-[var(--cg-color-status-warning)]">{error}</p>}
+      {error && <p role="alert" className="text-sm text-[var(--cg-color-status-warning)]">{error}</p>}
     </AdminSectionShell>
   )
 }

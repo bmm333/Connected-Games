@@ -12,7 +12,7 @@ describe('QueueView', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'Coda non disponibile' })).toBeInTheDocument()
-    expect(screen.getByText(/non espone API per leggere o modificare la coda/i)).toBeInTheDocument()
+    expect(screen.getByText(/non si può ancora vedere chi è in coda/i)).toBeInTheDocument()
     expect(screen.queryByText(/nessun giocatore in coda/i)).not.toBeInTheDocument()
   })
 })

@@ -7,6 +7,7 @@ import { ThemeProvider } from '@ui'
 import { MatchView } from './MatchView'
 
 const mocks = vi.hoisted(() => ({
+  listTables: vi.fn(),
   getCurrentMatch: vi.fn(),
   getMatch: vi.fn(),
   getMatchTimeline: vi.fn(),
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../composition-root', () => ({
   getPlayerDependencies: () => ({
+    catalog: { listTables: mocks.listTables },
     matches: {
       getCurrentMatch: mocks.getCurrentMatch,
       getMatch: mocks.getMatch,
@@ -43,6 +45,7 @@ const match: Match = {
 describe('MatchView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.listTables.mockResolvedValue([])
     mocks.getCurrentMatch.mockResolvedValue(match)
     mocks.getMatch.mockResolvedValue(match)
     mocks.getMatchTimeline.mockResolvedValue([
@@ -61,6 +64,26 @@ describe('MatchView', () => {
     })
   })
 
+  it('shows the name of the table also without a match and without a session', async () => {
+    mocks.getCurrentMatch.mockResolvedValue(undefined)
+    mocks.subscribe.mockReturnValue(vi.fn())
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ThemeProvider>
+          <MemoryRouter initialEntries={[{ pathname: '/match/table-id', state: { tableName: 'Tavolo Uno' } }]}>
+            <Routes>
+              <Route path="/match/:id" element={<MatchView />} />
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText(/Nessuna partita attiva/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Tavolo Uno' })).toBeInTheDocument()
+    expect(mocks.listTables).not.toHaveBeenCalled()
+  })
+
   it('loads the match detail and timeline for a completed match', async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -77,8 +100,11 @@ describe('MatchView', () => {
       </QueryClientProvider>,
     )
 
-    expect(await screen.findByText('Partita conclusa')).toBeInTheDocument()
-    expect(screen.getByText('Rosso ha segnato')).toBeInTheDocument()
+    expect(await screen.findByText(/Partita conclusa/)).toBeInTheDocument()
+    expect(await screen.findByText('Gol di Rosso')).toBeInTheDocument()
+    expect(screen.getByText('1–0')).toBeInTheDocument()
+    expect(screen.getByText(/^1:00, ore/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Torna alla lobby' })).toHaveAttribute('href', '/lobby')
     expect(mocks.getMatch).toHaveBeenCalledWith('match-id')
     expect(mocks.getMatchTimeline).toHaveBeenCalledWith('match-id')
   })

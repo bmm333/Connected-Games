@@ -20,10 +20,7 @@ export function GameTypesView() {
   }
 
   return (
-    <AdminSectionShell
-      title="Tipi di gioco"
-      description="Consulta le tipologie, le regole e dove sono installate."
-    >
+    <AdminSectionShell title="Tipi di gioco">
       {gameTypesQuery.isPending ? (
         <Card elevated><p role="status">Caricamento tipi di gioco…</p></Card>
       ) : gameTypesQuery.isError ? (
