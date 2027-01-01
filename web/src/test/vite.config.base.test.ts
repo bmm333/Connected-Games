@@ -5,7 +5,7 @@ describe('Vite API routing', () => {
   it('keeps service API requests out of the PWA navigation fallback', () => {
     for (const path of [
       '/api/identity/sessions/guest',
-      '/api/match/tables/table-id/live',
+      '/api/match/tables/table-id/current-match',
       '/api/stats/leaderboard',
       '/api/catalog/venues',
       '/api/tournament/tournaments',
@@ -15,6 +15,11 @@ describe('Vite API routing', () => {
     }
 
     expect(isApiRequest({ url: new URL('/lobby', 'https://app.example.test') }))
+      .toBe(false)
+  })
+
+  it('keeps the live stream out of the API read cache', () => {
+    expect(isApiRequest({ url: new URL('/api/match/tables/table-id/live', 'https://app.example.test') }))
       .toBe(false)
   })
 
