@@ -2,7 +2,9 @@ package com.connectedgames.tournament.application;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -11,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import com.connectedgames.tournament.application.port.in.Caller;
 import com.connectedgames.tournament.application.port.in.NewTournament;
 import com.connectedgames.tournament.domain.TournamentId;
+import com.connectedgames.tournament.domain.VenueId;
 import com.connectedgames.tournament.domain.standing.ScoringPolicy;
 import com.connectedgames.tournament.domain.standing.Tiebreaker;
 import com.connectedgames.tournament.domain.tournament.ParticipantKind;
@@ -19,6 +22,7 @@ import com.connectedgames.tournament.domain.tournament.Tournament;
 import com.connectedgames.tournament.domain.tournament.TournamentDetails;
 import com.connectedgames.tournament.domain.tournament.TournamentStatus;
 
+import static com.connectedgames.tournament.application.AppFixtures.ADMIN;
 import static com.connectedgames.tournament.application.AppFixtures.CHESS;
 import static com.connectedgames.tournament.application.AppFixtures.FOOSBALL;
 import static com.connectedgames.tournament.application.AppFixtures.MANAGER_A;
@@ -29,6 +33,8 @@ import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_B;
 import static com.connectedgames.tournament.application.AppFixtures.UNKNOWN_GAME;
 import static com.connectedgames.tournament.application.AppFixtures.VENUE;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE_A2;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE_B;
 import static com.connectedgames.tournament.application.AppFixtures.elimination;
 import static com.connectedgames.tournament.application.AppFixtures.playerCaller;
 import static com.connectedgames.tournament.application.Harness.FIVE_DAYS;
@@ -56,7 +62,7 @@ class ManageTournamentServiceCreateTest {
     void keepsTheDetailsOfTheRequest() {
         Tournament created = world.tournaments.create(MANAGER_A, world.request(ORG_A, CHESS));
 
-        assertThat(created.details()).isEqualTo(new TournamentDetails("Winter cup", "Fall classic", VENUE,
+        assertThat(created.details()).isEqualTo(new TournamentDetails("Winter cup", "Fall classic", Set.of(VENUE),
                 NOW.plus(SEVEN_DAYS), NOW.plus(FIVE_DAYS), 2, 16));
     }
 
@@ -64,7 +70,7 @@ class ManageTournamentServiceCreateTest {
     void keepsTheFormatAndTheScoringOfTheRequest() {
         ScoringPolicy scoring = new ScoringPolicy(BigDecimal.valueOf(2), BigDecimal.ONE, BigDecimal.ZERO,
                 List.of(Tiebreaker.WINS));
-        NewTournament request = new NewTournament(ORG_A, null, CHESS, "Cup", null,
+        NewTournament request = new NewTournament(ORG_A, Set.of(VENUE), CHESS, "Cup", null,
                 elimination(Seeding.RANDOM, true), scoring, 2, null, null, null);
 
         Tournament created = world.tournaments.create(MANAGER_A, request);
@@ -76,7 +82,7 @@ class ManageTournamentServiceCreateTest {
 
     @Test
     void keepsTheMinimumAndTheMaximumOfTheRequest() {
-        NewTournament request = new NewTournament(ORG_A, null, CHESS, "Cup", null, elimination(Seeding.MANUAL, false),
+        NewTournament request = new NewTournament(ORG_A, Set.of(VENUE), CHESS, "Cup", null, elimination(Seeding.MANUAL, false),
                 ScoringPolicy.DEFAULT, 3, 9, null, null);
 
         Tournament created = world.tournaments.create(MANAGER_A, request);
@@ -127,10 +133,85 @@ class ManageTournamentServiceCreateTest {
 
     @Test
     void aManagerOfSeveralOrganizationsCreatesForEachOfThem() {
-        Caller both = new Caller(Set.of(ORG_A, ORG_B), null);
+        Caller both = new Caller(Map.of(VENUE, ORG_A, VENUE_B, ORG_B), false, null);
 
         assertThat(world.tournaments.create(both, world.request(ORG_A, CHESS)).organizationId()).isEqualTo(ORG_A);
         assertThat(world.tournaments.create(both, world.request(ORG_B, CHESS)).organizationId()).isEqualTo(ORG_B);
+    }
+
+    @Test
+    void aManagerOfEveryVenueCreatesATournamentOverAllOfThem() {
+        Caller both = new Caller(Map.of(VENUE, ORG_A, VENUE_A2, ORG_A), false, null);
+
+        Tournament created = world.tournaments.create(both, world.request(ORG_A, Set.of(VENUE, VENUE_A2), CHESS));
+
+        assertThat(created.details().venueIds()).containsExactlyInAnyOrder(VENUE, VENUE_A2);
+        assertThat(world.venueLookups()).isEqualTo(2);
+    }
+
+    @Test
+    void aManagerOfOnlySomeOfTheVenuesCannotCreate() {
+        assertThatThrownBy(() -> world.tournaments.create(MANAGER_A,
+                world.request(ORG_A, Set.of(VENUE, VENUE_A2), CHESS)))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessage("Only a manager of every venue of the tournament can choose them");
+        assertThat(world.venueLookups()).isZero();
+        assertThat(world.repository.saves()).isZero();
+    }
+
+    @Test
+    void aRoleOfAnotherOrganizationDoesNotChooseTheVenue() {
+        Caller wrongOrganization = new Caller(Map.of(VENUE, ORG_B), false, null);
+
+        assertThatThrownBy(() -> world.tournaments.create(wrongOrganization, world.request(ORG_A, CHESS)))
+                .isInstanceOf(ForbiddenException.class);
+        assertThat(world.venueLookups()).isZero();
+    }
+
+    @Test
+    void thePlatformAdminCreatesOverAnyVenueOfTheOrganization() {
+        Tournament created = world.tournaments.create(ADMIN, world.request(ORG_A, Set.of(VENUE, VENUE_A2), CHESS));
+
+        assertThat(created.details().venueIds()).containsExactlyInAnyOrder(VENUE, VENUE_A2);
+    }
+
+    @Test
+    void aTournamentNeedsAtLeastOneVenue() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> world.tournaments.create(ADMIN, world.request(ORG_A, Set.of(), CHESS)))
+                .withMessage("A tournament has at least one venue");
+        assertThat(world.repository.saves()).isZero();
+    }
+
+    @Test
+    void aVenueOfAnotherOrganizationIsRefused() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> world.tournaments.create(ADMIN, world.request(ORG_A, Set.of(VENUE, VENUE_B), CHESS)))
+                .withMessageContaining("is not of the organization");
+        assertThat(world.repository.saves()).isZero();
+    }
+
+    @Test
+    void aVenueThatDoesNotExistIsRefused() {
+        VenueId unknown = new VenueId(new UUID(12, 99));
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> world.tournaments.create(ADMIN, world.request(ORG_A, Set.of(unknown), CHESS)))
+                .withMessageContaining("does not exist");
+        assertThat(world.repository.saves()).isZero();
+    }
+
+    @Test
+    void moreThanTwentyVenuesAreRefusedBeforeTheCatalogIsAsked() {
+        Set<VenueId> many = new HashSet<>();
+        for (int index = 0; index < 21; index++) {
+            many.add(new VenueId(new UUID(13, index)));
+        }
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> world.tournaments.create(ADMIN, world.request(ORG_A, many, CHESS)))
+                .withMessageContaining("at most 20 venues");
+        assertThat(world.venueLookups()).isZero();
     }
 
     @Test
@@ -150,6 +231,7 @@ class ManageTournamentServiceCreateTest {
                 .isInstanceOf(ForbiddenException.class);
 
         assertThat(world.catalogLookups()).isZero();
+        assertThat(world.venueLookups()).isZero();
     }
 
     @Test
@@ -162,12 +244,13 @@ class ManageTournamentServiceCreateTest {
 
     @Test
     void invalidDetailsAreRefusedBeforeTheCatalogIsAsked() {
-        NewTournament request = new NewTournament(ORG_A, null, CHESS, " ", null, elimination(Seeding.MANUAL, false),
+        NewTournament request = new NewTournament(ORG_A, Set.of(VENUE), CHESS, " ", null, elimination(Seeding.MANUAL, false),
                 ScoringPolicy.DEFAULT, 2, null, null, null);
 
         assertThatIllegalArgumentException().isThrownBy(() -> world.tournaments.create(MANAGER_A, request))
                 .withMessage("The name has from 1 to 120 characters");
         assertThat(world.catalogLookups()).isZero();
+        assertThat(world.venueLookups()).isZero();
         assertThat(world.repository.saves()).isZero();
     }
 }

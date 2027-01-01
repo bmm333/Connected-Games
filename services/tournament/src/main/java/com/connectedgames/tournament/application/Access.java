@@ -19,20 +19,25 @@ final class Access {
         return visibleTo(caller, tournaments.findByIdForUpdate(id).orElseThrow(TournamentNotFoundException::new));
     }
 
-    static Tournament loadAsManager(TournamentRepository tournaments, Caller caller, TournamentId id) {
+    static Tournament loadAsOrganizer(TournamentRepository tournaments, Caller caller, TournamentId id) {
         Tournament tournament = loadForUpdate(tournaments, caller, id);
-        requireManager(caller, tournament);
+        requireOrganizer(caller, tournament);
         return tournament;
     }
 
-    static void requireManager(Caller caller, Tournament tournament) {
-        if (!caller.manages(tournament.organizationId())) {
-            throw new ForbiddenException("Only a manager of the organization can do this");
+    static boolean organizes(Caller caller, Tournament tournament) {
+        return caller.managesAll(tournament.organizationId(), tournament.details().venueIds());
+    }
+
+    static void requireOrganizer(Caller caller, Tournament tournament) {
+        if (!organizes(caller, tournament)) {
+            throw new ForbiddenException("Only a manager of every venue of the tournament can do this");
         }
     }
 
     private static Tournament visibleTo(Caller caller, Tournament tournament) {
-        if (tournament.status() == TournamentStatus.DRAFT && !caller.manages(tournament.organizationId())) {
+        if (tournament.status() == TournamentStatus.DRAFT
+                && !caller.managesAny(tournament.organizationId(), tournament.details().venueIds())) {
             throw new TournamentNotFoundException();
         }
         return tournament;

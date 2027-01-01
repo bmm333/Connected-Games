@@ -2,6 +2,7 @@ package com.connectedgames.tournament.infrastructure;
 
 import static com.connectedgames.tournament.application.AppFixtures.CHESS;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE;
 import static com.connectedgames.tournament.application.AppFixtures.player;
 import static com.connectedgames.tournament.application.AppFixtures.playerCaller;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,7 +53,7 @@ class TournamentRoundRobinFlowTest {
     private JdbcTemplate jdbc;
 
     private final HttpClient http = HttpClient.newHttpClient();
-    private final String manager = TestIdentity.manager(ORG_A.value());
+    private final String manager = TestIdentity.manager(VENUE.value(), ORG_A.value());
 
     @BeforeEach
     void emptyTables() {
@@ -78,7 +79,7 @@ class TournamentRoundRobinFlowTest {
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString("{\"organizationId\":\"" + ORG_A.value()
-                        + "\",\"gameTypeId\":\"" + CHESS.value() + "\",\"name\":\"League\",\"format\":" + format
+                        + "\",\"venueIds\":[\"" + VENUE.value() + "\"],\"gameTypeId\":\"" + CHESS.value() + "\",\"name\":\"League\",\"format\":" + format
                         + ",\"minParticipants\":" + minParticipants + "}"))
                 .build();
         return http.send(request, HttpResponse.BodyHandlers.ofString());

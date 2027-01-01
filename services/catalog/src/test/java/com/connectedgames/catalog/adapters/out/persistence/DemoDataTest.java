@@ -1,6 +1,7 @@
 package com.connectedgames.catalog.adapters.out.persistence;
 
 import com.connectedgames.catalog.TestcontainersConfiguration;
+import com.connectedgames.catalog.domain.OrganizationId;
 import com.connectedgames.catalog.domain.gametype.GameTypeId;
 import com.connectedgames.catalog.domain.gametype.Sensor;
 import com.connectedgames.catalog.domain.gametype.SensorKind;
@@ -9,6 +10,8 @@ import com.connectedgames.catalog.domain.gametype.SensorSignal;
 import com.connectedgames.catalog.domain.gametype.Side;
 import com.connectedgames.catalog.domain.venue.VenueId;
 import com.connectedgames.catalog.domain.table.Table;
+import com.connectedgames.catalog.domain.table.TableStatus;
+import com.connectedgames.catalog.domain.venue.Venue;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -24,21 +27,27 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest(properties = "spring.flyway.locations=classpath:db/migration,classpath:db/demo")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({TestcontainersConfiguration.class, TablePersistenceAdapter.class, SensorPersistenceAdapter.class})
+@Import({TestcontainersConfiguration.class, TablePersistenceAdapter.class, SensorPersistenceAdapter.class,
+        VenuePersistenceAdapter.class})
 class DemoDataTest {
 
     private static final GameTypeId FOOSBALL = new GameTypeId(UUID.fromString("c0000000-0000-4000-8000-000000000001"));
     private static final VenueId BELVEDERE = new VenueId(UUID.fromString("b0000000-0000-4000-8000-000000000001"));
+    private static final VenueId TRASTEVERE = new VenueId(UUID.fromString("b0000000-0000-4000-8000-000000000003"));
+    private static final OrganizationId GRUPPO_BELVEDERE =
+            new OrganizationId(UUID.fromString("a0000000-0000-4000-8000-000000000001"));
 
     @Autowired DataSource dataSource;
     @Autowired TablePersistenceAdapter tables;
     @Autowired SensorPersistenceAdapter sensors;
+    @Autowired VenuePersistenceAdapter venues;
 
     private void runTheDemoScriptAgain() throws SQLException {
         Connection connection = DataSourceUtils.getConnection(dataSource);
@@ -51,6 +60,17 @@ class DemoDataTest {
     @Test
     void foosballHasItsTwoGoalSensors() {
         assertThat(sensors.findByGameType(FOOSBALL)).extracting(Sensor::name).containsExactly("Gol rosso", "Gol blu");
+    }
+
+    @Test
+    void gruppoBelvedereHasTwoBarsInRomeWithAFoosballTableEach() {
+        assertThat(venues.findAll(Optional.of("Roma"), Optional.of(GRUPPO_BELVEDERE))).extracting(Venue::name)
+                .containsExactly("Bar Belvedere", "Bar Belvedere Trastevere");
+        assertThat(tables.findByVenue(TRASTEVERE)).singleElement().satisfies(table -> {
+            assertThat(table.code().value()).isEqualTo("trastevere-t1");
+            assertThat(table.gameTypeId()).isEqualTo(FOOSBALL);
+            assertThat(table.status()).isEqualTo(TableStatus.FREE);
+        });
     }
 
     @Test

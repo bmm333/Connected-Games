@@ -1,5 +1,6 @@
 package com.connectedgames.catalog.application;
 
+import com.connectedgames.catalog.domain.OrganizationId;
 import com.connectedgames.catalog.domain.gametype.GameType;
 import com.connectedgames.catalog.domain.gametype.GameTypeId;
 import com.connectedgames.catalog.domain.gametype.Sensor;
@@ -11,6 +12,7 @@ import com.connectedgames.catalog.domain.organization.Organization;
 import com.connectedgames.catalog.domain.table.Table;
 import com.connectedgames.catalog.domain.venue.Venue;
 import com.connectedgames.catalog.domain.venue.VenueId;
+import com.connectedgames.catalog.domain.venue.VenueType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -49,13 +51,30 @@ class BrowseCatalogServiceTest {
     }
 
     @Test
-    void listsAllVenuesWithoutACityFilter() {
-        assertThat(service.listVenues(Optional.empty())).containsExactlyInAnyOrder(belvedere, aurora);
+    void listsAllVenuesWithoutAFilter() {
+        assertThat(service.listVenues(Optional.empty(), Optional.empty())).containsExactlyInAnyOrder(belvedere, aurora);
     }
 
     @Test
     void filtersVenuesByCityIgnoringCase() {
-        assertThat(service.listVenues(Optional.of("roma"))).containsExactly(belvedere);
+        assertThat(service.listVenues(Optional.of("roma"), Optional.empty())).containsExactly(belvedere);
+    }
+
+    @Test
+    void filtersVenuesByOrganizationAndByBothFilters() {
+        Venue trastevere = new Venue(new VenueId(UUID.randomUUID()), belvedere.organizationId(),
+                "Bar Belvedere Trastevere", "Via della Lungaretta 20", "Roma", VenueType.PUBLIC);
+        Venue ostia = new Venue(new VenueId(UUID.randomUUID()), belvedere.organizationId(),
+                "Bar Belvedere Ostia", "Lungomare 3", "Ostia", VenueType.PUBLIC);
+        venues.add(trastevere);
+        venues.add(ostia);
+
+        assertThat(service.listVenues(Optional.empty(), Optional.of(belvedere.organizationId())))
+                .containsExactlyInAnyOrder(belvedere, trastevere, ostia);
+        assertThat(service.listVenues(Optional.of("roma"), Optional.of(belvedere.organizationId())))
+                .containsExactlyInAnyOrder(belvedere, trastevere);
+        assertThat(service.listVenues(Optional.of("Torino"), Optional.of(belvedere.organizationId()))).isEmpty();
+        assertThat(service.listVenues(Optional.empty(), Optional.of(new OrganizationId(UUID.randomUUID())))).isEmpty();
     }
 
     @Test

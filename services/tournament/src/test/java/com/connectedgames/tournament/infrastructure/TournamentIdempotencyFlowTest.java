@@ -3,6 +3,7 @@ package com.connectedgames.tournament.infrastructure;
 import static com.connectedgames.tournament.application.AppFixtures.CHESS;
 import static com.connectedgames.tournament.application.AppFixtures.MANAGER_A;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE;
 import static com.connectedgames.tournament.application.AppFixtures.player;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -13,6 +14,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -65,7 +67,7 @@ class TournamentIdempotencyFlowTest {
     private ScheduledAnnotationBeanPostProcessor scheduler;
 
     private final HttpClient http = HttpClient.newHttpClient();
-    private final String manager = TestIdentity.manager(ORG_A.value());
+    private final String manager = TestIdentity.manager(VENUE.value(), ORG_A.value());
     private final String ann = TestIdentity.player(player(1).value());
     private final String bob = TestIdentity.player(player(2).value());
 
@@ -102,7 +104,8 @@ class TournamentIdempotencyFlowTest {
     }
 
     private static String cup(String name, GameTypeId game) {
-        return "{\"organizationId\":\"" + ORG_A.value() + "\",\"gameTypeId\":\"" + game.value() + "\",\"name\":\""
+        return "{\"organizationId\":\"" + ORG_A.value() + "\",\"venueIds\":[\"" + VENUE.value() + "\"],\"gameTypeId\":\""
+                + game.value() + "\",\"name\":\""
                 + name + "\",\"format\":{\"type\":\"SINGLE_ELIMINATION\",\"seeding\":\"MANUAL\"}}";
     }
 
@@ -171,7 +174,7 @@ class TournamentIdempotencyFlowTest {
     @Test
     void theKeyBelongsToTheCaller() throws Exception {
         UUID key = UUID.randomUUID();
-        String colleague = TestIdentity.manager(ORG_A.value());
+        String colleague = TestIdentity.manager(VENUE.value(), ORG_A.value());
 
         HttpResponse<String> mine = create(manager, key, cup("Winter cup", CHESS));
         HttpResponse<String> theirs = create(colleague, key, cup("Winter cup", CHESS));
@@ -202,7 +205,7 @@ class TournamentIdempotencyFlowTest {
 
         assertThat(create(null, key, cup("Winter cup", CHESS)).statusCode()).isEqualTo(401);
         assertThat(create(ann, key, cup("Winter cup", CHESS)).statusCode()).isEqualTo(403);
-        assertThat(create(TestIdentity.manager(UUID.randomUUID()), key, cup("Winter cup", CHESS)).statusCode())
+        assertThat(create(TestIdentity.manager(UUID.randomUUID(), ORG_A.value()), key, cup("Winter cup", CHESS)).statusCode())
                 .isEqualTo(403);
 
         assertThat(count("tournament")).isZero();
@@ -471,8 +474,8 @@ class TournamentIdempotencyFlowTest {
 
     @Test
     void creatingThroughTheUseCaseWithoutAKeyLeavesNoKey() {
-        tournaments.create(MANAGER_A, new com.connectedgames.tournament.application.port.in.NewTournament(ORG_A, null,
-                CHESS, "Winter cup", null,
+        tournaments.create(MANAGER_A, new com.connectedgames.tournament.application.port.in.NewTournament(ORG_A,
+                Set.of(VENUE), CHESS, "Winter cup", null,
                 new com.connectedgames.tournament.domain.tournament.SingleEliminationSpec(
                         com.connectedgames.tournament.domain.tournament.Seeding.MANUAL, false),
                 com.connectedgames.tournament.domain.standing.ScoringPolicy.DEFAULT, 2, null, null, null));

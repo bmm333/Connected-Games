@@ -3,6 +3,7 @@ package com.connectedgames.tournament.adapters.in.web;
 import static com.connectedgames.tournament.application.AppFixtures.CHESS;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
 import static com.connectedgames.tournament.application.AppFixtures.VENUE;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE_A2;
 import static com.connectedgames.tournament.application.AppFixtures.draft;
 import static com.connectedgames.tournament.application.AppFixtures.roundRobin;
 import static com.connectedgames.tournament.application.AppFixtures.solo;
@@ -21,6 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -81,8 +83,9 @@ class TournamentCreationControllerTest {
     private static final String T = "/tournaments";
     private static final String REGISTRATIONS = T + "/" + ID.value() + "/registrations";
     private static final String CONTRACT_REGISTRATIONS = "/tournaments/{tournamentId}/registrations";
-    private static final Caller MANAGER = new Caller(Set.of(ORG_A), new PlayerId(PLAYER));
-    private static final String MINIMAL = "{\"organizationId\":\"" + ORG_A.value() + "\",\"gameTypeId\":\""
+    private static final Caller MANAGER = new Caller(Map.of(VENUE, ORG_A), false, new PlayerId(PLAYER));
+    private static final String MINIMAL = "{\"organizationId\":\"" + ORG_A.value() + "\",\"venueIds\":[\""
+            + VENUE.value() + "\"],\"gameTypeId\":\""
             + CHESS.value() + "\",\"name\":\"Winter cup\",\"format\":{\"type\":\"SINGLE_ELIMINATION\"}}";
 
     @Autowired
@@ -96,7 +99,7 @@ class TournamentCreationControllerTest {
 
     private MockHttpServletResponse send(MockHttpServletRequestBuilder request) throws Exception {
         return mvc.perform(request.with(JwtTokens.user(SUBJECT, PLAYER,
-                List.of(JwtTokens.role("VENUE_MANAGER", ORG_A.value()))))).andReturn().getResponse();
+                List.of(JwtTokens.role("VENUE_MANAGER", VENUE.value(), ORG_A.value()))))).andReturn().getResponse();
     }
 
     private static MockHttpServletRequestBuilder create(String body) {
@@ -201,8 +204,8 @@ class TournamentCreationControllerTest {
     void theRequestedFieldsAreMapped() throws Exception {
         created(draft(1, ORG_A, CHESS), false);
         UUID game = new UUID(11, 5);
-        String body = "{\"organizationId\":\"" + ORG_A.value() + "\",\"venueId\":\"" + VENUE.value()
-                + "\",\"gameTypeId\":\"" + game + "\",\"name\":\"Cup\",\"description\":\"Fall\","
+        String body = "{\"organizationId\":\"" + ORG_A.value() + "\",\"venueIds\":[\"" + VENUE.value()
+                + "\",\"" + VENUE_A2.value() + "\",\"" + VENUE.value() + "\"],\"gameTypeId\":\"" + game + "\",\"name\":\"Cup\",\"description\":\"Fall\","
                 + "\"format\":{\"type\":\"SINGLE_ELIMINATION\",\"seeding\":\"MANUAL\",\"thirdPlaceMatch\":true},"
                 + "\"scoring\":{\"win\":2,\"draw\":1,\"loss\":0,\"tiebreakers\":[\"WINS\",\"SCORE_FOR\"]},"
                 + "\"minParticipants\":4,\"maxParticipants\":16,\"startsAt\":\"2026-12-20T10:00:00Z\","
@@ -212,7 +215,8 @@ class TournamentCreationControllerTest {
 
         ArgumentCaptor<NewTournament> request = ArgumentCaptor.forClass(NewTournament.class);
         verify(tournaments).create(any(), request.capture(), any());
-        assertThat(request.getValue()).isEqualTo(new NewTournament(ORG_A, VENUE, new GameTypeId(game), "Cup", "Fall",
+        assertThat(request.getValue()).isEqualTo(new NewTournament(ORG_A, Set.of(VENUE, VENUE_A2), new GameTypeId(game), "Cup",
+                "Fall",
                 new SingleEliminationSpec(Seeding.MANUAL, true),
                 new ScoringPolicy(BigDecimal.valueOf(2), BigDecimal.ONE, BigDecimal.ZERO,
                         List.of(Tiebreaker.WINS, Tiebreaker.SCORE_FOR)),
@@ -259,7 +263,7 @@ class TournamentCreationControllerTest {
     void whatIsNotSentTakesTheDefaults() throws Exception {
         NewTournament request = requested();
 
-        assertThat(request).isEqualTo(new NewTournament(ORG_A, null, CHESS, "Winter cup", null,
+        assertThat(request).isEqualTo(new NewTournament(ORG_A, Set.of(VENUE), CHESS, "Winter cup", null,
                 new SingleEliminationSpec(Seeding.RANDOM, false), ScoringPolicy.DEFAULT, 2, null, null, null));
     }
 
@@ -296,30 +300,37 @@ class TournamentCreationControllerTest {
 
     static Stream<String> invalidBodies() {
         String org = "\"organizationId\":\"" + ORG_A.value() + "\"";
+        String venues = "\"venueIds\":[\"" + VENUE.value() + "\"]";
         String game = "\"gameTypeId\":\"" + CHESS.value() + "\"";
         String name = "\"name\":\"Cup\"";
         String format = "\"format\":{\"type\":\"SINGLE_ELIMINATION\"}";
         return Stream.of(
                 "{}",
-                "{" + String.join(",", game, name, format) + "}",
-                "{" + String.join(",", org, name, format) + "}",
-                "{" + String.join(",", org, game, format) + "}",
-                "{" + String.join(",", org, game, name) + "}",
-                "{\"organizationId\":null," + String.join(",", game, name, format) + "}",
-                "{" + String.join(",", org, game, "\"name\":null", format) + "}",
-                "{" + String.join(",", org, game, name, "\"format\":null") + "}",
-                "{" + String.join(",", org, game, name, "\"format\":{}") + "}",
-                "{" + String.join(",", org, game, name, "\"format\":{\"type\":\"SWISS\"}") + "}",
-                "{" + String.join(",", org, game, name, "\"format\":{\"type\":\"SWISS\",\"rounds\":4}") + "}",
-                "{" + String.join(",", org, game, name, "\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":0}") + "}",
-                "{" + String.join(",", org, game, name, "\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":3}") + "}",
-                "{" + String.join(",", org, game, name, "\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":-1}") + "}",
-                "{" + String.join(",", org, game, name, "\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":1.5}") + "}",
-                "{" + String.join(",", org, game, name, "\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":\"two\"}") + "}",
-                "{\"organizationId\":\"x\"," + String.join(",", game, name, format) + "}",
-                "{" + String.join(",", org, game, name, format, "\"minParticipants\":1.5") + "}",
-                "{" + String.join(",", org, game, name, format, "\"startsAt\":\"tomorrow\"") + "}",
-                "{" + String.join(",", org, game, name, format, "\"scoring\":{\"win\":\"many\"}") + "}",
+                "{" + String.join(",", venues, game, name, format) + "}",
+                "{" + String.join(",", org, venues, name, format) + "}",
+                "{" + String.join(",", org, venues, game, format) + "}",
+                "{" + String.join(",", org, venues, game, name) + "}",
+                "{\"organizationId\":null," + String.join(",", venues, game, name, format) + "}",
+                "{" + String.join(",", org, venues, game, "\"name\":null", format) + "}",
+                "{" + String.join(",", org, venues, game, name, "\"format\":null") + "}",
+                "{" + String.join(",", org, venues, game, name, "\"format\":{}") + "}",
+                "{" + String.join(",", org, venues, game, name, "\"format\":{\"type\":\"SWISS\"}") + "}",
+                "{" + String.join(",", org, venues, game, name, "\"format\":{\"type\":\"SWISS\",\"rounds\":4}") + "}",
+                "{" + String.join(",", org, venues, game, name, "\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":0}") + "}",
+                "{" + String.join(",", org, venues, game, name, "\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":3}") + "}",
+                "{" + String.join(",", org, venues, game, name, "\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":-1}") + "}",
+                "{" + String.join(",", org, venues, game, name, "\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":1.5}") + "}",
+                "{" + String.join(",", org, venues, game, name, "\"format\":{\"type\":\"ROUND_ROBIN\",\"legs\":\"two\"}") + "}",
+                "{\"organizationId\":\"x\"," + String.join(",", venues, game, name, format) + "}",
+                "{" + String.join(",", org, venues, game, name, format, "\"minParticipants\":1.5") + "}",
+                "{" + String.join(",", org, venues, game, name, format, "\"startsAt\":\"tomorrow\"") + "}",
+                "{" + String.join(",", org, venues, game, name, format, "\"scoring\":{\"win\":\"many\"}") + "}",
+                "{" + String.join(",", org, game, name, format) + "}",
+                "{" + String.join(",", org, "\"venueIds\":null", game, name, format) + "}",
+                "{" + String.join(",", org, "\"venueIds\":[]", game, name, format) + "}",
+                "{" + String.join(",", org, "\"venueIds\":[null]", game, name, format) + "}",
+                "{" + String.join(",", org, "\"venueIds\":[\"x\"]", game, name, format) + "}",
+                "{" + String.join(",", org, "\"venueIds\":\"" + VENUE.value() + "\"", game, name, format) + "}",
                 "[]",
                 "\"text\"",
                 "{");
@@ -371,7 +382,8 @@ class TournamentCreationControllerTest {
     @Test
     void theSameBodyHasTheSameFingerprintWhateverTheKeyOrderAndTheSpaces() throws Exception {
         String reordered = "{ \"format\" : {\"type\":\"SINGLE_ELIMINATION\"}, \"name\":\"Winter cup\",\n"
-                + "\"gameTypeId\":\"" + CHESS.value() + "\", \"organizationId\":\"" + ORG_A.value() + "\" }";
+                + "\"gameTypeId\":\"" + CHESS.value() + "\", \"venueIds\" : [ \"" + VENUE.value() + "\" ],"
+                + " \"organizationId\":\"" + ORG_A.value() + "\" }";
         Idempotency first = idempotencyOf(create(MINIMAL));
         Idempotency second = idempotencyOf(create(reordered, new UUID(5, 2)));
 

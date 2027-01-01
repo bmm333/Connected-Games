@@ -5,6 +5,7 @@ import static com.connectedgames.tournament.adapters.in.mqtt.Messages.expected;
 import static com.connectedgames.tournament.adapters.in.mqtt.Messages.json;
 import static com.connectedgames.tournament.adapters.in.mqtt.Messages.message;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
@@ -28,6 +29,7 @@ import ch.qos.logback.core.read.ListAppender;
 import com.connectedgames.tournament.application.port.in.CompletedMatch;
 import com.connectedgames.tournament.application.port.in.MatchCompletedResult;
 import com.connectedgames.tournament.domain.TournamentId;
+import com.connectedgames.tournament.domain.match.RejectionReason;
 
 class MatchCompletedListenerTest {
 
@@ -83,6 +85,9 @@ class MatchCompletedListenerTest {
                         "Match " + MATCH + " recorded in tournament " + TOURNAMENT.value()),
                 Arguments.of(new MatchCompletedResult.Unchanged(TOURNAMENT), Level.DEBUG,
                         "Match " + MATCH + " was already recorded in tournament " + TOURNAMENT.value()),
+                Arguments.of(new MatchCompletedResult.Rejected(TOURNAMENT, RejectionReason.OTHER_TABLE), Level.WARN,
+                        "Match " + MATCH + " kept as a rejected result of tournament " + TOURNAMENT.value()
+                                + ": OTHER_TABLE"),
                 Arguments.of(new MatchCompletedResult.Ignored("friendly"), Level.DEBUG,
                         "Match " + MATCH + " ignored: friendly"),
                 Arguments.of(new MatchCompletedResult.Discarded("wrong players"), Level.WARN,
@@ -97,6 +102,20 @@ class MatchCompletedListenerTest {
         assertThat(logs.list).singleElement().satisfies(entry -> {
             assertThat(entry.getLevel()).isEqualTo(level);
             assertThat(entry.getFormattedMessage()).isEqualTo(text);
+        });
+    }
+
+    @Test
+    void aRejectedResultIsHandledSoTheMessageIsNotSentAgain() {
+        MatchCompletedListener listener =
+                listener(new MatchCompletedResult.Rejected(TOURNAMENT, RejectionReason.NOT_ON_A_TABLE));
+
+        assertThatCode(() -> listener.onQueueMessage(json(message()))).doesNotThrowAnyException();
+
+        assertThat(applied).containsExactly(expected());
+        assertThat(logs.list).singleElement().satisfies(entry -> {
+            assertThat(entry.getLevel()).isEqualTo(Level.WARN);
+            assertThat(entry.getFormattedMessage()).endsWith(": NOT_ON_A_TABLE");
         });
     }
 

@@ -4,9 +4,12 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.hibernate.annotations.BatchSize;
 
@@ -52,7 +55,6 @@ class TournamentEntity {
     @Id
     private UUID id;
     private UUID organizationId;
-    private UUID venueId;
     private UUID gameTypeId;
     private int squadSize;
     private String name;
@@ -83,6 +85,12 @@ class TournamentEntity {
     @BatchSize(size = 64)
     private List<Tiebreaker> tiebreakers = new ArrayList<>();
 
+    @ElementCollection
+    @CollectionTable(name = "tournament_venue", joinColumns = @JoinColumn(name = "tournament_id"))
+    @Column(name = "venue_id")
+    @BatchSize(size = 64)
+    private Set<UUID> venueIds = new HashSet<>();
+
     @OneToMany(mappedBy = "tournament", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("position")
     @BatchSize(size = 64)
@@ -106,7 +114,6 @@ class TournamentEntity {
         ScoringPolicy scoring = setup.scoring();
         id = tournament.id().value();
         organizationId = tournament.organizationId().value();
-        venueId = details.venueId() == null ? null : details.venueId().value();
         gameTypeId = setup.gameTypeId().value();
         squadSize = setup.squadSize();
         name = details.name();
@@ -139,6 +146,11 @@ class TournamentEntity {
         if (!tiebreakers.equals(scoring.tiebreakers())) {
             tiebreakers.clear();
             tiebreakers.addAll(scoring.tiebreakers());
+        }
+        Set<UUID> venues = details.venueIds().stream().map(VenueId::value).collect(Collectors.toSet());
+        if (!venueIds.equals(venues)) {
+            venueIds.clear();
+            venueIds.addAll(venues);
         }
         syncRegistrations(tournament.registrations());
         syncMatches(tournament.bracket() == null ? List.of() : tournament.bracket().matches());
@@ -190,8 +202,8 @@ class TournamentEntity {
         };
         ScoringPolicy scoring = new ScoringPolicy(pointsWin, pointsDraw, pointsLoss, List.copyOf(tiebreakers));
         TournamentDetails details = new TournamentDetails(name, description,
-                venueId == null ? null : new VenueId(venueId), startsAt, registrationClosesAt, minParticipants,
-                maxParticipants);
+                venueIds.stream().map(VenueId::new).collect(Collectors.toSet()), startsAt, registrationClosesAt,
+                minParticipants, maxParticipants);
         TournamentSetup setup = new TournamentSetup(new GameTypeId(gameTypeId), squadSize, spec, scoring);
         Bracket bracket = matches.isEmpty() ? null
                 : new Bracket(matches.stream().map(TournamentMatchEntity::toDomain).toList(), spec.format().kind());

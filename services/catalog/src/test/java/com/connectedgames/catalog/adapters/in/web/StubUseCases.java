@@ -60,8 +60,9 @@ class StubUseCases {
             }
 
             @Override
-            public List<Venue> listVenues(Optional<String> city) {
-                boolean matches = city.isEmpty() || city.get().equalsIgnoreCase(BELVEDERE.city());
+            public List<Venue> listVenues(Optional<String> city, Optional<OrganizationId> organizationId) {
+                boolean matches = (city.isEmpty() || city.get().equalsIgnoreCase(BELVEDERE.city()))
+                        && (organizationId.isEmpty() || organizationId.get().equals(BELVEDERE.organizationId()));
                 return matches ? List.of(BELVEDERE) : List.of();
             }
 

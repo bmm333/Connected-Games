@@ -1,5 +1,6 @@
 package com.connectedgames.catalog.application;
 
+import com.connectedgames.catalog.domain.OrganizationId;
 import com.connectedgames.catalog.domain.venue.Venue;
 import com.connectedgames.catalog.domain.venue.VenueId;
 
@@ -33,10 +34,11 @@ class InMemoryVenueRepository implements VenueRepository{
         venues.removeIf(v -> v.id().equals(id));
     }
     @Override
-    public List<Venue> findAll(Optional<String> city)
+    public List<Venue> findAll(Optional<String> city, Optional<OrganizationId> organizationId)
     {
         return venues.stream()
                 .filter(v -> city.isEmpty() || v.city().equalsIgnoreCase(city.get()))
+                .filter(v -> organizationId.isEmpty() || v.organizationId().equals(organizationId.get()))
                 .toList();
     }
 

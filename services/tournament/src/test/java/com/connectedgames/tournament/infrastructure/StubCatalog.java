@@ -8,7 +8,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
 import com.connectedgames.tournament.application.port.out.CatalogUnavailableException;
+import com.connectedgames.tournament.application.AppFixtures;
 import com.connectedgames.tournament.application.port.out.GameTypeCatalog;
+import com.connectedgames.tournament.application.port.out.TableCatalog;
+import com.connectedgames.tournament.application.port.out.VenueCatalog;
 import com.connectedgames.tournament.domain.GameTypeId;
 
 @TestConfiguration(proxyBeanMethods = false)
@@ -26,5 +29,17 @@ class StubCatalog {
             }
             return id.equals(UNKNOWN) ? OptionalInt.empty() : OptionalInt.of(1);
         };
+    }
+
+    @Bean
+    @Primary
+    VenueCatalog stubVenues() {
+        return AppFixtures::ownerOf;
+    }
+
+    @Bean
+    @Primary
+    TableCatalog stubTables() {
+        return AppFixtures::gameOf;
     }
 }

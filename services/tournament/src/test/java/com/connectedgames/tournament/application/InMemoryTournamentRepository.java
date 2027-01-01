@@ -54,6 +54,13 @@ final class InMemoryTournamentRepository implements TournamentRepository {
         return found;
     }
 
+    Tournament holding(TournamentMatchId id) {
+        return store.values().stream()
+                .filter(tournament -> tournament.bracket() != null && tournament.bracket().find(id).isPresent())
+                .findFirst()
+                .orElseThrow();
+    }
+
     @Override
     public List<Tournament> search(TournamentSearch search) {
         List<Tournament> found = store.values().stream()
@@ -61,13 +68,14 @@ final class InMemoryTournamentRepository implements TournamentRepository {
                 .filter(tournament -> search.gameTypeId() == null
                         || tournament.setup().gameTypeId().equals(search.gameTypeId()))
                 .filter(tournament -> search.venueId() == null
-                        || search.venueId().equals(tournament.details().venueId()))
+                        || tournament.details().venueIds().contains(search.venueId()))
                 .filter(tournament -> search.organizationId() == null
                         || tournament.organizationId().equals(search.organizationId()))
                 .filter(tournament -> search.registeredPlayer() == null || tournament.registrations().stream()
                         .anyMatch(registration -> registration.hasPlayer(search.registeredPlayer())))
-                .filter(tournament -> tournament.status() != TournamentStatus.DRAFT
-                        || search.draftsOf().contains(tournament.organizationId()))
+                .filter(tournament -> tournament.status() != TournamentStatus.DRAFT || search.allDrafts()
+                        || tournament.details().venueIds().stream()
+                                .anyMatch(venue -> tournament.organizationId().equals(search.draftsAt().get(venue))))
                 .sorted(Comparator.comparing(Tournament::createdAt).reversed()
                         .thenComparing(tournament -> tournament.id().value()))
                 .toList();

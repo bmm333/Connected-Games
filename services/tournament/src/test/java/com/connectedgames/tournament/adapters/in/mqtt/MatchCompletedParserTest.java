@@ -1,5 +1,8 @@
 package com.connectedgames.tournament.adapters.in.mqtt;
 
+import static com.connectedgames.tournament.adapters.in.mqtt.Messages.GAME_TYPE;
+import static com.connectedgames.tournament.adapters.in.mqtt.Messages.TABLE;
+import static com.connectedgames.tournament.adapters.in.mqtt.Messages.VENUE;
 import static com.connectedgames.tournament.adapters.in.mqtt.Messages.changed;
 import static com.connectedgames.tournament.adapters.in.mqtt.Messages.expected;
 import static com.connectedgames.tournament.adapters.in.mqtt.Messages.json;
@@ -20,7 +23,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.connectedgames.tournament.application.port.in.CompletedMatch;
+import com.connectedgames.tournament.domain.GameTypeId;
 import com.connectedgames.tournament.domain.Side;
+import com.connectedgames.tournament.domain.TableId;
+import com.connectedgames.tournament.domain.VenueId;
 
 class MatchCompletedParserTest {
 
@@ -29,6 +35,47 @@ class MatchCompletedParserTest {
     @Test
     void readsEveryFieldTheTournamentNeeds() {
         assertThat(parser.parse(json(message()))).isEqualTo(expected());
+    }
+
+    @Test
+    void readsTheVenueTheTableAndTheGameTypeWhereTheMatchWasPlayed() {
+        CompletedMatch event = parser.parse(json(message()));
+
+        assertThat(event.venueId()).isEqualTo(new VenueId(VENUE));
+        assertThat(event.tableId()).isEqualTo(new TableId(TABLE));
+        assertThat(event.gameTypeId()).isEqualTo(new GameTypeId(GAME_TYPE));
+    }
+
+    @Test
+    void aMessageWithoutVenueTableAndGameTypeIsStillRead() {
+        String payload = changed(m -> {
+            m.remove("venueId");
+            m.remove("tableId");
+            m.remove("gameTypeId");
+        });
+
+        CompletedMatch event = parser.parse(payload);
+
+        assertThat(event.venueId()).isNull();
+        assertThat(event.tableId()).isNull();
+        assertThat(event.gameTypeId()).isNull();
+        assertThat(event.matchId()).isEqualTo(expected().matchId());
+        assertThat(event.tournamentMatchId()).isEqualTo(expected().tournamentMatchId());
+    }
+
+    @Test
+    void aNullVenueTableAndGameTypeAreMissing() {
+        String payload = changed(m -> {
+            m.put("venueId", null);
+            m.put("tableId", null);
+            m.put("gameTypeId", null);
+        });
+
+        CompletedMatch event = parser.parse(payload);
+
+        assertThat(event.venueId()).isNull();
+        assertThat(event.tableId()).isNull();
+        assertThat(event.gameTypeId()).isNull();
     }
 
     @Test
@@ -89,6 +136,9 @@ class MatchCompletedParserTest {
                 Named.of("tenant not a UUID", changed(m -> m.put("tenantId", "acme"))),
                 Named.of("no match", changed(m -> m.remove("matchId"))),
                 Named.of("tournament match not a UUID", changed(m -> m.put("tournamentMatchId", "final"))),
+                Named.of("venue not a UUID", changed(m -> m.put("venueId", "bar-belvedere"))),
+                Named.of("table not a UUID", changed(m -> m.put("tableId", "table-2"))),
+                Named.of("game type not a UUID", changed(m -> m.put("gameTypeId", "foosball"))),
                 Named.of("no reason", changed(m -> m.remove("reason"))),
                 Named.of("no end", changed(m -> m.remove("endedAt"))),
                 Named.of("end not a date", changed(m -> m.put("endedAt", "yesterday"))),

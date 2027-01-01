@@ -2,7 +2,6 @@ package com.connectedgames.tournament.adapters.in.web;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -11,6 +10,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import com.connectedgames.tournament.application.port.in.Caller;
 import com.connectedgames.tournament.domain.OrganizationId;
 import com.connectedgames.tournament.domain.PlayerId;
+import com.connectedgames.tournament.domain.VenueId;
 
 final class CallerResolver {
 
@@ -18,21 +18,32 @@ final class CallerResolver {
     }
 
     static Caller of(Jwt token) {
-        return new Caller(managedBy(token), playerOf(token));
+        List<Map<?, ?>> roles = rolesOf(token);
+        return new Caller(managedVenues(roles), has(roles, "PLATFORM_ADMIN"), playerOf(token));
     }
 
-    private static Set<OrganizationId> managedBy(Jwt token) {
+    private static List<Map<?, ?>> rolesOf(Jwt token) {
         Object claim = token.getClaim("roles");
         if (!(claim instanceof List<?> roles)) {
-            return Set.of();
+            return List.of();
         }
         return roles.stream()
                 .filter(Map.class::isInstance)
                 .<Map<?, ?>>map(Map.class::cast)
+                .toList();
+    }
+
+    private static Map<VenueId, OrganizationId> managedVenues(List<Map<?, ?>> roles) {
+        return roles.stream()
                 .filter(role -> "VENUE_MANAGER".equals(role.get("role")))
-                .filter(role -> role.get("organizationId") != null)
-                .map(role -> new OrganizationId(UUID.fromString(role.get("organizationId").toString())))
-                .collect(Collectors.toSet());
+                .filter(role -> role.get("venueId") != null && role.get("organizationId") != null)
+                .collect(Collectors.toMap(role -> new VenueId(UUID.fromString(role.get("venueId").toString())),
+                        role -> new OrganizationId(UUID.fromString(role.get("organizationId").toString())),
+                        (first, second) -> first));
+    }
+
+    private static boolean has(List<Map<?, ?>> roles, String role) {
+        return roles.stream().anyMatch(entry -> role.equals(entry.get("role")));
     }
 
     private static PlayerId playerOf(Jwt token) {

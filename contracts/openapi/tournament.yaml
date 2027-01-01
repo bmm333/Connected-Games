@@ -6,7 +6,7 @@ info:
     Tournaments, registrations, brackets and standings. The same service runs a chess tournament and a
     foosball tournament: what changes between them is declared in the tournament, not in the API.
 
-    - `format` decides how the participants are paired (single elimination, round robin, Swiss).
+    - `format` decides how the participants are paired (single elimination, round robin).
     - `scoring` decides how a result becomes points and how ties in the standings are broken.
     - `participantKind` decides who registers: a `PLAYER` (the game type is individual) or a `SQUAD`
       (the game type is played by teams). It is read from the game type of the catalog when the
@@ -25,23 +25,38 @@ info:
 
     1. `POST /tournaments/{id}/start` creates the matches. Those with both participants known are
        `READY`.
-    2. The operator picks a `READY` match in the console. The console gives the hub the
-       `tournamentMatchId` and the `participantId` and `displayName` of the two sides, and the hub
-       writes them in `MatchStarted`.
-    3. When `MatchCompleted` arrives, this service checks that the sides are those of the
-       tournament match and records the result with `source: MATCH`. If they are not, the event
-       is discarded with a log (ADR012). A `CANCELLED` match leaves the tournament match `READY`.
-    4. A table without a hub (a chess board, for example) is recorded by a manager with
-       `PUT .../result`, with `source: MANUAL`.
+    2. The organizer, or a manager of the venue, puts a `READY` match on a table of one of the venues of
+       the tournament with `PUT .../matches/{id}/table` (ADR027). A new `PUT` moves it, `DELETE` frees it.
+       The console of a venue finds the matches put on its tables with `GET .../matches?venueId=`.
+    3. The operator starts the match at that table. The console gives the hub the `tournamentMatchId`
+       and the `participantId` and `displayName` of the two sides, and the hub writes them in
+       `MatchStarted`.
+    4. When `MatchCompleted` arrives, the result counts only if it comes from the venue and the table
+       chosen for the match, with the game type of the tournament, the organization of the tournament and
+       the participants of the match; it is recorded with `source: MATCH` and the venue and table where it
+       was played. Any other result is kept as a rejected result with its reason
+       (`GET .../rejected-results`). A result from the table replaces one recorded by hand. A `CANCELLED`
+       match leaves the tournament match `READY`, and the same `matchId` received again changes nothing.
+    5. A match played without a hub is recorded by hand with `PUT .../result`, with `source: MANUAL`, by
+       the organizer or by a manager of the venue of its table.
 
     ## Who can do what
 
+    A tournament is played in a set of venues of its organization, `venueIds` (ADR027). Its organizer
+    is a `VENUE_MANAGER` of every venue of the set, or the `PLATFORM_ADMIN`. A `VENUE_MANAGER` role counts
+    only for the tournaments of the organization written in the role. A tournament created before
+    the venues existed has an empty set: any venue of the organization hosts it and only the platform
+    admin organizes it.
+
     Every authenticated token reads the tournaments that are not `DRAFT`, with their registrations,
     matches and standings: players sign up at any organization. A `DRAFT` is visible only to the
-    managers of its organization; to everyone else it does not exist (404). Creating, changing,
-    publishing, starting, cancelling, setting a result and registering someone else are for a
-    `VENUE_MANAGER` of the organization of the tournament. A player registers and withdraws only
-    itself. A token that is not allowed gets 403, and one that cannot see the tournament gets 404.
+    managers of at least one of its venues and to the platform admin; to everyone else it does not
+    exist (404). Creating, changing, deleting, publishing, starting, cancelling, seeding and registering
+    someone else are for the organizer. Putting a match on a table, freeing it and recording its result by
+    hand are for the organizer and for the managers of the venue of that table. The rejected results are
+    read by the managers of the venues of the tournament and by the platform admin. A player registers
+    and withdraws only itself. A token that is not allowed gets 403, and one that cannot see the
+    tournament gets 404.
   license:
     name: MIT
     identifier: MIT
@@ -66,7 +81,9 @@ paths:
       tags: [Tournaments]
       operationId: listTournaments
       summary: Tournaments the token can see
-      description: Most recent first. A `DRAFT` appears only to the managers of its organization.
+      description: >-
+        Most recent first. A `DRAFT` appears only to the managers of one of its venues and to the platform
+        admin.
       parameters:
         - name: status
           in: query
@@ -79,6 +96,7 @@ paths:
             format: uuid
         - name: venueId
           in: query
+          description: Only the tournaments whose `venueIds` contain this venue
           schema:
             type: string
             format: uuid
@@ -113,8 +131,9 @@ paths:
       operationId: createTournament
       summary: Create a tournament as a draft
       description: >-
-        Manager of `organizationId`. The game type must exist in the catalog: `participantKind` and
-        `squadSize` come from it. Nothing is visible to players until the tournament is published.
+        Manager of every venue of `venueIds` for `organizationId`, or the platform admin; anyone else gets 403.
+        Every venue must exist in the catalog and belong to `organizationId`, otherwise the answer is 400. The game type must exist in the catalog:
+        `participantKind` and `squadSize` come from it. Nothing is visible to players until the tournament is published.
 
         With the same `Idempotency-Key` a repeated call returns the tournament of the first one, as it is
         now. If that tournament was deleted in the meantime the answer is 404.
@@ -172,9 +191,10 @@ paths:
       operationId: updateTournament
       summary: Change a tournament
       description: >-
-        Manager of its organization. The fields that are not sent stay as they are; a nullable field is
-        cleared with `null`. `gameTypeId`, `format` and `scoring` can change only while the tournament is a
-        `DRAFT`; the other fields until it starts.
+        The organizer. The fields that are not sent stay as they are; a nullable field is cleared with
+        `null`. `gameTypeId`, `format` and `scoring` can change only while the tournament is a `DRAFT`; the
+        other fields until it starts. New `venueIds` replace the set: the caller must manage every venue of
+        the new set too, and each must belong to the organization of the tournament.
       requestBody:
         required: true
         content:
@@ -205,7 +225,7 @@ paths:
       operationId: deleteTournament
       summary: Delete a draft
       description: >-
-        Manager of its organization. Only a `DRAFT` can be deleted, a published tournament is cancelled.
+        The organizer. Only a `DRAFT` can be deleted, a published tournament is cancelled.
       responses:
         '204':
           description: Draft deleted
@@ -224,7 +244,7 @@ paths:
       operationId: publishTournament
       summary: Open the registrations
       description: >-
-        Manager of its organization. `DRAFT` becomes `REGISTRATION_OPEN`. Publishing a tournament that is
+        The organizer. `DRAFT` becomes `REGISTRATION_OPEN`. Publishing a tournament that is
         already open changes nothing and answers 200.
       parameters:
         - $ref: '#/components/parameters/TournamentId'
@@ -250,10 +270,9 @@ paths:
       operationId: startTournament
       summary: Close the registrations and create the matches
       description: >-
-        Manager of its organization. `REGISTRATION_OPEN` becomes `IN_PROGRESS` and the format creates the
-        matches: the whole bracket for a single elimination, every round for a round robin, the first round
-        for a Swiss (the next one is created when the previous is complete). It fails with 409 if there are
-        fewer registrations than `minParticipants`. Starting a tournament already started changes nothing and
+        The organizer. `REGISTRATION_OPEN` becomes `IN_PROGRESS` and the format creates the
+        matches: the whole bracket for a single elimination, every round for a round robin. It fails with 409
+        if there are fewer registrations than `minParticipants`. Starting a tournament already started changes nothing and
         answers 200.
       parameters:
         - $ref: '#/components/parameters/TournamentId'
@@ -279,7 +298,7 @@ paths:
       operationId: cancelTournament
       summary: Cancel a tournament
       description: >-
-        Manager of its organization. A tournament that is not `COMPLETED` becomes `CANCELLED`. The registrations
+        The organizer. A tournament that is not `COMPLETED` becomes `CANCELLED`. The registrations
         and the results already recorded stay readable. Cancelling a cancelled tournament answers 200.
       parameters:
         - $ref: '#/components/parameters/TournamentId'
@@ -332,11 +351,11 @@ paths:
       description: |
         Allowed while the tournament is `REGISTRATION_OPEN` and `registrationClosesAt` has not passed.
 
-        In a `PLAYER` tournament `members` is omitted and the participant is the player of the token. A
-        manager registering someone at the desk sends the player in `members`, with one member.
+        In a `PLAYER` tournament `members` is omitted and the participant is the player of the token. The
+        organizer registering someone at the desk sends the player in `members`, with one member.
 
         In a `SQUAD` tournament `members` has exactly `squadSize` players and the player of the token is
-        one of them; a manager can register any squad. A player is in at most one registration of a
+        one of them; the organizer can register any squad. A player is in at most one registration of a
         tournament.
 
         With the same `Idempotency-Key` a repeated call returns the registration of the first one, as it
@@ -382,7 +401,7 @@ paths:
       operationId: updateRegistration
       summary: Set the seed of a registration
       description: >-
-        Manager of the organization, before the tournament starts. The seed puts the participant in the
+        The organizer, before the tournament starts. The seed puts the participant in the
         bracket when the format uses `seeding: MANUAL`. Two registrations cannot have the same seed.
       requestBody:
         required: true
@@ -412,7 +431,7 @@ paths:
       operationId: withdrawRegistration
       summary: Withdraw a registration
       description: >-
-        A player of the registration, or a manager of the organization, while the tournament is
+        A player of the registration, or the organizer, while the tournament is
         `REGISTRATION_OPEN`. Once it has started a participant cannot leave.
       responses:
         '204':
@@ -449,6 +468,12 @@ paths:
           description: Only the matches of this participant
           schema:
             type: string
+        - name: venueId
+          in: query
+          description: Only the matches put on a table of this venue
+          schema:
+            type: string
+            format: uuid
         - name: limit
           in: query
           schema:
@@ -499,9 +524,10 @@ paths:
       operationId: setTournamentMatchResult
       summary: Record the result of a match by hand
       description: >-
-        Manager of the organization, for a match played without a hub. The match must be `READY` or already
-        recorded by hand: a result that came from a hub (`source: MATCH`) cannot be replaced. The winner
-        goes on in the bracket. A draw (no `winnerSide`) is refused by a single elimination.
+        The organizer, or a manager of the venue of the table of the match, for a match played without a hub.
+        The match must be `READY` or already recorded by hand: a result that came from a hub
+        (`source: MATCH`) cannot be replaced. The result keeps the table of the match, if it has one. The
+        winner goes on in the bracket. A draw (no `winnerSide`) is refused by a single elimination.
       parameters:
         - $ref: '#/components/parameters/TournamentId'
         - $ref: '#/components/parameters/TournamentMatchId'
@@ -528,6 +554,104 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+
+  /tournaments/{tournamentId}/matches/{tournamentMatchId}/table:
+    parameters:
+      - $ref: '#/components/parameters/TournamentId'
+      - $ref: '#/components/parameters/TournamentMatchId'
+    put:
+      tags: [Matches]
+      operationId: putTournamentMatchOnTable
+      summary: Put a match on a table
+      description: >-
+        The organizer, or a manager of `venueId` (and of the venue of the current table, to move the match from
+        it) when the tournament has venues; a tournament without venues is organized only by the platform admin. The tournament is `IN_PROGRESS` and the match is `READY`
+        (409 otherwise). The venue is one of `venueIds` of the tournament (any venue of its organization for
+        a tournament without venues) and the table is a table of that venue with the game type of the
+        tournament, checked with catalog (400 otherwise, 503 if catalog does not answer). A match already on
+        a table moves to the new one; the same table again changes nothing. Only a result from this table
+        counts for the match.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TableChoice'
+      responses:
+        '200':
+          description: The match is on the table
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TournamentMatch'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      tags: [Matches]
+      operationId: freeTournamentMatchTable
+      summary: Take a match off its table
+      description: >-
+        The organizer, or a manager of the venue of the table. Only a match without a result can be taken off
+        (409 otherwise); a match without a table changes nothing.
+      responses:
+        '200':
+          description: The match has no table
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TournamentMatch'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /tournaments/{tournamentId}/rejected-results:
+    get:
+      tags: [Matches]
+      operationId: listRejectedResults
+      summary: Results that did not count
+      description: >-
+        Managers of the venues of the tournament and the platform admin (403 for everyone else). Most recent
+        first. A closed match with a `tournamentMatchId` of this tournament that did not come from the table
+        of the match, with its game type, organization and participants, or that came for a match already
+        played, is listed here instead of being lost.
+      parameters:
+        - $ref: '#/components/parameters/TournamentId'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Rejected results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RejectedResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /tournaments/{tournamentId}/standings:
     get:
@@ -647,8 +771,8 @@ components:
             $ref: '#/components/schemas/Problem'
     NotFound:
       description: >-
-        Resource not found, or not visible to the token: a draft of another organization looks like
-        a tournament that does not exist
+        Resource not found, or not visible to the token: a draft of venues the token does not manage
+        looks like a tournament that does not exist
       content:
         application/problem+json:
           schema:
@@ -668,7 +792,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     ServiceUnavailable:
-      description: The catalog did not answer, so the game type cannot be checked. Try again later
+      description: The catalog did not answer, so the game type or the venues cannot be checked. Try again later
       content:
         application/problem+json:
           schema:
@@ -700,7 +824,7 @@ components:
     ResultSource:
       type: string
       description: >-
-        `MATCH` came from a closed match of the match service, `MANUAL` was recorded by a manager,
+        `MATCH` came from a closed match of the match service, `MANUAL` was recorded by hand,
         `BYE` is a participant that goes on without playing.
       enum: [MATCH, MANUAL, BYE]
 
@@ -708,7 +832,7 @@ components:
       type: string
       description: >-
         Applied in order when participants have the same points. `BUCHHOLZ` is the sum of the points of
-        the opponents, used in Swiss tournaments.
+        the opponents.
       enum: [WINS, SCORE_DIFFERENCE, SCORE_FOR, HEAD_TO_HEAD, BUCHHOLZ]
 
     ScoringPolicy:
@@ -773,38 +897,23 @@ components:
           maximum: 2
           default: 1
 
-    Swiss:
-      type: object
-      description: Not supported yet, a request with it gets 400
-      required: [type, rounds]
-      properties:
-        type:
-          type: string
-          const: SWISS
-        rounds:
-          type: integer
-          description: Participants with the same points meet in each round; nobody meets the same opponent twice
-          minimum: 1
-          maximum: 20
-
     TournamentFormat:
       description: How the participants are paired. `type` tells which member it is.
       oneOf:
         - $ref: '#/components/schemas/SingleElimination'
         - $ref: '#/components/schemas/RoundRobin'
-        - $ref: '#/components/schemas/Swiss'
       discriminator:
         propertyName: type
         mapping:
           SINGLE_ELIMINATION: '#/components/schemas/SingleElimination'
           ROUND_ROBIN: '#/components/schemas/RoundRobin'
-          SWISS: '#/components/schemas/Swiss'
 
     Tournament:
       type: object
       required:
         - id
         - organizationId
+        - venueIds
         - gameTypeId
         - name
         - status
@@ -822,10 +931,16 @@ components:
         organizationId:
           type: string
           format: uuid
-        venueId:
-          type: string
-          format: uuid
-          description: Where it is played. Missing if any venue of the organization can host a match.
+        venueIds:
+          type: array
+          description: >-
+            Venues of the organization where the matches are played. Empty only for a tournament created
+            before the venues existed: then any venue of the organization hosts it.
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
         gameTypeId:
           type: string
           format: uuid
@@ -880,14 +995,19 @@ components:
 
     TournamentCreate:
       type: object
-      required: [organizationId, gameTypeId, name, format]
+      required: [organizationId, venueIds, gameTypeId, name, format]
       properties:
         organizationId:
           type: string
           format: uuid
-        venueId:
-          type: string
-          format: uuid
+        venueIds:
+          type: array
+          description: Venues of `organizationId` where the matches are played. A repeated venue counts once.
+          minItems: 1
+          maxItems: 20
+          items:
+            type: string
+            format: uuid
         gameTypeId:
           type: string
           format: uuid
@@ -921,9 +1041,14 @@ components:
       type: object
       minProperties: 1
       properties:
-        venueId:
-          type: [string, 'null']
-          format: uuid
+        venueIds:
+          type: array
+          description: The new set of venues; it cannot be emptied
+          minItems: 1
+          maxItems: 20
+          items:
+            type: string
+            format: uuid
         gameTypeId:
           type: string
           format: uuid
@@ -1049,6 +1174,14 @@ components:
           type: string
           format: uuid
           description: The closed match of the match service, present when `source` is `MATCH`
+        venueId:
+          type: string
+          format: uuid
+          description: Venue where it was played; missing for a bye or a match recorded by hand without a table
+        tableId:
+          type: string
+          format: uuid
+          description: Table where it was played, with `venueId`
         completedAt:
           type: string
           format: date-time
@@ -1097,8 +1230,73 @@ components:
             $ref: '#/components/schemas/TournamentMatchSide'
         advancesTo:
           $ref: '#/components/schemas/AdvancesTo'
+        table:
+          $ref: '#/components/schemas/TableChoice'
         result:
           $ref: '#/components/schemas/TournamentMatchResult'
+
+    TableChoice:
+      type: object
+      description: A table of a venue of the tournament, as catalog knows it
+      required: [venueId, tableId]
+      properties:
+        venueId:
+          type: string
+          format: uuid
+        tableId:
+          type: string
+          format: uuid
+
+    RejectionReason:
+      type: string
+      description: >-
+        Why a closed match did not count. `NOT_ON_A_TABLE`: the tournament match had no table. `OTHER_TABLE`:
+        it came from another venue or table. `OTHER_GAME`: another game type. `OTHER_PARTICIPANTS`: not the
+        participants of the match. `ALREADY_PLAYED`: the match already had the result of another closed match,
+        or a result by hand that the bracket can no longer change because the next match was played.
+        `OTHER_TENANT`: it came from another organization.
+      enum: [NOT_ON_A_TABLE, OTHER_TABLE, OTHER_GAME, OTHER_PARTICIPANTS, ALREADY_PLAYED, OTHER_TENANT]
+
+    RejectedResult:
+      type: object
+      required: [matchId, tournamentMatchId, reason, redScore, blueScore, endedAt, receivedAt]
+      properties:
+        matchId:
+          type: string
+          format: uuid
+          description: The closed match of the match service
+        tournamentMatchId:
+          type: string
+          format: uuid
+        reason:
+          $ref: '#/components/schemas/RejectionReason'
+        venueId:
+          type: string
+          format: uuid
+        tableId:
+          type: string
+          format: uuid
+        gameTypeId:
+          type: string
+          format: uuid
+        winnerSide:
+          $ref: '#/components/schemas/Side'
+        redParticipantId:
+          type: string
+        blueParticipantId:
+          type: string
+        redScore:
+          type: integer
+          minimum: 0
+        blueScore:
+          type: integer
+          minimum: 0
+        endedAt:
+          type: string
+          format: date-time
+        receivedAt:
+          type: string
+          format: date-time
 
     ManualResult:
       type: object

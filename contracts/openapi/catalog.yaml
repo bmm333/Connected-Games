@@ -125,6 +125,13 @@ paths:
           required: false
           schema:
             type: string
+        - name: organizationId
+          in: query
+          required: false
+          description: Only the venues of this organization
+          schema:
+            type: string
+            format: uuid
       responses:
         '200':
           description: List of locals for user
@@ -134,6 +141,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/VenueSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
     post:

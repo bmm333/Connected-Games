@@ -12,11 +12,12 @@ final class JwtTokens {
     private JwtTokens() {
     }
 
-    static Map<String, String> role(String role, UUID organization) {
-        return organization == null
-                ? Map.of("role", role)
-                : Map.of("role", role, "venueId", UUID.randomUUID().toString(), "organizationId",
-                        organization.toString());
+    static Map<String, String> role(String role) {
+        return Map.of("role", role);
+    }
+
+    static Map<String, String> role(String role, UUID venue, UUID organization) {
+        return Map.of("role", role, "venueId", venue.toString(), "organizationId", organization.toString());
     }
 
     static JwtRequestPostProcessor user(UUID playerId, List<Map<String, String>> roles) {
@@ -33,7 +34,7 @@ final class JwtTokens {
     }
 
     static JwtRequestPostProcessor player(UUID playerId) {
-        return user(playerId, List.of(role("PLAYER", null)));
+        return user(playerId, List.of(role("PLAYER")));
     }
 
     static JwtRequestPostProcessor device(UUID organization) {

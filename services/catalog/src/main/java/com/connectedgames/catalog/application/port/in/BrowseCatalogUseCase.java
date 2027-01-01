@@ -1,5 +1,6 @@
 package com.connectedgames.catalog.application.port.in;
 
+import com.connectedgames.catalog.domain.OrganizationId;
 import com.connectedgames.catalog.domain.gametype.GameType;
 import com.connectedgames.catalog.domain.gametype.GameTypeId;
 import com.connectedgames.catalog.domain.gametype.Sensor;
@@ -15,7 +16,7 @@ import java.util.Optional;
 public interface BrowseCatalogUseCase {
 
     List<Organization> listOrganizations();
-    List<Venue> listVenues(Optional<String> city);
+    List<Venue> listVenues(Optional<String> city, Optional<OrganizationId> organizationId);
     Venue getVenue(VenueId id);
     List<Table> listTables(VenueId venueId);
     List<GameType> listGameTypes();

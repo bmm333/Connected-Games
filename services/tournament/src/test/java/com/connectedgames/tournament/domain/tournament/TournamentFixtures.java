@@ -3,6 +3,7 @@ package com.connectedgames.tournament.domain.tournament;
 import java.time.Instant;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
@@ -49,15 +50,15 @@ final class TournamentFixtures {
     }
 
     static TournamentDetails details() {
-        return new TournamentDetails("Winter cup", null, null, null, null, 2, null);
+        return new TournamentDetails("Winter cup", null, Set.of(), null, null, 2, null);
     }
 
     static TournamentDetails details(int min, Integer max) {
-        return new TournamentDetails("Winter cup", null, null, null, null, min, max);
+        return new TournamentDetails("Winter cup", null, Set.of(), null, null, min, max);
     }
 
     static TournamentDetails details(Instant registrationClosesAt) {
-        return new TournamentDetails("Winter cup", null, null, null, registrationClosesAt, 2, null);
+        return new TournamentDetails("Winter cup", null, Set.of(), null, registrationClosesAt, 2, null);
     }
 
     static TournamentSetup setup() {

@@ -9,9 +9,13 @@ import java.util.UUID;
 import com.connectedgames.tournament.domain.ResultSource;
 import com.connectedgames.tournament.domain.Side;
 import com.connectedgames.tournament.domain.TournamentId;
+import com.connectedgames.tournament.domain.VenueId;
 import com.connectedgames.tournament.domain.match.Advance;
 import com.connectedgames.tournament.domain.match.Entrant;
+import com.connectedgames.tournament.domain.match.MatchTable;
 import com.connectedgames.tournament.domain.match.Outcome;
+import com.connectedgames.tournament.domain.match.RejectedResult;
+import com.connectedgames.tournament.domain.match.RejectionReason;
 import com.connectedgames.tournament.domain.match.TournamentMatch;
 import com.connectedgames.tournament.domain.match.TournamentMatchStatus;
 import com.connectedgames.tournament.domain.registration.Member;
@@ -53,7 +57,7 @@ final class WebResponses {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record TournamentResponse(UUID id, UUID organizationId, UUID venueId, UUID gameTypeId, String name,
+    record TournamentResponse(UUID id, UUID organizationId, List<UUID> venueIds, UUID gameTypeId, String name,
                               String description, TournamentStatus status, FormatResponse format,
                               ScoringResponse scoring, ParticipantKind participantKind, int squadSize,
                               int minParticipants, Integer maxParticipants, int registeredCount,
@@ -64,7 +68,7 @@ final class WebResponses {
             TournamentSetup setup = tournament.setup();
             OptionalInt round = tournament.currentRound();
             return new TournamentResponse(tournament.id().value(), tournament.organizationId().value(),
-                    details.venueId() == null ? null : details.venueId().value(), setup.gameTypeId().value(),
+                    details.venueIds().stream().map(VenueId::value).sorted().toList(), setup.gameTypeId().value(),
                     details.name(), details.description(), tournament.status(), FormatResponse.from(setup.format()),
                     ScoringResponse.from(setup.scoring()), setup.participantKind(), setup.squadSize(),
                     details.minParticipants(), details.maxParticipants(), tournament.registeredCount(),
@@ -107,24 +111,52 @@ final class WebResponses {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record ResultResponse(ResultSource source, Side winnerSide, int redScore, int blueScore, UUID matchId,
-                          Instant completedAt) {
+                          UUID venueId, UUID tableId, Instant completedAt) {
         static ResultResponse from(Outcome outcome) {
-            return outcome == null ? null : new ResultResponse(outcome.source(), outcome.winnerSide(),
-                    outcome.redScore(), outcome.blueScore(),
-                    outcome.matchId() == null ? null : outcome.matchId().value(), outcome.completedAt());
+            if (outcome == null) {
+                return null;
+            }
+            MatchTable playedAt = outcome.playedAt();
+            return new ResultResponse(outcome.source(), outcome.winnerSide(), outcome.redScore(),
+                    outcome.blueScore(), outcome.matchId() == null ? null : outcome.matchId().value(),
+                    playedAt == null ? null : playedAt.venueId().value(),
+                    playedAt == null ? null : playedAt.tableId().value(), outcome.completedAt());
+        }
+    }
+
+    record TableResponse(UUID venueId, UUID tableId) {
+        static TableResponse from(MatchTable table) {
+            return table == null ? null : new TableResponse(table.venueId().value(), table.tableId().value());
         }
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record MatchResponse(UUID id, UUID tournamentId, int round, int slot, boolean thirdPlace,
                          TournamentMatchStatus status, List<MatchSideResponse> sides, AdvanceResponse advancesTo,
-                         ResultResponse result) {
+                         TableResponse table, ResultResponse result) {
         static MatchResponse from(TournamentId tournamentId, TournamentMatch match) {
             return new MatchResponse(match.id().value(), tournamentId.value(), match.round(), match.slot(),
                     match.thirdPlace(), match.status(),
                     List.of(MatchSideResponse.from(Side.RED, match.red()),
                             MatchSideResponse.from(Side.BLUE, match.blue())),
-                    AdvanceResponse.from(match.winnerGoesTo()), ResultResponse.from(match.outcome()));
+                    AdvanceResponse.from(match.winnerGoesTo()), TableResponse.from(match.table()),
+                    ResultResponse.from(match.outcome()));
+        }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record RejectedResultResponse(UUID matchId, UUID tournamentMatchId, RejectionReason reason, UUID venueId,
+                                  UUID tableId, UUID gameTypeId, Side winnerSide, String redParticipantId,
+                                  String blueParticipantId, int redScore, int blueScore, Instant endedAt,
+                                  Instant receivedAt) {
+        static RejectedResultResponse from(RejectedResult result) {
+            return new RejectedResultResponse(result.matchId().value(), result.tournamentMatchId().value(),
+                    result.reason(), result.venueId() == null ? null : result.venueId().value(),
+                    result.tableId() == null ? null : result.tableId().value(),
+                    result.gameTypeId() == null ? null : result.gameTypeId().value(), result.winnerSide(),
+                    result.red() == null ? null : result.red().value(),
+                    result.blue() == null ? null : result.blue().value(), result.redScore(), result.blueScore(),
+                    result.endedAt(), result.receivedAt());
         }
     }
 

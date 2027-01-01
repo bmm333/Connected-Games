@@ -195,8 +195,25 @@ class PersistenceAdaptersTest {
 
     @Test
     void filtersVenuesByCityIgnoringCase() {
-        assertThat(venues.findAll(Optional.of("roma"))).extracting(Venue::name).containsExactly("Bar Belvedere");
-        assertThat(venues.findAll(Optional.empty())).extracting(Venue::name).containsExactly("Bar Belvedere", "Circolo Aurora");
+        assertThat(venues.findAll(Optional.of("roma"), Optional.empty())).extracting(Venue::name).containsExactly("Bar Belvedere");
+        assertThat(venues.findAll(Optional.empty(), Optional.empty())).extracting(Venue::name).containsExactly("Bar Belvedere", "Circolo Aurora");
+    }
+
+    @Test
+    void filtersVenuesByOrganizationAlsoWithTheCity() {
+        UUID other = UUID.randomUUID();
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        jdbc.update("INSERT INTO catalog.organization (id, name) VALUES (?, 'Circolo Aurora APS')", other);
+        jdbc.update("INSERT INTO catalog.venue VALUES (?, ?, 'Aurora Roma', 'Via Aurelia 7', 'Roma', 'PUBLIC')", UUID.randomUUID(), other);
+        OrganizationId belvedere = new OrganizationId(ORGANIZATION);
+
+        assertThat(venues.findAll(Optional.empty(), Optional.of(belvedere))).extracting(Venue::name)
+                .containsExactly("Bar Belvedere", "Circolo Aurora");
+        assertThat(venues.findAll(Optional.of("ROMA"), Optional.of(belvedere))).extracting(Venue::name)
+                .containsExactly("Bar Belvedere");
+        assertThat(venues.findAll(Optional.of("roma"), Optional.of(new OrganizationId(other)))).extracting(Venue::name)
+                .containsExactly("Aurora Roma");
+        assertThat(venues.findAll(Optional.empty(), Optional.of(new OrganizationId(UUID.randomUUID())))).isEmpty();
     }
 
     @Test

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.connectedgames.tournament.adapters.in.web.WebResponses.MatchResponse;
 import com.connectedgames.tournament.adapters.in.web.WebResponses.RegistrationResponse;
+import com.connectedgames.tournament.adapters.in.web.WebResponses.RejectedResultResponse;
 import com.connectedgames.tournament.adapters.in.web.WebResponses.StandingResponse;
 import com.connectedgames.tournament.adapters.in.web.WebResponses.TournamentResponse;
 import com.connectedgames.tournament.application.port.in.MatchFilter;
@@ -75,6 +76,7 @@ class TournamentQueryController {
                                 @RequestParam(required = false) Integer round,
                                 @RequestParam(required = false) TournamentMatchStatus status,
                                 @RequestParam(required = false) String participantId,
+                                @RequestParam(required = false) UUID venueId,
                                 @RequestParam(defaultValue = "100") int limit,
                                 @RequestParam(defaultValue = "0") int offset) {
         if (round != null && round < 1) {
@@ -82,7 +84,8 @@ class TournamentQueryController {
         }
         TournamentId id = new TournamentId(tournamentId);
         MatchFilter filter = new MatchFilter(round, status,
-                participantId == null ? null : new ParticipantId(participantId), page(limit, offset, 500));
+                participantId == null ? null : new ParticipantId(participantId),
+                venueId == null ? null : new VenueId(venueId), page(limit, offset, 500));
         return tournaments.matches(CallerResolver.of(token), id, filter).stream()
                 .map(match -> MatchResponse.from(id, match))
                 .toList();
@@ -94,6 +97,16 @@ class TournamentQueryController {
         TournamentId id = new TournamentId(tournamentId);
         return MatchResponse.from(id,
                 tournaments.match(CallerResolver.of(token), id, new TournamentMatchId(tournamentMatchId)));
+    }
+
+    @GetMapping("/{tournamentId}/rejected-results")
+    List<RejectedResultResponse> rejectedResults(@AuthenticationPrincipal Jwt token, @PathVariable UUID tournamentId,
+                                                 @RequestParam(defaultValue = "20") int limit,
+                                                 @RequestParam(defaultValue = "0") int offset) {
+        return tournaments.rejectedResults(CallerResolver.of(token), new TournamentId(tournamentId),
+                        page(limit, offset, 100)).stream()
+                .map(RejectedResultResponse::from)
+                .toList();
     }
 
     @GetMapping("/{tournamentId}/standings")

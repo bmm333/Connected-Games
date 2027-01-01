@@ -13,6 +13,8 @@ import java.util.UUID;
 interface VenueJpaRepository extends JpaRepository<VenueEntity, UUID> {
     List<VenueEntity> findAllByOrderByName();
     List<VenueEntity> findByCityIgnoreCaseOrderByName(String city);
+    List<VenueEntity> findByOrganizationIdOrderByName(UUID organizationId);
+    List<VenueEntity> findByCityIgnoreCaseAndOrganizationIdOrderByName(String city, UUID organizationId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from VenueEntity v where v.id = :id")

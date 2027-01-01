@@ -9,6 +9,7 @@ import com.connectedgames.catalog.application.port.out.OrganizationRepository;
 import com.connectedgames.catalog.application.port.out.SensorRepository;
 import com.connectedgames.catalog.application.port.out.TableRepository;
 import com.connectedgames.catalog.application.port.out.VenueRepository;
+import com.connectedgames.catalog.domain.OrganizationId;
 import com.connectedgames.catalog.domain.gametype.GameType;
 import com.connectedgames.catalog.domain.gametype.GameTypeId;
 import com.connectedgames.catalog.domain.gametype.Sensor;
@@ -44,9 +45,9 @@ public final class BrowseCatalogService  implements BrowseCatalogUseCase{
         return organizations.findAll();
     }
     @Override 
-    public List<Venue> listVenues(Optional<String> city)
+    public List<Venue> listVenues(Optional<String> city, Optional<OrganizationId> organizationId)
     {
-        return venues.findAll(city);
+        return venues.findAll(city, organizationId);
     }
     @Override 
     public Venue getVenue(VenueId id)

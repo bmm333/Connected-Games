@@ -2,9 +2,12 @@ package com.connectedgames.tournament.adapters.out.persistence;
 
 import static com.connectedgames.tournament.application.AppFixtures.CHESS;
 import static com.connectedgames.tournament.application.AppFixtures.FOOSBALL;
+import static com.connectedgames.tournament.application.AppFixtures.FOOSBALL_TABLE;
 import static com.connectedgames.tournament.application.AppFixtures.NOW;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
+import static com.connectedgames.tournament.application.AppFixtures.TABLE;
 import static com.connectedgames.tournament.application.AppFixtures.VENUE;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE_A2;
 import static com.connectedgames.tournament.application.AppFixtures.draft;
 import static com.connectedgames.tournament.application.AppFixtures.elimination;
 import static com.connectedgames.tournament.application.AppFixtures.member;
@@ -19,6 +22,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -47,6 +52,7 @@ import com.connectedgames.tournament.domain.RegistrationId;
 import com.connectedgames.tournament.domain.ResultSource;
 import com.connectedgames.tournament.domain.Side;
 import com.connectedgames.tournament.domain.TournamentId;
+import com.connectedgames.tournament.domain.match.MatchTable;
 import com.connectedgames.tournament.domain.match.Outcome;
 import com.connectedgames.tournament.domain.match.TournamentMatch;
 import com.connectedgames.tournament.domain.match.TournamentMatchStatus;
@@ -88,6 +94,17 @@ class TournamentPersistenceAdapterTest {
     private static Tournament withThirdPlace(Tournament draft) {
         return draft.reconfigure(
                 new TournamentSetup(CHESS, 1, elimination(Seeding.MANUAL, true), ScoringPolicy.DEFAULT));
+    }
+
+    private static List<TournamentMatch> ready(Tournament tournament) {
+        return tournament.bracket().matches().stream()
+                .filter(match -> match.status() == TournamentMatchStatus.READY)
+                .toList();
+    }
+
+    private Map<String, Object> tableColumns(TournamentMatch match) {
+        return jdbc.queryForMap("select table_venue_id, table_id, played_venue_id, played_table_id "
+                + "from tournament.tournament_match where id = ?", match.id().value());
     }
 
     private static Tournament playedOut(Tournament tournament) {
@@ -307,7 +324,7 @@ class TournamentPersistenceAdapterTest {
     void everyDetailOfATournamentComesBack() {
         ScoringPolicy scoring = new ScoringPolicy(BigDecimal.valueOf(2), new BigDecimal("1.5"), BigDecimal.ONE,
                 List.of(Tiebreaker.HEAD_TO_HEAD, Tiebreaker.WINS));
-        TournamentDetails details = new TournamentDetails("Winter cup", "Fall classic", VENUE,
+        TournamentDetails details = new TournamentDetails("Winter cup", "Fall classic", Set.of(VENUE, VENUE_A2),
                 NOW.plusSeconds(7 * 86400), NOW.plusSeconds(5 * 86400), 4, 16);
         TournamentSetup setup = new TournamentSetup(FOOSBALL, 2, elimination(Seeding.RANDOM, true), scoring);
         Tournament tournament = Tournament.draft(new TournamentId(new UUID(20, 7)), ORG_A, details, setup, NOW);
@@ -510,5 +527,161 @@ class TournamentPersistenceAdapterTest {
                 round.id().value())).isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> jdbc.update("update tournament.tournament set format = 'SWISS' where id = ?",
                 elimination.id().value())).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void aMatchPutOnATableComesBackWithItsTable() {
+        Tournament tournament = started(withPlayers(open(1, ORG_A, CHESS), 1, 2, 3, 4), 100);
+        TournamentMatch match = ready(tournament).get(0);
+        adapter.save(tournament);
+
+        Tournament onTable = tournament.putOnTable(match.id(), new MatchTable(VENUE, TABLE));
+        adapter.save(onTable);
+
+        Tournament stored = adapter.findById(tournament.id()).orElseThrow();
+        assertThat(stored).isEqualTo(onTable);
+        assertThat(stored.bracket().find(match.id()).orElseThrow().table()).isEqualTo(new MatchTable(VENUE, TABLE));
+        assertThat(stored.bracket().find(ready(tournament).get(1).id()).orElseThrow().table()).isNull();
+        assertThat(tableColumns(match)).containsEntry("table_venue_id", VENUE.value())
+                .containsEntry("table_id", TABLE.value()).containsEntry("played_venue_id", null)
+                .containsEntry("played_table_id", null);
+    }
+
+    @Test
+    void aMatchMovedToAnotherTableKeepsOnlyTheNewOne() {
+        Tournament tournament = started(withPlayers(open(1, ORG_A, CHESS), 1, 2), 100);
+        TournamentMatch match = ready(tournament).get(0);
+        Tournament first = tournament.putOnTable(match.id(), new MatchTable(VENUE, TABLE));
+        adapter.save(first);
+
+        Tournament moved = first.putOnTable(match.id(), new MatchTable(VENUE, FOOSBALL_TABLE));
+        adapter.save(moved);
+
+        assertThat(adapter.findById(tournament.id())).contains(moved);
+        assertThat(tableColumns(match)).containsEntry("table_venue_id", VENUE.value())
+                .containsEntry("table_id", FOOSBALL_TABLE.value());
+    }
+
+    @Test
+    void aMatchTakenOffItsTableComesBackWithoutIt() {
+        Tournament tournament = started(withPlayers(open(1, ORG_A, CHESS), 1, 2), 100);
+        TournamentMatch match = ready(tournament).get(0);
+        Tournament onTable = tournament.putOnTable(match.id(), new MatchTable(VENUE, TABLE));
+        adapter.save(onTable);
+
+        Tournament freed = onTable.freeTable(match.id());
+        adapter.save(freed);
+
+        assertThat(adapter.findById(tournament.id())).contains(freed);
+        assertThat(adapter.findById(tournament.id()).orElseThrow().bracket().find(match.id()).orElseThrow().table())
+                .isNull();
+        assertThat(tableColumns(match)).containsEntry("table_venue_id", null).containsEntry("table_id", null);
+    }
+
+    @Test
+    void aResultKeepsTheTableWhereItWasPlayed() {
+        Tournament tournament = started(withPlayers(open(1, ORG_A, CHESS), 1, 2, 3, 4), 100);
+        TournamentMatch fromHub = ready(tournament).get(0);
+        TournamentMatch byHand = ready(tournament).get(1);
+        MatchTable table = new MatchTable(VENUE, TABLE);
+        MatchTable other = new MatchTable(VENUE, FOOSBALL_TABLE);
+        Tournament played = tournament.putOnTable(fromHub.id(), table).putOnTable(byHand.id(), other)
+                .recordResult(fromHub.id(), new Outcome(Side.RED, 3, 1, ResultSource.MATCH,
+                        new MatchId(new UUID(30, 1)), NOW.plusSeconds(500), table), NOW.plusSeconds(500))
+                .recordResult(byHand.id(), new Outcome(Side.BLUE, 0, 2, ResultSource.MANUAL, null,
+                        NOW.plusSeconds(600), other), NOW.plusSeconds(600));
+        adapter.save(tournament);
+
+        adapter.save(played);
+
+        Tournament stored = adapter.findById(tournament.id()).orElseThrow();
+        assertThat(stored).isEqualTo(played);
+        TournamentMatch storedFromHub = stored.bracket().find(fromHub.id()).orElseThrow();
+        assertThat(storedFromHub.table()).isEqualTo(table);
+        assertThat(storedFromHub.outcome().playedAt()).isEqualTo(table);
+        assertThat(stored.bracket().find(byHand.id()).orElseThrow().outcome().playedAt()).isEqualTo(other);
+        assertThat(tableColumns(fromHub)).containsEntry("table_venue_id", VENUE.value())
+                .containsEntry("table_id", TABLE.value()).containsEntry("played_venue_id", VENUE.value())
+                .containsEntry("played_table_id", TABLE.value());
+        assertThat(tableColumns(byHand)).containsEntry("played_table_id", FOOSBALL_TABLE.value());
+    }
+
+    @Test
+    void aResultByHandWithoutATableHasNoPlaceWherePlayed() {
+        Tournament tournament = started(withPlayers(open(1, ORG_A, CHESS), 1, 2), 100);
+        TournamentMatch match = ready(tournament).get(0);
+        Tournament played = tournament.recordResult(match.id(),
+                new Outcome(Side.RED, 2, 0, ResultSource.MANUAL, null, NOW.plusSeconds(500)), NOW.plusSeconds(500));
+
+        adapter.save(played);
+
+        TournamentMatch stored = adapter.findById(tournament.id()).orElseThrow().bracket().find(match.id())
+                .orElseThrow();
+        assertThat(stored.table()).isNull();
+        assertThat(stored.outcome().playedAt()).isNull();
+        assertThat(tableColumns(match)).containsEntry("played_venue_id", null).containsEntry("played_table_id", null);
+    }
+
+    @Test
+    void aByeIsNotPlayedAtATable() {
+        Tournament tournament = started(withPlayers(open(1, ORG_A, CHESS), 1, 2, 3), 100);
+
+        adapter.save(tournament);
+
+        assertThat(jdbc.queryForObject("select count(*) from tournament.tournament_match "
+                + "where result_source = 'BYE'", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from tournament.tournament_match "
+                + "where result_source = 'BYE' and (played_venue_id is not null or table_venue_id is not null)",
+                Integer.class)).isZero();
+        assertThat(adapter.findById(tournament.id()).orElseThrow().bracket().matches().stream()
+                .filter(match -> match.outcome() != null)
+                .allMatch(match -> match.outcome().playedAt() == null && match.table() == null)).isTrue();
+    }
+
+    @Test
+    void theDatabaseRefusesATableWithoutItsVenueAndAVenueWithoutItsTable() {
+        Tournament tournament = started(withPlayers(open(1, ORG_A, CHESS), 1, 2), 100);
+        adapter.save(tournament);
+        UUID match = ready(tournament).get(0).id().value();
+
+        assertThatThrownBy(() -> jdbc.update("update tournament.tournament_match set table_venue_id = ? "
+                + "where id = ?", VENUE.value(), match)).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("update tournament.tournament_match set table_id = ? where id = ?",
+                TABLE.value(), match)).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void theDatabaseRefusesAPlayedTableWithoutItsVenueAndAPlayedVenueWithoutItsTable() {
+        Tournament tournament = started(withPlayers(open(1, ORG_A, CHESS), 1, 2), 100);
+        TournamentMatch match = ready(tournament).get(0);
+        adapter.save(tournament.recordResult(match.id(),
+                new Outcome(Side.RED, 2, 0, ResultSource.MANUAL, null, NOW.plusSeconds(500)), NOW.plusSeconds(500)));
+
+        assertThatThrownBy(() -> jdbc.update("update tournament.tournament_match set played_venue_id = ? "
+                + "where id = ?", VENUE.value(), match.id().value()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("update tournament.tournament_match set played_table_id = ? "
+                + "where id = ?", TABLE.value(), match.id().value()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void theDatabaseRefusesAByePlayedAtATable() {
+        Tournament tournament = started(withPlayers(open(1, ORG_A, CHESS), 1, 2, 3), 100);
+        adapter.save(tournament);
+
+        assertThatThrownBy(() -> jdbc.update("update tournament.tournament_match "
+                + "set played_venue_id = ?, played_table_id = ? where result_source = 'BYE'", VENUE.value(),
+                TABLE.value())).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void theDatabaseRefusesAPlaceWherePlayedForAMatchWithoutAResult() {
+        Tournament tournament = started(withPlayers(open(1, ORG_A, CHESS), 1, 2), 100);
+        adapter.save(tournament);
+
+        assertThatThrownBy(() -> jdbc.update("update tournament.tournament_match "
+                + "set played_venue_id = ?, played_table_id = ? where id = ?", VENUE.value(), TABLE.value(),
+                ready(tournament).get(0).id().value())).isInstanceOf(DataIntegrityViolationException.class);
     }
 }

@@ -1,6 +1,7 @@
 package com.connectedgames.tournament.application.port.in;
 
 import com.connectedgames.tournament.domain.TournamentId;
+import com.connectedgames.tournament.domain.match.RejectionReason;
 
 public sealed interface MatchCompletedResult {
 
@@ -8,6 +9,9 @@ public sealed interface MatchCompletedResult {
     }
 
     record Unchanged(TournamentId tournamentId) implements MatchCompletedResult {
+    }
+
+    record Rejected(TournamentId tournamentId, RejectionReason reason) implements MatchCompletedResult {
     }
 
     record Ignored(String reason) implements MatchCompletedResult {

@@ -73,6 +73,30 @@ class CatalogControllerTest {
     }
 
     @Test
+    void passesTheOrganizationFilterToTheUseCase() throws Exception {
+        String organization = BELVEDERE.organizationId().value().toString();
+
+        mvc.perform(get("/venues").param("organizationId", organization))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Bar Belvedere"));
+
+        mvc.perform(get("/venues").param("organizationId", organization).param("city", "Torino"))
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mvc.perform(get("/venues").param("organizationId", UUID.randomUUID().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void organizationIdThatIsNotAUuidIsABadRequest() throws Exception {
+        mvc.perform(get("/venues").param("organizationId", "not-a-uuid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
     void listsTheOrganizations() throws Exception {
         mvc.perform(get("/organizations"))
                 .andExpect(status().isOk())

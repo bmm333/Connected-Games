@@ -5,7 +5,11 @@ import static com.connectedgames.tournament.application.AppFixtures.FOOSBALL;
 import static com.connectedgames.tournament.application.AppFixtures.NOW;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_B;
+import static com.connectedgames.tournament.application.AppFixtures.TABLE;
+import static com.connectedgames.tournament.application.AppFixtures.TABLE_A2;
 import static com.connectedgames.tournament.application.AppFixtures.VENUE;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE_A2;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE_B;
 import static com.connectedgames.tournament.application.AppFixtures.draft;
 import static com.connectedgames.tournament.application.AppFixtures.open;
 import static com.connectedgames.tournament.application.AppFixtures.solo;
@@ -22,6 +26,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -37,6 +42,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import com.connectedgames.tournament.application.ForbiddenException;
 import com.connectedgames.tournament.application.TournamentNotFoundException;
 import com.connectedgames.tournament.application.port.in.Caller;
 import com.connectedgames.tournament.application.port.in.MatchFilter;
@@ -55,7 +61,10 @@ import com.connectedgames.tournament.domain.TournamentId;
 import com.connectedgames.tournament.domain.TournamentMatchId;
 import com.connectedgames.tournament.domain.VenueId;
 import com.connectedgames.tournament.domain.bracket.UnknownTournamentMatchException;
+import com.connectedgames.tournament.domain.match.MatchTable;
 import com.connectedgames.tournament.domain.match.Outcome;
+import com.connectedgames.tournament.domain.match.RejectedResult;
+import com.connectedgames.tournament.domain.match.RejectionReason;
 import com.connectedgames.tournament.domain.match.TournamentMatch;
 import com.connectedgames.tournament.domain.match.TournamentMatchStatus;
 import com.connectedgames.tournament.domain.registration.Member;
@@ -125,7 +134,7 @@ class TournamentQueryControllerTest {
         TournamentSetup setup = new TournamentSetup(CHESS, 1, new SingleEliminationSpec(Seeding.MANUAL, true),
                 new ScoringPolicy(new BigDecimal("2.5"), BigDecimal.ONE, BigDecimal.ZERO,
                         List.of(Tiebreaker.WINS, Tiebreaker.SCORE_FOR)));
-        TournamentDetails details = new TournamentDetails("Winter cup", "Fall classic", VENUE,
+        TournamentDetails details = new TournamentDetails("Winter cup", "Fall classic", Set.of(VENUE_A2, VENUE),
                 Instant.parse("2026-12-10T18:00:00Z"), Instant.parse("2026-12-09T18:00:00Z"), 3, 16);
         Tournament open = Tournament.draft(ID, ORG_A, details, setup, NOW).publish();
         return started(withPlayers(open, 1, 2, 3, 4), 100);
@@ -143,9 +152,21 @@ class TournamentQueryControllerTest {
         return new Outcome(winner, 1, 0, ResultSource.MANUAL, null, NOW.plusSeconds(90));
     }
 
+    private static RejectedResult fromAnotherTable() {
+        return new RejectedResult(new MatchId(new UUID(31, 1)), new TournamentMatchId(new UUID(22, 100)),
+                RejectionReason.OTHER_TABLE, VENUE_A2, TABLE_A2, CHESS, Side.RED, new ParticipantId("ada"),
+                new ParticipantId("bob"), 5, 3, NOW.plusSeconds(100), NOW.plusSeconds(101));
+    }
+
+    private static RejectedResult withoutTable() {
+        return new RejectedResult(new MatchId(new UUID(31, 2)), new TournamentMatchId(new UUID(22, 101)),
+                RejectionReason.NOT_ON_A_TABLE, null, null, null, null, null, null, 4, 4, NOW.plusSeconds(200),
+                NOW.plusSeconds(201));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "/{id}", "/{id}/registrations", "/{id}/matches", "/{id}/matches/{id}",
-            "/{id}/standings"})
+            "/{id}/standings", "/{id}/rejected-results"})
     void everyRouteNeedsAToken(String suffix) throws Exception {
         String url = "/tournaments" + suffix.replace("{id}", ID.value().toString());
 
@@ -164,39 +185,55 @@ class TournamentQueryControllerTest {
 
     @Test
     void aManagerIsReadFromItsRoles() throws Exception {
-        Caller caller = callerOf(JwtTokens.user(PLAYER, List.of(JwtTokens.role("PLAYER", null),
-                JwtTokens.role("VENUE_MANAGER", ORG_A.value()), JwtTokens.role("VENUE_MANAGER", ORG_B.value()))));
+        Caller caller = callerOf(JwtTokens.user(PLAYER, List.of(JwtTokens.role("PLAYER"),
+                JwtTokens.role("VENUE_MANAGER", VENUE.value(), ORG_A.value()),
+                JwtTokens.role("VENUE_MANAGER", VENUE_B.value(), ORG_B.value()))));
 
-        assertThat(caller).isEqualTo(new Caller(Set.of(ORG_A, ORG_B), new PlayerId(PLAYER)));
+        assertThat(caller).isEqualTo(new Caller(Map.of(VENUE, ORG_A, VENUE_B, ORG_B), false, new PlayerId(PLAYER)));
     }
 
     @Test
     void aPlayerManagesNothing() throws Exception {
-        assertThat(callerOf(JwtTokens.player(PLAYER))).isEqualTo(new Caller(Set.of(), new PlayerId(PLAYER)));
+        assertThat(callerOf(JwtTokens.player(PLAYER))).isEqualTo(new Caller(Map.of(), false, new PlayerId(PLAYER)));
     }
 
     @Test
-    void anotherRoleWithAnOrganizationIsNotAManager() throws Exception {
-        Caller caller = callerOf(JwtTokens.user(PLAYER, List.of(JwtTokens.role("PLATFORM_ADMIN", ORG_A.value()))));
+    void thePlatformAdminIsReadFromItsRole() throws Exception {
+        Caller caller = callerOf(JwtTokens.user(PLAYER, List.of(JwtTokens.role("PLATFORM_ADMIN"))));
 
-        assertThat(caller.managerOf()).isEmpty();
+        assertThat(caller).isEqualTo(new Caller(Map.of(), true, new PlayerId(PLAYER)));
+    }
+
+    @Test
+    void anotherRoleWithAVenueIsNotAManager() throws Exception {
+        Caller caller = callerOf(JwtTokens.user(PLAYER, List.of(JwtTokens.role("GAME_ADMIN", VENUE.value(), ORG_A.value()))));
+
+        assertThat(caller).isEqualTo(new Caller(Map.of(), false, new PlayerId(PLAYER)));
+    }
+
+    @Test
+    void aManagerRoleWithoutAVenueIsIgnored() throws Exception {
+        Caller caller = callerOf(JwtTokens.user(PLAYER, List.of(JwtTokens.role("VENUE_MANAGER"))));
+
+        assertThat(caller.managedVenues()).isEmpty();
     }
 
     @Test
     void aManagerRoleWithoutAnOrganizationIsIgnored() throws Exception {
-        Caller caller = callerOf(JwtTokens.user(PLAYER, List.of(JwtTokens.role("VENUE_MANAGER", null))));
+        Caller caller = callerOf(JwtTokens.user(PLAYER,
+                List.of(Map.of("role", "VENUE_MANAGER", "venueId", VENUE.value().toString()))));
 
-        assertThat(caller.managerOf()).isEmpty();
+        assertThat(caller.managedVenues()).isEmpty();
     }
 
     @Test
     void aDeviceReadsButManagesNothing() throws Exception {
-        assertThat(callerOf(JwtTokens.device(ORG_A.value()))).isEqualTo(new Caller(Set.of(), null));
+        assertThat(callerOf(JwtTokens.device(ORG_A.value()))).isEqualTo(new Caller(Map.of(), false, null));
     }
 
     @Test
     void aTokenWithoutRolesAndPlayerIsNobody() throws Exception {
-        assertThat(callerOf(JwtTokens.withoutClaims())).isEqualTo(new Caller(Set.of(), null));
+        assertThat(callerOf(JwtTokens.withoutClaims())).isEqualTo(new Caller(Map.of(), false, null));
     }
 
     @Test
@@ -240,7 +277,13 @@ class TournamentQueryControllerTest {
             "/tournaments/00000000-0000-0014-0000-000000000001/matches?round=x",
             "/tournaments/00000000-0000-0014-0000-000000000001/matches?status=PLAYED",
             "/tournaments/00000000-0000-0014-0000-000000000001/matches?participantId= ",
-            "/tournaments/00000000-0000-0014-0000-000000000001/matches/abc"})
+            "/tournaments/00000000-0000-0014-0000-000000000001/matches?venueId=abc",
+            "/tournaments/00000000-0000-0014-0000-000000000001/matches/abc",
+            "/tournaments/00000000-0000-0014-0000-000000000001/rejected-results?limit=101",
+            "/tournaments/00000000-0000-0014-0000-000000000001/rejected-results?limit=0",
+            "/tournaments/00000000-0000-0014-0000-000000000001/rejected-results?offset=-1",
+            "/tournaments/00000000-0000-0014-0000-000000000001/rejected-results?limit=many",
+            "/tournaments/abc/rejected-results"})
     void whatIsNotValidIsABadRequest(String url) throws Exception {
         problem(call(get(url)), 400);
 
@@ -253,11 +296,14 @@ class TournamentQueryControllerTest {
 
         JsonNode body = ok(BASE, ONE);
 
-        assertThat(names(body)).containsExactlyInAnyOrder("id", "organizationId", "gameTypeId", "name", "status",
+        assertThat(names(body)).containsExactlyInAnyOrder("id", "organizationId", "venueIds", "gameTypeId", "name",
+                "status",
                 "format", "scoring", "participantKind", "squadSize", "minParticipants", "registeredCount",
                 "createdAt");
         assertThat(body.get("id").asString()).isEqualTo(ID.value().toString());
         assertThat(body.get("organizationId").asString()).isEqualTo(ORG_A.value().toString());
+        assertThat(body.get("venueIds").size()).isEqualTo(1);
+        assertThat(body.get("venueIds").get(0).asString()).isEqualTo(VENUE.value().toString());
         assertThat(body.get("gameTypeId").asString()).isEqualTo(CHESS.value().toString());
         assertThat(body.get("status").asString()).isEqualTo("DRAFT");
         assertThat(body.get("participantKind").asString()).isEqualTo("PLAYER");
@@ -275,7 +321,9 @@ class TournamentQueryControllerTest {
 
         JsonNode body = ok(BASE, ONE);
 
-        assertThat(body.get("venueId").asString()).isEqualTo(VENUE.value().toString());
+        assertThat(body.get("venueIds").size()).isEqualTo(2);
+        assertThat(body.get("venueIds").get(0).asString()).isEqualTo(VENUE.value().toString());
+        assertThat(body.get("venueIds").get(1).asString()).isEqualTo(VENUE_A2.value().toString());
         assertThat(body.get("name").asString()).isEqualTo("Winter cup");
         assertThat(body.get("description").asString()).isEqualTo("Fall classic");
         assertThat(body.get("status").asString()).isEqualTo("IN_PROGRESS");
@@ -370,8 +418,8 @@ class TournamentQueryControllerTest {
         verify(queries, org.mockito.Mockito.times(2)).matches(any(), org.mockito.ArgumentMatchers.eq(ID),
                 filter.capture());
         assertThat(filter.getAllValues()).containsExactly(
-                new MatchFilter(null, null, null, new Page(100, 0)),
-                new MatchFilter(2, TournamentMatchStatus.READY, new ParticipantId("squad-1"), new Page(500, 4)));
+                new MatchFilter(null, null, null, null, new Page(100, 0)),
+                new MatchFilter(2, TournamentMatchStatus.READY, new ParticipantId("squad-1"), null, new Page(500, 4)));
     }
 
     @Test
@@ -483,5 +531,147 @@ class TournamentQueryControllerTest {
         assertThat(body.get(1).get("scoreAgainst").asInt()).isEqualTo(1);
         assertThat(body.get(1).get("eliminatedInRound").asInt()).isEqualTo(1);
         verify(queries).standings(any(), org.mockito.ArgumentMatchers.eq(ID));
+    }
+
+    @Test
+    void theMatchesOfAVenueAreThoseOnItsTables() throws Exception {
+        when(queries.matches(any(), any(), any())).thenReturn(List.of());
+
+        ok(BASE + "/matches?venueId=" + VENUE_A2.value() + "&status=READY", ONE + "/matches");
+
+        ArgumentCaptor<MatchFilter> filter = ArgumentCaptor.forClass(MatchFilter.class);
+        verify(queries).matches(any(), org.mockito.ArgumentMatchers.eq(ID), filter.capture());
+        assertThat(filter.getValue()).isEqualTo(
+                new MatchFilter(null, TournamentMatchStatus.READY, null, VENUE_A2, new Page(100, 0)));
+    }
+
+    @Test
+    void aMatchShowsItsTableAndTheResultWhereItWasPlayed() throws Exception {
+        Tournament running = inProgress();
+        TournamentMatch first = firstRound(running).get(0);
+        TournamentMatch second = firstRound(running).get(1);
+        MatchTable table = new MatchTable(VENUE, TABLE);
+        MatchTable other = new MatchTable(VENUE_A2, TABLE_A2);
+        Tournament played = running.putOnTable(first.id(), table).putOnTable(second.id(), other)
+                .recordResult(first.id(), new Outcome(Side.BLUE, 7, 3, ResultSource.MATCH,
+                        new MatchId(new UUID(30, 1)), NOW.plusSeconds(60), table), NOW.plusSeconds(60));
+        when(queries.matches(any(), any(), any())).thenReturn(List.of(
+                played.bracket().find(first.id()).orElseThrow(), played.bracket().find(second.id()).orElseThrow()));
+
+        JsonNode body = ok(BASE + "/matches", ONE + "/matches");
+
+        JsonNode done = body.get(0);
+        assertThat(names(done)).containsExactlyInAnyOrder("id", "tournamentId", "round", "slot", "thirdPlace",
+                "status", "sides", "advancesTo", "table", "result");
+        assertThat(done.get("status").asString()).isEqualTo("COMPLETED");
+        assertThat(done.get("table").get("venueId").asString()).isEqualTo(VENUE.value().toString());
+        assertThat(done.get("table").get("tableId").asString()).isEqualTo(TABLE.value().toString());
+        assertThat(names(done.get("result"))).containsExactlyInAnyOrder("source", "winnerSide", "redScore",
+                "blueScore", "matchId", "venueId", "tableId", "completedAt");
+        assertThat(done.get("result").get("venueId").asString()).isEqualTo(VENUE.value().toString());
+        assertThat(done.get("result").get("tableId").asString()).isEqualTo(TABLE.value().toString());
+        JsonNode waiting = body.get(1);
+        assertThat(waiting.get("status").asString()).isEqualTo("READY");
+        assertThat(names(waiting.get("table"))).containsExactlyInAnyOrder("venueId", "tableId");
+        assertThat(waiting.get("table").get("venueId").asString()).isEqualTo(VENUE_A2.value().toString());
+        assertThat(waiting.get("table").get("tableId").asString()).isEqualTo(TABLE_A2.value().toString());
+        assertThat(waiting.has("result")).isFalse();
+    }
+
+    @Test
+    void aResultByHandAtATableHasTheTableButNoMatchId() throws Exception {
+        Tournament running = inProgress();
+        TournamentMatch first = firstRound(running).get(0);
+        MatchTable table = new MatchTable(VENUE_A2, TABLE_A2);
+        Tournament played = running.putOnTable(first.id(), table).recordResult(first.id(),
+                new Outcome(Side.RED, 1, 0, ResultSource.MANUAL, null, NOW.plusSeconds(90), table),
+                NOW.plusSeconds(90));
+        when(queries.match(any(), any(), any())).thenReturn(played.bracket().find(first.id()).orElseThrow());
+
+        JsonNode body = ok(BASE + "/matches/" + first.id().value(), ONE + "/matches/{tournamentMatchId}");
+
+        JsonNode result = body.get("result");
+        assertThat(result.get("source").asString()).isEqualTo("MANUAL");
+        assertThat(result.has("matchId")).isFalse();
+        assertThat(result.get("venueId").asString()).isEqualTo(VENUE_A2.value().toString());
+        assertThat(result.get("tableId").asString()).isEqualTo(TABLE_A2.value().toString());
+    }
+
+    @Test
+    void aResultByHandWithoutATableSaysNothingOfWhereItWasPlayed() throws Exception {
+        Tournament running = inProgress();
+        TournamentMatch first = firstRound(running).get(0);
+        Tournament played = running.recordResult(first.id(), byHand(Side.RED), NOW.plusSeconds(90));
+        when(queries.match(any(), any(), any())).thenReturn(played.bracket().find(first.id()).orElseThrow());
+
+        JsonNode body = ok(BASE + "/matches/" + first.id().value(), ONE + "/matches/{tournamentMatchId}");
+
+        assertThat(body.has("table")).isFalse();
+        assertThat(names(body.get("result"))).containsExactlyInAnyOrder("source", "winnerSide", "redScore",
+                "blueScore", "completedAt");
+    }
+
+    @Test
+    void theRejectedResultsCarryWhatTheHubSent() throws Exception {
+        when(queries.rejectedResults(any(), any(), any())).thenReturn(List.of(fromAnotherTable(), withoutTable()));
+
+        JsonNode body = ok(BASE + "/rejected-results", ONE + "/rejected-results");
+
+        assertThat(body.size()).isEqualTo(2);
+        JsonNode full = body.get(0);
+        assertThat(names(full)).containsExactlyInAnyOrder("matchId", "tournamentMatchId", "reason", "venueId",
+                "tableId", "gameTypeId", "winnerSide", "redParticipantId", "blueParticipantId", "redScore",
+                "blueScore", "endedAt", "receivedAt");
+        assertThat(full.get("matchId").asString()).isEqualTo(new UUID(31, 1).toString());
+        assertThat(full.get("tournamentMatchId").asString()).isEqualTo(new UUID(22, 100).toString());
+        assertThat(full.get("reason").asString()).isEqualTo("OTHER_TABLE");
+        assertThat(full.get("venueId").asString()).isEqualTo(VENUE_A2.value().toString());
+        assertThat(full.get("tableId").asString()).isEqualTo(TABLE_A2.value().toString());
+        assertThat(full.get("gameTypeId").asString()).isEqualTo(CHESS.value().toString());
+        assertThat(full.get("winnerSide").asString()).isEqualTo("RED");
+        assertThat(full.get("redParticipantId").asString()).isEqualTo("ada");
+        assertThat(full.get("blueParticipantId").asString()).isEqualTo("bob");
+        assertThat(full.get("redScore").asInt()).isEqualTo(5);
+        assertThat(full.get("blueScore").asInt()).isEqualTo(3);
+        assertThat(full.get("endedAt").asString()).isEqualTo("2026-11-28T10:01:40Z");
+        assertThat(full.get("receivedAt").asString()).isEqualTo("2026-11-28T10:01:41Z");
+        assertThat(names(body.get(1))).containsExactlyInAnyOrder("matchId", "tournamentMatchId", "reason",
+                "redScore", "blueScore", "endedAt", "receivedAt");
+        assertThat(body.get(1).get("reason").asString()).isEqualTo("NOT_ON_A_TABLE");
+        verify(queries).rejectedResults(new Caller(Map.of(), false, new PlayerId(PLAYER)), ID, new Page(20, 0));
+    }
+
+    @Test
+    void theRejectedResultsArePaged() throws Exception {
+        when(queries.rejectedResults(any(), any(), any())).thenReturn(List.of());
+
+        assertThat(ok(BASE + "/rejected-results?limit=100&offset=5", ONE + "/rejected-results").size()).isZero();
+
+        verify(queries).rejectedResults(any(), org.mockito.ArgumentMatchers.eq(ID),
+                org.mockito.ArgumentMatchers.eq(new Page(100, 5)));
+    }
+
+    @Test
+    void onlyTheManagersOfTheVenuesReadTheRejectedResults() throws Exception {
+        when(queries.rejectedResults(any(), any(), any())).thenThrow(
+                new ForbiddenException("Only the managers of the venues of the tournament read its rejected results"));
+
+        MockHttpServletResponse response = call(get(BASE + "/rejected-results"));
+
+        problem(response, 403);
+        assertThat(CONTRACT.declares("get", ONE + "/rejected-results", 403)).isTrue();
+        assertThat(CONTRACT.validateResponse("get", ONE + "/rejected-results", 403, response.getContentAsString()))
+                .isEmpty();
+    }
+
+    @Test
+    void theRejectedResultsOfATournamentThatCannotBeSeenAreNotFound() throws Exception {
+        when(queries.rejectedResults(any(), any(), any())).thenThrow(new TournamentNotFoundException());
+
+        MockHttpServletResponse response = call(get(BASE + "/rejected-results"));
+
+        problem(response, 404);
+        assertThat(CONTRACT.validateResponse("get", ONE + "/rejected-results", 404, response.getContentAsString()))
+                .isEmpty();
     }
 }
