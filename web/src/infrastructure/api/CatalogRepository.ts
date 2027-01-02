@@ -39,8 +39,10 @@ export function createCatalogRepository(
 
       return mapTableLookup(result.data)
     },
-    async listVenues() {
-      const result = await client.GET('/venues')
+    async listVenues(organizationId) {
+      const result = await client.GET('/venues', {
+        params: { query: { organizationId } },
+      })
       if (result.error !== undefined) {
         throw new Error(`Unable to list venues (HTTP ${result.response.status})`)
       }

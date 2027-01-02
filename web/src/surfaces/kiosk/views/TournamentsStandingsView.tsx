@@ -229,7 +229,7 @@ export function TournamentsStandingsView({
         if (cancelled) return
         setMqttStatus('connected')
         unsubscribeMatch = await matchEvents.subscribeMatchCompleted((match) => {
-          if (match.venueId !== venueId) return
+          if (match.venueId !== venueId && !match.tournamentMatchId) return
           void queryClient.invalidateQueries({ queryKey })
         })
         if (cancelled) await unsubscribeMatch()

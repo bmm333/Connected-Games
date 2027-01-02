@@ -5,10 +5,14 @@ import {
   type TableCommand,
   type TableCommandPublisher,
 } from '@domain/simulator'
+import type { TournamentMatch } from '@domain/tournament/TournamentRepository'
 
 export interface TableCommandUseCase {
   connect(): Promise<void>
-  startMatch(table: SimulatorTable): Promise<TableCommand>
+  startMatch(
+    table: SimulatorTable,
+    tournamentMatch?: Pick<TournamentMatch, 'id' | 'sides'>,
+  ): Promise<TableCommand>
   scoreGoal(table: SimulatorTable, side: MatchSide): Promise<TableCommand>
   cancelMatch(table: SimulatorTable): Promise<TableCommand>
 }
@@ -24,17 +28,23 @@ export function createTableCommandUseCase(publisher: TableCommandPublisher): Tab
 
   return {
     connect: () => publisher.connect(),
-    // shortcut: anonymous match with the game type defaults; add participants and
-    // tournament match here when the operator must pick them in this view.
-    startMatch: (table) => send(table, {
+    startMatch: (table, tournamentMatch) => send(table, {
       commandId: createUuidV7(),
       type: 'StartMatch',
       source: 'EMULATED',
       payload: {
         gameTypeId: table.gameType.id,
+        ...(tournamentMatch ? { tournamentMatchId: tournamentMatch.id } : {}),
         mode: table.gameType.mode,
         pointsToWin: table.gameType.pointsToWin,
-        sides: [{ side: 'RED' }, { side: 'BLUE' }],
+        sides: (['RED', 'BLUE'] as const).map((side) => {
+          const participant = tournamentMatch?.sides.find((item) => item.side === side)
+          return {
+            side,
+            ...(participant?.participantId ? { participantId: participant.participantId } : {}),
+            ...(participant?.displayName ? { displayName: participant.displayName } : {}),
+          }
+        }),
       },
     }),
     scoreGoal: (table, side) => send(table, {

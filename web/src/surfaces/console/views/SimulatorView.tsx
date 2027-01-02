@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import type {
   MatchEventEnvelope,
   MatchSide,
   SimulatorTable,
 } from '@domain/simulator'
+import type { TournamentMatch } from '@domain/tournament/TournamentRepository'
 import { Badge, Card } from '@ui'
 import { useConsoleDependencies } from '../dependencies'
 import { AdminSectionShell } from './AdminSectionShell'
@@ -19,6 +21,8 @@ const MQTT_STATUS_LABELS = {
 
 export function SimulatorView() {
   const { simulator, tournaments } = useConsoleDependencies()
+  const queryClient = useQueryClient()
+  const startedTournamentMatches = useRef(new Map<string, TournamentMatch>())
   const [venues, setVenues] = useState<readonly { id: string; name: string; city: string }[]>([])
   const [venueId, setVenueId] = useState('')
   const [tables, setTables] = useState<readonly SimulatorTable[]>([])
@@ -48,16 +52,21 @@ export function SimulatorView() {
     (tournament) => tournament.id === activeTournamentId,
   )
   const tournamentMatchesQuery = useQuery({
-    queryKey: ['tournament', activeTournamentId, 'ready-matches'],
+    queryKey: ['tournament', activeTournamentId, 'ready-matches', venueId],
     queryFn: () => tournaments.listMatches(activeTournamentId, {
       status: 'READY',
+      venueId,
       limit: 500,
     }),
-    enabled: Boolean(activeTournamentId),
+    enabled: Boolean(activeTournamentId && venueId),
   })
   const selectedTournamentMatch = tournamentMatchesQuery.data?.find(
     (match) => match.id === selectedTournamentMatchId,
   )
+  if (selectedTournamentMatchId && tournamentMatchesQuery.data && !selectedTournamentMatch) {
+    clearTournamentMatch()
+  }
+  const tableNames = new Map(tables.map((table) => [table.table.id, table.table.name]))
 
   useEffect(() => simulator.subscribeConnectionState(setMqttStatus), [simulator])
 
@@ -134,6 +143,15 @@ export function SimulatorView() {
           return next
         })
       }
+      published
+        .filter((event) => event.type === 'MatchEnded')
+        .forEach((event) => {
+          const played = startedTournamentMatches.current.get(event.matchId)
+          startedTournamentMatches.current.delete(event.matchId)
+          if (!played || event.payload.reason === 'CANCELLED') return
+          void queryClient.invalidateQueries({ queryKey: ['tournament', played.tournamentId, 'ready-matches'] })
+          if (played.id === selectedTournamentMatchId) clearTournamentMatch()
+        })
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Pubblicazione evento non riuscita')
     } finally {
@@ -155,9 +173,18 @@ export function SimulatorView() {
       }, selectedTournamentMatch ? {
         tournamentMatchId: selectedTournamentMatch.id,
       } : {})
+      if (selectedTournamentMatch) startedTournamentMatches.current.set(event.matchId, selectedTournamentMatch)
       setActiveTables((current) => new Set(current).add(table.table.id))
       return event
     })
+  }
+
+  function clearTournamentMatch() {
+    setSelectedTournamentMatchId('')
+    setRedParticipantId('')
+    setBlueParticipantId('')
+    setRedDisplayName('')
+    setBlueDisplayName('')
   }
 
   function selectTournamentMatch(matchId: string) {
@@ -212,6 +239,7 @@ export function SimulatorView() {
           <select className="mt-2 cg-input block w-full" value={venueId} onChange={(event) => {
             setVenueId(event.target.value)
             setTablesLoading(Boolean(event.target.value))
+            if (selectedTournamentMatchId) clearTournamentMatch()
           }} disabled={venuesLoading}>
             {venuesLoading && <option value="">Caricamento locali…</option>}
             {venues.map((venue) => <option key={venue.id} value={venue.id}>{venue.name} · {venue.city}</option>)}
@@ -225,11 +253,7 @@ export function SimulatorView() {
               value={activeTournamentId}
               onChange={(event) => {
                 setSelectedTournamentId(event.target.value)
-                setSelectedTournamentMatchId('')
-                setRedParticipantId('')
-                setBlueParticipantId('')
-                setRedDisplayName('')
-                setBlueDisplayName('')
+                clearTournamentMatch()
               }}
               disabled={tournamentsQuery.isPending || !tournamentsQuery.data?.length}
             >
@@ -253,20 +277,24 @@ export function SimulatorView() {
               className="mt-2 cg-input block w-full"
               value={selectedTournamentMatchId}
               onChange={(event) => selectTournamentMatch(event.target.value)}
-              disabled={!activeTournamentId || tournamentMatchesQuery.isPending || !tournamentMatchesQuery.data?.length}
+              disabled={!activeTournamentId || !venueId || tournamentMatchesQuery.isPending || !tournamentMatchesQuery.data?.length}
             >
               <option value="">
-                {tournamentMatchesQuery.isPending
-                  ? 'Caricamento partite…'
-                  : tournamentMatchesQuery.isError
-                    ? 'Partite non disponibili'
-                    : !activeTournamentId
-                      ? 'Seleziona un torneo'
-                      : 'Partita amichevole'}
+                {!activeTournamentId
+                  ? 'Seleziona un torneo'
+                  : !venueId
+                    ? 'Seleziona un locale'
+                    : tournamentMatchesQuery.isPending
+                      ? 'Caricamento partite…'
+                      : tournamentMatchesQuery.isError
+                        ? 'Partite non disponibili'
+                        : 'Partita amichevole'}
               </option>
               {tournamentMatchesQuery.data?.map((match) => (
                 <option key={match.id} value={match.id}>
-                  Turno {match.round} · {match.sides.map((side) => side.displayName ?? side.side).join(' vs ')}
+                  Turno {match.round} · {match.sides.map((side) => side.displayName ?? side.side).join(' vs ')} · {match.table
+                    ? tableNames.get(match.table.tableId) ?? match.table.tableId
+                    : 'senza tavolo'}
                 </option>
               ))}
             </select>
@@ -277,6 +305,16 @@ export function SimulatorView() {
               <button type="button" className="underline" onClick={() => void tournamentMatchesQuery.refetch()}>
                 Riprova
               </button>
+            </p>
+          )}
+          {tournamentMatchesQuery.isSuccess && tournamentMatchesQuery.data.length === 0 && (
+            <p className="text-xs text-[var(--cg-color-label-secondary)] sm:col-span-2">
+              Nessuna partita pronta sui tavoli di questo locale: una partita del torneo va prima messa su un tavolo dalla <Link to="/tournaments" className="underline">pagina dei tornei</Link>.
+            </p>
+          )}
+          {selectedTournamentMatch && !selectedTournamentMatch.table && (
+            <p className="text-xs text-[var(--cg-color-status-warning)] sm:col-span-2">
+              Questa partita non è su un tavolo: mettila prima su un tavolo dalla <Link to="/tournaments" className="underline">pagina dei tornei</Link>.
             </p>
           )}
         </div>
@@ -321,7 +359,11 @@ export function SimulatorView() {
           const tournamentMismatch = Boolean(activeTournament && (
             activeTournament.organizationId !== table.venue.organizationId ||
             activeTournament.gameTypeId !== table.gameType.id ||
-            (activeTournament.venueId && activeTournament.venueId !== table.venue.id)
+            (activeTournament.venueIds.length > 0 && !activeTournament.venueIds.includes(table.venue.id))
+          ))
+          const otherTable = Boolean(selectedTournamentMatch && (
+            selectedTournamentMatch.table?.venueId !== table.venue.id ||
+            selectedTournamentMatch.table.tableId !== table.table.id
           ))
           return <div key={table.table.id} className="border-t border-[var(--cg-color-border-subtle)] py-4">
             <div className="flex items-start justify-between gap-3">
@@ -329,8 +371,9 @@ export function SimulatorView() {
               <Badge tone={active ? 'success' : 'neutral'}>{active ? 'Partita live' : 'Disponibile'}</Badge>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              {!active && <button type="button" className="cg-button cg-button-primary text-sm" onClick={() => startMatch(table)} disabled={publishing || tournamentMismatch}>Avvia partita</button>}
+              {!active && <button type="button" className="cg-button cg-button-primary text-sm" onClick={() => startMatch(table)} disabled={publishing || tournamentMismatch || otherTable}>Avvia partita</button>}
               {!active && tournamentMismatch && <p className="w-full text-xs text-[var(--cg-color-status-warning)]">Tavolo non compatibile con il gioco o il locale del torneo.</p>}
+              {!active && !tournamentMismatch && otherTable && selectedTournamentMatch?.table && <p className="w-full text-xs text-[var(--cg-color-label-secondary)]">La partita scelta si gioca su {tableNames.get(selectedTournamentMatch.table.tableId) ?? 'un altro tavolo'}.</p>}
               {active && <><button type="button" className="cg-button cg-button-red" onClick={() => scoreGoal(table.table.id, 'RED')} disabled={publishing}>Gol rosso</button><button type="button" className="cg-button cg-button-blue" onClick={() => scoreGoal(table.table.id, 'BLUE')} disabled={publishing}>Gol blu</button><button type="button" className="cg-button cg-button-secondary text-sm" onClick={() => endMatch(table.table.id)} disabled={publishing}>Annulla partita</button></>}
             </div>
           </div>

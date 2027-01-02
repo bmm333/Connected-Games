@@ -65,7 +65,7 @@ export function createKioskDependencies(
     storage: createKeyValueStoreUseCases(platformStore),
     queryPersister: createPlatformQueryPersister(
       platformStore,
-      'PARTITA_QUERY_CACHE_KIOSK_V1',
+      'PARTITA_QUERY_CACHE_KIOSK_V2',
     ),
     auth: createAuthDependencies(platformStore, authenticatedFetch),
     catalog: communication.catalog,

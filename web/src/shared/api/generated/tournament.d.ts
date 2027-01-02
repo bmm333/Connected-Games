@@ -13,13 +13,14 @@ export interface paths {
         };
         /**
          * Tournaments the token can see
-         * @description Most recent first. A `DRAFT` appears only to the managers of its organization.
+         * @description Most recent first. A `DRAFT` appears only to the managers of one of its venues and to the platform admin.
          */
         get: operations["listTournaments"];
         put?: never;
         /**
          * Create a tournament as a draft
-         * @description Manager of `organizationId`. The game type must exist in the catalog: `participantKind` and `squadSize` come from it. Nothing is visible to players until the tournament is published.
+         * @description Manager of every venue of `venueIds` for `organizationId`, or the platform admin; anyone else gets 403. Every venue must exist in the catalog and belong to `organizationId`, otherwise the answer is 400. The game type must exist in the catalog: `participantKind` and `squadSize` come from it. Nothing is visible to players until the tournament is published.
+         *     With the same `Idempotency-Key` a repeated call returns the tournament of the first one, as it is now. If that tournament was deleted in the meantime the answer is 404.
          */
         post: operations["createTournament"];
         delete?: never;
@@ -43,14 +44,14 @@ export interface paths {
         post?: never;
         /**
          * Delete a draft
-         * @description Manager of its organization. Only a `DRAFT` can be deleted, a published tournament is cancelled.
+         * @description The organizer. Only a `DRAFT` can be deleted, a published tournament is cancelled.
          */
         delete: operations["deleteTournament"];
         options?: never;
         head?: never;
         /**
          * Change a tournament
-         * @description Manager of its organization. The fields that are not sent stay as they are; a nullable field is cleared with `null`. `gameTypeId`, `format` and `scoring` can change only while the tournament is a `DRAFT`; the other fields until it starts.
+         * @description The organizer. The fields that are not sent stay as they are; a nullable field is cleared with `null`. `gameTypeId`, `format` and `scoring` can change only while the tournament is a `DRAFT`; the other fields until it starts. New `venueIds` replace the set: the caller must manage every venue of the new set too, and each must belong to the organization of the tournament.
          */
         patch: operations["updateTournament"];
         trace?: never;
@@ -66,7 +67,7 @@ export interface paths {
         put?: never;
         /**
          * Open the registrations
-         * @description Manager of its organization. `DRAFT` becomes `REGISTRATION_OPEN`. Publishing a tournament that is already open changes nothing and answers 200.
+         * @description The organizer. `DRAFT` becomes `REGISTRATION_OPEN`. Publishing a tournament that is already open changes nothing and answers 200.
          */
         post: operations["publishTournament"];
         delete?: never;
@@ -86,7 +87,7 @@ export interface paths {
         put?: never;
         /**
          * Close the registrations and create the matches
-         * @description Manager of its organization. `REGISTRATION_OPEN` becomes `IN_PROGRESS` and the format creates the matches: the whole bracket for a single elimination, every round for a round robin, the first round for a Swiss (the next one is created when the previous is complete). It fails with 409 if there are fewer registrations than `minParticipants`. Starting a tournament already started changes nothing and answers 200.
+         * @description The organizer. `REGISTRATION_OPEN` becomes `IN_PROGRESS` and the format creates the matches: the whole bracket for a single elimination, every round for a round robin. It fails with 409 if there are fewer registrations than `minParticipants`. Starting a tournament already started changes nothing and answers 200.
          */
         post: operations["startTournament"];
         delete?: never;
@@ -106,7 +107,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a tournament
-         * @description Manager of its organization. A tournament that is not `COMPLETED` becomes `CANCELLED`. The registrations and the results already recorded stay readable. Cancelling a cancelled tournament answers 200.
+         * @description The organizer. A tournament that is not `COMPLETED` becomes `CANCELLED`. The registrations and the results already recorded stay readable. Cancelling a cancelled tournament answers 200.
          */
         post: operations["cancelTournament"];
         delete?: never;
@@ -134,15 +135,16 @@ export interface paths {
          * Register a player or a squad
          * @description Allowed while the tournament is `REGISTRATION_OPEN` and `registrationClosesAt` has not passed.
          *
-         *     In a `PLAYER` tournament `members` is omitted and the participant is the player of the token. A
-         *     manager registering someone at the desk sends the player in `members`, with one member.
+         *     In a `PLAYER` tournament `members` is omitted and the participant is the player of the token. The
+         *     organizer registering someone at the desk sends the player in `members`, with one member.
          *
          *     In a `SQUAD` tournament `members` has exactly `squadSize` players and the player of the token is
-         *     one of them; a manager can register any squad. A player is in at most one registration of a
+         *     one of them; the organizer can register any squad. A player is in at most one registration of a
          *     tournament.
          *
-         *     With the same `Idempotency-Key` a repeated call returns the registration of the first one.
-         *     Without it, a player already registered gets 409.
+         *     With the same `Idempotency-Key` a repeated call returns the registration of the first one, as it
+         *     is now. If that registration was withdrawn in the meantime the answer is 404. Without the header,
+         *     a player already registered gets 409.
          */
         post: operations["registerParticipant"];
         delete?: never;
@@ -166,14 +168,14 @@ export interface paths {
         post?: never;
         /**
          * Withdraw a registration
-         * @description A player of the registration, or a manager of the organization, while the tournament is `REGISTRATION_OPEN`. Once it has started a participant cannot leave.
+         * @description A player of the registration, or the organizer, while the tournament is `REGISTRATION_OPEN`. Once it has started a participant cannot leave.
          */
         delete: operations["withdrawRegistration"];
         options?: never;
         head?: never;
         /**
          * Set the seed of a registration
-         * @description Manager of the organization, before the tournament starts. The seed puts the participant in the bracket when the format uses `seeding: MANUAL`. Two registrations cannot have the same seed.
+         * @description The organizer, before the tournament starts. The seed puts the participant in the bracket when the format uses `seeding: MANUAL`. Two registrations cannot have the same seed.
          */
         patch: operations["updateRegistration"];
         trace?: never;
@@ -227,9 +229,56 @@ export interface paths {
         get?: never;
         /**
          * Record the result of a match by hand
-         * @description Manager of the organization, for a match played without a hub. The match must be `READY` or already recorded by hand: a result that came from a hub (`source: MATCH`) cannot be replaced. The winner goes on in the bracket. A draw (no `winnerSide`) is refused by a single elimination.
+         * @description The organizer, or a manager of the venue of the table of the match, for a match played without a hub. The match must be `READY` or already recorded by hand: a result that came from a hub (`source: MATCH`) cannot be replaced. The result keeps the table of the match, if it has one. The winner goes on in the bracket. A draw (no `winnerSide`) is refused by a single elimination.
          */
         put: operations["setTournamentMatchResult"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{tournamentId}/matches/{tournamentMatchId}/table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tournamentId: components["parameters"]["TournamentId"];
+                tournamentMatchId: components["parameters"]["TournamentMatchId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a match on a table
+         * @description The organizer, or a manager of `venueId` (and of the venue of the current table, to move the match from it) when the tournament has venues; a tournament without venues is organized only by the platform admin. The tournament is `IN_PROGRESS` and the match is `READY` (409 otherwise). The venue is one of `venueIds` of the tournament (any venue of its organization for a tournament without venues) and the table is a table of that venue with the game type of the tournament, checked with catalog (400 otherwise, 503 if catalog does not answer). A match already on a table moves to the new one; the same table again changes nothing. Only a result from this table counts for the match.
+         */
+        put: operations["putTournamentMatchOnTable"];
+        post?: never;
+        /**
+         * Take a match off its table
+         * @description The organizer, or a manager of the venue of the table. Only a match without a result can be taken off (409 otherwise); a match without a table changes nothing.
+         */
+        delete: operations["freeTournamentMatchTable"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{tournamentId}/rejected-results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Results that did not count
+         * @description Managers of the venues of the tournament and the platform admin (403 for everyone else). Most recent first. A closed match with a `tournamentMatchId` of this tournament that did not come from the table of the match, with its game type, organization and participants, or that came for a match already played, is listed here instead of being lost.
+         */
+        get: operations["listRejectedResults"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -276,16 +325,16 @@ export interface components {
          */
         TournamentMatchStatus: "PENDING" | "READY" | "COMPLETED";
         /**
-         * @description `MATCH` came from a closed match of the match service, `MANUAL` was recorded by a manager, `BYE` is a participant that goes on without playing.
+         * @description `MATCH` came from a closed match of the match service, `MANUAL` was recorded by hand, `BYE` is a participant that goes on without playing.
          * @enum {string}
          */
         ResultSource: "MATCH" | "MANUAL" | "BYE";
         /**
-         * @description Applied in order when participants have the same points. `BUCHHOLZ` is the sum of the points of the opponents, used in Swiss tournaments.
+         * @description Applied in order when participants have the same points. `BUCHHOLZ` is the sum of the points of the opponents.
          * @enum {string}
          */
         Tiebreaker: "WINS" | "SCORE_DIFFERENCE" | "SCORE_FOR" | "HEAD_TO_HEAD" | "BUCHHOLZ";
-        /** @description Points for a result, and how ties are broken. A single elimination ranks by round and ignores it. */
+        /** @description Points for a result, and how ties are broken. A single elimination ranks by round and ignores it. A round robin ranks by points and then by `tiebreakers` in the order listed, and who is still tied shares the rank. `HEAD_TO_HEAD` counts only the matches between the tied participants, `BUCHHOLZ` the points of the opponents faced. */
         ScoringPolicy: {
             /** @default 3 */
             win: number;
@@ -319,6 +368,7 @@ export interface components {
              */
             thirdPlaceMatch: boolean;
         };
+        /** @description Everybody plays everybody, `legs` times. A round has no match for the participant that rests when their number is odd. At most 32 participants, whatever `maxParticipants` says. */
         RoundRobin: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -331,27 +381,15 @@ export interface components {
              */
             legs: number;
         };
-        Swiss: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "SWISS";
-            /** @description Participants with the same points meet in each round; nobody meets the same opponent twice */
-            rounds: number;
-        };
         /** @description How the participants are paired. `type` tells which member it is. */
-        TournamentFormat: components["schemas"]["SingleElimination"] | components["schemas"]["RoundRobin"] | components["schemas"]["Swiss"];
+        TournamentFormat: components["schemas"]["SingleElimination"] | components["schemas"]["RoundRobin"];
         Tournament: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             organizationId: string;
-            /**
-             * Format: uuid
-             * @description Where it is played. Missing if any venue of the organization can host a match.
-             */
-            venueId?: string;
+            /** @description Venues of the organization where the matches are played. Empty only for a tournament created before the venues existed: then any venue of the organization hosts it. */
+            venueIds: string[];
             /** Format: uuid */
             gameTypeId: string;
             /** @example Winter foosball cup */
@@ -386,8 +424,8 @@ export interface components {
         TournamentCreate: {
             /** Format: uuid */
             organizationId: string;
-            /** Format: uuid */
-            venueId?: string;
+            /** @description Venues of `organizationId` where the matches are played. A repeated venue counts once. */
+            venueIds: string[];
             /** Format: uuid */
             gameTypeId: string;
             name: string;
@@ -403,8 +441,8 @@ export interface components {
             registrationClosesAt?: string;
         };
         TournamentUpdate: {
-            /** Format: uuid */
-            venueId?: string | null;
+            /** @description The new set of venues; it cannot be emptied */
+            venueIds?: string[];
             /** Format: uuid */
             gameTypeId?: string;
             name?: string;
@@ -466,6 +504,16 @@ export interface components {
              * @description The closed match of the match service, present when `source` is `MATCH`
              */
             matchId?: string;
+            /**
+             * Format: uuid
+             * @description Venue where it was played; missing for a bye or a match recorded by hand without a table
+             */
+            venueId?: string;
+            /**
+             * Format: uuid
+             * @description Table where it was played, with `venueId`
+             */
+            tableId?: string;
             /** Format: date-time */
             completedAt: string;
         };
@@ -489,8 +537,47 @@ export interface components {
             status: components["schemas"]["TournamentMatchStatus"];
             sides: components["schemas"]["TournamentMatchSide"][];
             advancesTo?: components["schemas"]["AdvancesTo"];
+            table?: components["schemas"]["TableChoice"];
             result?: components["schemas"]["TournamentMatchResult"];
         };
+        /** @description A table of a venue of the tournament, as catalog knows it */
+        TableChoice: {
+            /** Format: uuid */
+            venueId: string;
+            /** Format: uuid */
+            tableId: string;
+        };
+        /**
+         * @description Why a closed match did not count. `NOT_ON_A_TABLE`: the tournament match had no table. `OTHER_TABLE`: it came from another venue or table. `OTHER_GAME`: another game type. `OTHER_PARTICIPANTS`: not the participants of the match. `ALREADY_PLAYED`: the match already had the result of another closed match, or a result by hand that the bracket can no longer change because the next match was played. `OTHER_TENANT`: it came from another organization.
+         * @enum {string}
+         */
+        RejectionReason: "NOT_ON_A_TABLE" | "OTHER_TABLE" | "OTHER_GAME" | "OTHER_PARTICIPANTS" | "ALREADY_PLAYED" | "OTHER_TENANT";
+        RejectedResult: {
+            /**
+             * Format: uuid
+             * @description The closed match of the match service
+             */
+            matchId: string;
+            /** Format: uuid */
+            tournamentMatchId: string;
+            reason: components["schemas"]["RejectionReason"];
+            /** Format: uuid */
+            venueId?: string;
+            /** Format: uuid */
+            tableId?: string;
+            /** Format: uuid */
+            gameTypeId?: string;
+            winnerSide?: components["schemas"]["Side"];
+            redParticipantId?: string;
+            blueParticipantId?: string;
+            redScore: number;
+            blueScore: number;
+            /** Format: date-time */
+            endedAt: string;
+            /** Format: date-time */
+            receivedAt: string;
+        };
+        /** @description Without `winnerSide` the match is a draw, which only a round robin accepts */
         ManualResult: {
             winnerSide?: components["schemas"]["Side"];
             redScore: number;
@@ -547,7 +634,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Resource not found, or not visible to the token: a draft of another organization looks like a tournament that does not exist */
+        /** @description Resource not found, or not visible to the token: a draft of venues the token does not manage looks like a tournament that does not exist */
         NotFound: {
             headers: {
                 [name: string]: unknown;
@@ -574,6 +661,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The catalog did not answer, so the game type or the venues cannot be checked. Try again later */
+        ServiceUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         TournamentId: string;
@@ -581,8 +677,10 @@ export interface components {
         RegistrationId: string;
         Limit: number;
         Offset: number;
-        /** @description A UUID the client makes up for each action and sends again if it does not know whether the call arrived. The same key with the same body, within 24 hours, gets the response of the first call. The same key with another body gets 422. */
+        /** @description A UUID the client makes up for each action and sends again if it does not know whether the call arrived. The same key with the same body, within 24 hours, gets the response of the first call. The same key with another body gets 422. A call that fails does not use the key. */
         IdempotencyKey: string;
+        /** @description Same as the required one. Without it the call is not repeatable: a second call registers again, or gets 409 when the player is already registered. */
+        OptionalIdempotencyKey: string;
     };
     requestBodies: never;
     headers: {
@@ -598,6 +696,7 @@ export interface operations {
             query?: {
                 status?: components["schemas"]["TournamentStatus"];
                 gameTypeId?: string;
+                /** @description Only the tournaments whose `venueIds` contain this venue */
                 venueId?: string;
                 organizationId?: string;
                 /** @description When true, only the tournaments where the player of the token is registered, alone or in a squad */
@@ -628,7 +727,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description A UUID the client makes up for each action and sends again if it does not know whether the call arrived. The same key with the same body, within 24 hours, gets the response of the first call. The same key with another body gets 422. */
+                /** @description A UUID the client makes up for each action and sends again if it does not know whether the call arrived. The same key with the same body, within 24 hours, gets the response of the first call. The same key with another body gets 422. A call that fails does not use the key. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -653,7 +752,9 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["IdempotencyKeyReused"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getTournament: {
@@ -733,6 +834,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     publishTournament: {
@@ -844,9 +946,9 @@ export interface operations {
     registerParticipant: {
         parameters: {
             query?: never;
-            header: {
-                /** @description A UUID the client makes up for each action and sends again if it does not know whether the call arrived. The same key with the same body, within 24 hours, gets the response of the first call. The same key with another body gets 422. */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            header?: {
+                /** @description Same as the required one. Without it the call is not repeatable: a second call registers again, or gets 409 when the player is already registered. */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
             };
             path: {
                 tournamentId: components["parameters"]["TournamentId"];
@@ -941,6 +1043,8 @@ export interface operations {
                 status?: components["schemas"]["TournamentMatchStatus"];
                 /** @description Only the matches of this participant */
                 participantId?: string;
+                /** @description Only the matches put on a table of this venue */
+                venueId?: string;
                 limit?: number;
                 offset?: components["parameters"]["Offset"];
             };
@@ -1021,6 +1125,96 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    putTournamentMatchOnTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tournamentId: components["parameters"]["TournamentId"];
+                tournamentMatchId: components["parameters"]["TournamentMatchId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableChoice"];
+            };
+        };
+        responses: {
+            /** @description The match is on the table */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentMatch"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    freeTournamentMatchTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tournamentId: components["parameters"]["TournamentId"];
+                tournamentMatchId: components["parameters"]["TournamentMatchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The match has no table */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentMatch"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listRejectedResults: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                tournamentId: components["parameters"]["TournamentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rejected results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RejectedResult"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getStandings: {

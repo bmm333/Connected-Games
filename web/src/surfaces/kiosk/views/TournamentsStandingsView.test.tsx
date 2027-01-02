@@ -11,13 +11,14 @@ import { renderWithProviders, screen, waitFor } from '../../../test/test-utils'
 import { TournamentsStandingsView } from './TournamentsStandingsView'
 
 const venueId = '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f10'
+const otherVenueId = '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f13'
 const tournamentId = '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f11'
 const secondTournamentId = '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f12'
 
 const inProgress: Tournament = {
   id: tournamentId,
   organizationId: 'organization-1',
-  venueId,
+  venueIds: [venueId, otherVenueId],
   gameTypeId: 'game-1',
   name: 'Coppa Arena',
   status: 'IN_PROGRESS',
@@ -88,6 +89,9 @@ function createTournaments(overrides: Partial<TournamentRepository> = {}): Tourn
     updateRegistrationSeed: vi.fn(),
     withdrawRegistration: vi.fn(),
     setMatchResult: vi.fn(),
+    putMatchOnTable: vi.fn(),
+    freeMatchTable: vi.fn(),
+    listRejectedResults: vi.fn(),
     ...overrides,
   }
 }
@@ -136,6 +140,7 @@ describe('TournamentsStandingsView', () => {
     expect(screen.getByText('Turno 2')).toBeInTheDocument()
     expect(screen.getByText('5 – 2')).toBeInTheDocument()
     expect(repository.listTournaments).toHaveBeenCalledWith({ venueId, limit: 100 })
+    expect(repository.listTournaments).toHaveBeenCalledOnce()
     expect(repository.getStandings).toHaveBeenCalledWith(tournamentId)
     expect(repository.listMatches).toHaveBeenCalledWith(tournamentId, { limit: 100 })
   })
@@ -233,30 +238,70 @@ describe('TournamentsStandingsView', () => {
 
     expect(await screen.findByText('6')).toBeInTheDocument()
     await waitFor(() => expect(stream.matchEvents.subscribeMatchCompleted).toHaveBeenCalledOnce())
-    stream.emitMatchCompleted({
-      eventId: 'event-1',
-      tenantId: 'tenant-1',
-      venueId,
-      tableId: 'table-1',
-      matchId: 'match-2',
-      gameTypeId: 'game-1',
-      tournamentMatchId: 'tournament-match-1',
-      mode: 'INDIVIDUAL',
-      pointsToWin: 5,
-      startedAt: '2026-12-01T11:00:00.000Z',
-      endedAt: '2026-12-01T11:05:00.000Z',
-      reason: 'SCORE_REACHED',
-      winnerSide: 'RED',
-      sides: [
-        { side: 'RED', participantId: 'participant-1', displayName: 'Ada', score: 5 },
-        { side: 'BLUE', participantId: 'participant-2', displayName: 'Bruno', score: 2 },
-      ],
-      points: [],
-    })
+    stream.emitMatchCompleted(completedMatch())
 
     expect(await screen.findByText('9')).toBeInTheDocument()
     expect(await screen.findByText('Turno 3')).toBeInTheDocument()
     expect(repository.getStandings).toHaveBeenCalledTimes(2)
     expect(repository.listMatches).toHaveBeenCalledTimes(2)
   })
+
+  it('refreshes after a tournament match completed at another venue of the tournament', async () => {
+    const updatedStanding = { ...standing, played: 3, wins: 3, points: 9 }
+    const repository = createTournaments({
+      getStandings: vi.fn()
+        .mockResolvedValueOnce([standing])
+        .mockResolvedValue([updatedStanding]),
+    })
+    const stream = createMatchEvents()
+    renderTournaments(repository, stream.matchEvents)
+
+    expect(await screen.findByText('6')).toBeInTheDocument()
+    await waitFor(() => expect(stream.matchEvents.subscribeMatchCompleted).toHaveBeenCalledOnce())
+    stream.emitMatchCompleted(completedMatch({ venueId: otherVenueId }))
+
+    expect(await screen.findByText('9')).toBeInTheDocument()
+    expect(repository.getStandings).toHaveBeenCalledTimes(2)
+  })
+
+  it('ignores a friendly match completed at another venue', async () => {
+    const repository = createTournaments()
+    const stream = createMatchEvents()
+    renderTournaments(repository, stream.matchEvents)
+
+    expect(await screen.findByText('6')).toBeInTheDocument()
+    await waitFor(() => expect(stream.matchEvents.subscribeMatchCompleted).toHaveBeenCalledOnce())
+    stream.emitMatchCompleted(completedMatch({
+      venueId: otherVenueId,
+      tournamentMatchId: undefined,
+    }))
+
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(repository.getStandings).toHaveBeenCalledOnce()
+    expect(repository.listTournaments).toHaveBeenCalledOnce()
+  })
 })
+
+function completedMatch(overrides: Partial<MatchCompleted> = {}): MatchCompleted {
+  return {
+    eventId: 'event-1',
+    tenantId: 'tenant-1',
+    venueId,
+    tableId: 'table-1',
+    matchId: 'match-2',
+    gameTypeId: 'game-1',
+    tournamentMatchId: 'tournament-match-1',
+    mode: 'INDIVIDUAL',
+    pointsToWin: 5,
+    startedAt: '2026-12-01T11:00:00.000Z',
+    endedAt: '2026-12-01T11:05:00.000Z',
+    reason: 'SCORE_REACHED',
+    winnerSide: 'RED',
+    sides: [
+      { side: 'RED', participantId: 'participant-1', displayName: 'Ada', score: 5 },
+      { side: 'BLUE', participantId: 'participant-2', displayName: 'Bruno', score: 2 },
+    ],
+    points: [],
+    ...overrides,
+  }
+}

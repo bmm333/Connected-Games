@@ -5,5 +5,6 @@ export interface User {
   playerId?: string
   organizationId?: string
   venueId?: string
+  venueIds?: string[]
   avatar?: string
 }

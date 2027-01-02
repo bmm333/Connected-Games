@@ -108,7 +108,7 @@ export function createConsoleDependencies(
     storage: createKeyValueStoreUseCases(platformStore),
     queryPersister: createPlatformQueryPersister(
       platformStore,
-      'PARTITA_QUERY_CACHE_CONSOLE_V1',
+      'PARTITA_QUERY_CACHE_CONSOLE_V2',
     ),
     auth: createAuthDependencies(platformStore),
     simulator: createMatchSimulatorUseCase(

@@ -94,6 +94,7 @@ export function createTournamentRepository(
             round: filters.round,
             status: filters.status,
             participantId: filters.participantId,
+            venueId: filters.venueId,
             limit: filters.limit,
             offset: filters.offset,
           },
@@ -138,7 +139,7 @@ export function createTournamentRepository(
     async createTournament(request: TournamentCreateRequest, idempotencyKey = createUuidV7()) {
       const result = await client.POST('/tournaments', {
         params: { header: { 'Idempotency-Key': idempotencyKey } },
-        body: { ...request },
+        body: { ...request, venueIds: [...request.venueIds] },
       })
       if (result.error !== undefined) {
         throw apiError('Unable to create tournament', result.response.status, result.error)
@@ -149,7 +150,10 @@ export function createTournamentRepository(
     async updateTournament(tournamentId, changes: TournamentUpdateRequest) {
       const result = await client.PATCH('/tournaments/{tournamentId}', {
         params: { path: { tournamentId } },
-        body: changes,
+        body: {
+          ...changes,
+          venueIds: changes.venueIds === undefined ? undefined : [...changes.venueIds],
+        },
       })
       if (result.error !== undefined) {
         throw apiError('Unable to update tournament', result.response.status, result.error)
@@ -260,6 +264,56 @@ export function createTournamentRepository(
       if (result.error !== undefined) {
         throw apiError(
           'Unable to set tournament match result',
+          result.response.status,
+          result.error,
+        )
+      }
+      return result.data
+    },
+
+    async putMatchOnTable(tournamentId, tournamentMatchId, table) {
+      const result = await client.PUT(
+        '/tournaments/{tournamentId}/matches/{tournamentMatchId}/table',
+        {
+          params: { path: { tournamentId, tournamentMatchId } },
+          body: { venueId: table.venueId, tableId: table.tableId },
+        },
+      )
+      if (result.error !== undefined) {
+        throw apiError(
+          'Unable to put the tournament match on the table',
+          result.response.status,
+          result.error,
+        )
+      }
+      return result.data
+    },
+
+    async freeMatchTable(tournamentId, tournamentMatchId) {
+      const result = await client.DELETE(
+        '/tournaments/{tournamentId}/matches/{tournamentMatchId}/table',
+        { params: { path: { tournamentId, tournamentMatchId } } },
+      )
+      if (result.error !== undefined) {
+        throw apiError(
+          'Unable to free the table of the tournament match',
+          result.response.status,
+          result.error,
+        )
+      }
+      return result.data
+    },
+
+    async listRejectedResults(tournamentId, pagination = {}) {
+      const result = await client.GET('/tournaments/{tournamentId}/rejected-results', {
+        params: {
+          path: { tournamentId },
+          query: { limit: pagination.limit, offset: pagination.offset },
+        },
+      })
+      if (result.error !== undefined) {
+        throw apiError(
+          'Unable to load the rejected results',
           result.response.status,
           result.error,
         )

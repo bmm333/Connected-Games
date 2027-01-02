@@ -370,7 +370,7 @@ function createMockTournaments(): TournamentRepository {
       return [...tournaments.values()].filter((tournament) =>
         (!filters.status || tournament.status === filters.status) &&
         (!filters.gameTypeId || tournament.gameTypeId === filters.gameTypeId) &&
-        (!filters.venueId || tournament.venueId === filters.venueId) &&
+        (!filters.venueId || tournament.venueIds.includes(filters.venueId)) &&
         (!filters.organizationId || tournament.organizationId === filters.organizationId),
       ).slice(filters.offset ?? 0, (filters.offset ?? 0) + (filters.limit ?? 20))
     },
@@ -387,7 +387,8 @@ function createMockTournaments(): TournamentRepository {
         (!filters.round || match.round === filters.round) &&
         (!filters.status || match.status === filters.status) &&
         (!filters.participantId || match.sides.some((side) =>
-          side.participantId === filters.participantId)),
+          side.participantId === filters.participantId)) &&
+        (!filters.venueId || match.table?.venueId === filters.venueId),
       ).slice(filters.offset ?? 0, (filters.offset ?? 0) + (filters.limit ?? 100))
     },
     async getMatch(tournamentId, matchId) {
@@ -479,7 +480,7 @@ function createMockTournaments(): TournamentRepository {
       const tournament: Tournament = {
         id: createUuidV7(),
         organizationId: request.organizationId,
-        ...(request.venueId ? { venueId: request.venueId } : {}),
+        venueIds: [...request.venueIds],
         gameTypeId: request.gameTypeId,
         name: request.name,
         ...(request.description ? { description: request.description } : {}),
@@ -503,13 +504,11 @@ function createMockTournaments(): TournamentRepository {
     async updateTournament(tournamentId, changes) {
       const tournament = tournaments.get(tournamentId)
       if (!tournament) throw new Error('Mock tournament was not found')
-      const { venueId, description, maxParticipants, startsAt, registrationClosesAt, ...fields } = changes
+      const { venueIds, description, maxParticipants, startsAt, registrationClosesAt, ...fields } = changes
       const updated: Tournament = {
         ...tournament,
         ...fields,
-        ...(venueId === undefined
-          ? {}
-          : venueId === null ? { venueId: undefined } : { venueId }),
+        ...(venueIds === undefined ? {} : { venueIds: [...venueIds] }),
         ...(description === undefined
           ? {}
           : description === null ? { description: undefined } : { description }),
@@ -628,6 +627,7 @@ function createMockTournaments(): TournamentRepository {
         result: {
           source: 'MANUAL' as const,
           ...result,
+          ...(match.table ? { venueId: match.table.venueId, tableId: match.table.tableId } : {}),
           completedAt: new Date().toISOString(),
         },
       }
@@ -645,6 +645,47 @@ function createMockTournaments(): TournamentRepository {
       }
       return updated
     },
+    async putMatchOnTable(tournamentId, matchId, table) {
+      const tournament = inProgress(tournamentId)
+      if (tournament.venueIds.length > 0 && !tournament.venueIds.includes(table.venueId)) {
+        throw new Error('The venue is not one of the venues of the tournament')
+      }
+      return replaceMatch(tournamentId, matchId, (match) => {
+        if (match.status !== 'READY') throw new Error('Only a match ready to be played can be put on a table')
+        return { ...match, table: { venueId: table.venueId, tableId: table.tableId } }
+      })
+    },
+    async freeMatchTable(tournamentId, matchId) {
+      inProgress(tournamentId)
+      return replaceMatch(tournamentId, matchId, (match) => {
+        if (match.result) throw new Error('A match with a result keeps the table where it was played')
+        const { table: _table, ...rest } = match
+        return rest
+      })
+    },
+    async listRejectedResults() {
+      return []
+    },
+  }
+
+  function replaceMatch(
+    tournamentId: string,
+    matchId: string,
+    change: (match: TournamentMatch) => TournamentMatch,
+  ) {
+    const current = matches.get(tournamentId) ?? []
+    const match = current.find((item) => item.id === matchId)
+    if (!match) throw new Error('Mock tournament match was not found')
+    const updated = change(match)
+    matches.set(tournamentId, current.map((item) => item.id === matchId ? updated : item))
+    return updated
+  }
+
+  function inProgress(tournamentId: string) {
+    const tournament = tournaments.get(tournamentId)
+    if (!tournament) throw new Error('Mock tournament was not found')
+    if (tournament.status !== 'IN_PROGRESS') throw new Error('The tournament is not in progress')
+    return tournament
   }
 
   function updateStatus(tournamentId: string, status: Tournament['status']) {

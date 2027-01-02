@@ -1,5 +1,6 @@
 // The tournament service runs a Round Robin with at most 32 participants, any format with at most 128.
-const MAX_PARTICIPANTS = { ROUND_ROBIN: 32, SINGLE_ELIMINATION: 128, SWISS: 128 } as const
+const MAX_PARTICIPANTS = { ROUND_ROBIN: 32, SINGLE_ELIMINATION: 128 } as const
+const MAX_VENUES = 20
 
 export interface TournamentLimitsInput {
   readonly formatType: keyof typeof MAX_PARTICIPANTS
@@ -38,5 +39,11 @@ export function tournamentLimitsError(input: TournamentLimitsInput): string | un
   if (input.startsAt && input.registrationClosesAt && input.registrationClosesAt > input.startsAt) {
     return 'Le iscrizioni devono chiudere prima dell’inizio del torneo.'
   }
+  return undefined
+}
+
+export function tournamentVenuesError(venueIds: readonly string[]): string | undefined {
+  if (venueIds.length === 0) return 'Scegli almeno un locale in cui si gioca il torneo.'
+  if (venueIds.length > MAX_VENUES) return `Un torneo può coprire al massimo ${MAX_VENUES} locali.`
   return undefined
 }
