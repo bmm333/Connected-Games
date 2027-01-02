@@ -11,6 +11,7 @@ import com.connectedgames.match.domain.VenueId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class HubPresenceListenerTest {
 
@@ -56,12 +57,23 @@ class HubPresenceListenerTest {
     }
 
     @Test
-    void aFailureDoesNotStopTheListener() {
+    void aPresenceThatCannotBeStoredGoesBackToTheClientSoItIsReadAgain() {
+        IllegalStateException down = new IllegalStateException("database down");
         RecordHubPresenceUseCase failing = (venue, online) -> {
-            throw new IllegalStateException("boom");
+            throw down;
         };
 
-        assertThatCode(() -> new HubPresenceListener(failing).onMessage(TOPIC, "{\"online\":true}"))
+        assertThatThrownBy(() -> new HubPresenceListener(failing).onMessage(TOPIC, "{\"online\":true}"))
+                .isSameAs(down);
+    }
+
+    @Test
+    void anUnreadablePresenceIsNotReadAgain() {
+        RecordHubPresenceUseCase failing = (venue, online) -> {
+            throw new IllegalStateException("never called");
+        };
+
+        assertThatCode(() -> new HubPresenceListener(failing).onMessage(TOPIC, "{\"online\":\"yes\"}"))
                 .doesNotThrowAnyException();
     }
 }

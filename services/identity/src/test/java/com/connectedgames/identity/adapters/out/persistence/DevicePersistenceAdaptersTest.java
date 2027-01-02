@@ -16,6 +16,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -43,7 +44,12 @@ class DevicePersistenceAdaptersTest {
     }
 
     private Device deviceAt(UUID tableId) {
-        return new Device(new DeviceId(UUID.randomUUID()), UUID.randomUUID(), UUID.randomUUID(), tableId, Surface.KIOSK, NOW);
+        return Device.pair(new DeviceId(UUID.randomUUID()), UUID.randomUUID(), UUID.randomUUID(), tableId, Surface.KIOSK, NOW);
+    }
+
+    private Device deviceOf(UUID venueId, Instant pairedAt) {
+        return Device.pair(new DeviceId(UUID.randomUUID()), venueId, UUID.randomUUID(), UUID.randomUUID(), Surface.KIOSK,
+                pairedAt);
     }
 
     @Test
@@ -54,8 +60,81 @@ class DevicePersistenceAdaptersTest {
         flushAndClear();
 
         assertThat(devices.findById(device.id())).contains(device);
-        assertThat(devices.findByTable(device.tableId(), Surface.KIOSK)).contains(device);
-        assertThat(devices.findByTable(UUID.randomUUID(), Surface.KIOSK)).isEmpty();
+        assertThat(devices.findByTableForUpdate(device.tableId(), Surface.KIOSK)).contains(device);
+        assertThat(devices.findByTableForUpdate(UUID.randomUUID(), Surface.KIOSK)).isEmpty();
+    }
+
+    @Test
+    void keepsWhenTheDeviceWasPairedAndLastSeen() {
+        Device device = deviceAt(UUID.randomUUID()).seen(NOW.plus(Duration.ofMinutes(15)));
+
+        devices.save(device);
+        flushAndClear();
+
+        Device found = devices.findById(device.id()).orElseThrow();
+        assertThat(found.pairedAt()).isEqualTo(NOW);
+        assertThat(found.lastSeenAt()).isEqualTo(NOW.plus(Duration.ofMinutes(15)));
+        assertThat(devices.findByIdForUpdate(device.id())).contains(device);
+        assertThat(devices.findByIdForUpdate(new DeviceId(UUID.randomUUID()))).isEmpty();
+    }
+
+    @Test
+    void listsTheDevicesOfAVenueMostRecentlySeenFirst() {
+        UUID venue = UUID.randomUUID();
+        Device old = deviceOf(venue, NOW);
+        Device recent = deviceOf(venue, NOW.plusSeconds(60));
+        Device seenLast = deviceOf(venue, NOW.plusSeconds(30)).seen(NOW.plusSeconds(900));
+        Device elsewhere = deviceOf(UUID.randomUUID(), NOW.plusSeconds(120));
+        devices.save(old);
+        devices.save(recent);
+        devices.save(seenLast);
+        devices.save(elsewhere);
+        flushAndClear();
+
+        assertThat(devices.findByVenue(venue)).containsExactly(seenLast, recent, old);
+        assertThat(devices.findByVenue(UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
+    void markingADeviceSeenMovesItsLastSeenForwardOnly() {
+        Device device = deviceAt(UUID.randomUUID());
+        devices.save(device);
+        flushAndClear();
+
+        devices.markSeen(device.id(), NOW.plus(Duration.ofMinutes(15)));
+        flushAndClear();
+        assertThat(devices.findById(device.id()).orElseThrow().lastSeenAt()).isEqualTo(NOW.plus(Duration.ofMinutes(15)));
+
+        devices.markSeen(device.id(), NOW.plus(Duration.ofMinutes(5)));
+        flushAndClear();
+        Device found = devices.findById(device.id()).orElseThrow();
+        assertThat(found.lastSeenAt()).isEqualTo(NOW.plus(Duration.ofMinutes(15)));
+        assertThat(found.pairedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void markingSeenADeletedDeviceDoesNotBringItBack() {
+        Device device = deviceAt(UUID.randomUUID());
+        devices.save(device);
+        flushAndClear();
+        devices.delete(device.id());
+        flushAndClear();
+
+        devices.markSeen(device.id(), NOW.plus(Duration.ofMinutes(15)));
+        flushAndClear();
+
+        assertThat(devices.findById(device.id())).isEmpty();
+        assertThat(devices.findByTableForUpdate(device.tableId(), Surface.KIOSK)).isEmpty();
+    }
+
+    @Test
+    void theDatabaseItselfRefusesADeviceSeenBeforeItWasPaired() {
+        assertThatThrownBy(() -> {
+            em.getEntityManager().createNativeQuery("""
+                    insert into device (id, venue_id, organization_id, table_id, surface, paired_at, last_seen_at)
+                    values (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'KIOSK',
+                            now(), now() - interval '1 minute')""").executeUpdate();
+        }).isInstanceOf(PersistenceException.class);
     }
 
     @Test
@@ -83,7 +162,7 @@ class DevicePersistenceAdaptersTest {
         flushAndClear();
 
         assertThat(devices.findById(old.id())).isEmpty();
-        assertThat(devices.findByTable(table, Surface.KIOSK)).contains(replacement);
+        assertThat(devices.findByTableForUpdate(table, Surface.KIOSK)).contains(replacement);
     }
 
     @Test

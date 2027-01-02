@@ -7,10 +7,13 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static com.connectedgames.match.adapters.in.web.StubUseCases.MATCH;
 import static com.connectedgames.match.adapters.in.web.StubUseCases.TABLE;
+import static com.connectedgames.match.adapters.in.web.StubUseCases.VENUE;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -23,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** The access rules of contracts/openapi/match.yaml: reading is public, anything else needs a token. */
-@WebMvcTest({MatchController.class, LiveController.class, SeatController.class})
+@WebMvcTest({MatchController.class, LiveController.class, SeatController.class, MonitoringController.class})
 @Import({SecurityConfiguration.class, StubUseCases.class, TableStreams.class})
 class SecurityConfigurationTest {
 
@@ -87,5 +90,21 @@ class SecurityConfigurationTest {
                 .andExpect(status().isAccepted());
         mvc.perform(get("/seat-requests/{id}", UUID.randomUUID()).with(guest))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void theMonitoringNeedsAToken() throws Exception {
+        mvc.perform(get("/venues/{id}/hub", VENUE.value())).andExpect(status().isUnauthorized());
+        mvc.perform(get("/venues/{id}/tables/activity", VENUE.value())).andExpect(status().isUnauthorized());
+        mvc.perform(get("/hubs")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void thePlatformAdminWithATokenReachesTheMonitoring() throws Exception {
+        var admin = jwt().jwt(token -> token.claim("roles", List.of(Map.of("role", "PLATFORM_ADMIN"))));
+
+        mvc.perform(get("/venues/{id}/hub", VENUE.value()).with(admin)).andExpect(status().isOk());
+        mvc.perform(get("/venues/{id}/tables/activity", VENUE.value()).with(admin)).andExpect(status().isOk());
+        mvc.perform(get("/hubs").with(admin)).andExpect(status().isOk());
     }
 }

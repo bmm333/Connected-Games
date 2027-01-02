@@ -15,15 +15,19 @@ import com.connectedgames.match.application.GetCurrentMatchService;
 import com.connectedgames.match.application.GetMatchService;
 import com.connectedgames.match.application.GetMatchTimelineService;
 import com.connectedgames.match.application.GetSeatRequestService;
+import com.connectedgames.match.application.MonitoringService;
 import com.connectedgames.match.application.RecordHubPresenceService;
+import com.connectedgames.match.application.RecordHubStatusService;
 import com.connectedgames.match.application.RecordMatchEventService;
 import com.connectedgames.match.application.RecordSeatReplyService;
 import com.connectedgames.match.application.SeatService;
 import com.connectedgames.match.application.port.in.GetSeatRequestUseCase;
 import com.connectedgames.match.application.port.in.RecordHubPresenceUseCase;
+import com.connectedgames.match.application.port.in.RecordHubStatusUseCase;
 import com.connectedgames.match.application.port.in.RecordSeatReplyUseCase;
 import com.connectedgames.match.application.port.out.HubCommands;
-import com.connectedgames.match.application.port.out.HubPresenceStore;
+import com.connectedgames.match.application.port.out.HubStateRepository;
+import com.connectedgames.match.application.port.out.TableActivityRepository;
 import com.connectedgames.match.application.port.out.SeatRequestRepository;
 import com.connectedgames.match.application.port.in.AcknowledgeEventUseCase;
 import com.connectedgames.match.application.port.in.GetCurrentMatchUseCase;
@@ -55,8 +59,9 @@ class MatchConfiguration{
     @Bean
     RecordMatchEventUseCase recordMatchEvent(MatchEventRepository events, MatchRepository matches,
                                          PlatformTransactionManager transactionManager,
-                                         MatchChangeNotifier notifier,MatchCompletedOutbox outbox){
-        return new TransactionalRecordMatchEvent(new RecordMatchEventService(events, matches, outbox, UUID::randomUUID),
+                                         MatchChangeNotifier notifier,MatchCompletedOutbox outbox, Clock clock){
+        return new TransactionalRecordMatchEvent(new RecordMatchEventService(events, matches, outbox, UUID::randomUUID,
+                clock),
             transactionManager, notifier);
     }
     @Bean
@@ -76,7 +81,7 @@ class MatchConfiguration{
     }
 
     @Bean
-    SeatService seatService(SeatRequestRepository requests, HubPresenceStore hubs, HubCommands commands, Clock clock) {
+    SeatService seatService(SeatRequestRepository requests, HubStateRepository hubs, HubCommands commands, Clock clock) {
         return new SeatService(requests, hubs, commands, clock, UUID::randomUUID);
     }
 
@@ -91,7 +96,17 @@ class MatchConfiguration{
     }
 
     @Bean
-    RecordHubPresenceUseCase recordHubPresence(HubPresenceStore hubs) {
-        return new RecordHubPresenceService(hubs);
+    RecordHubPresenceUseCase recordHubPresence(HubStateRepository hubs, Clock clock) {
+        return new RecordHubPresenceService(hubs, clock);
+    }
+
+    @Bean
+    RecordHubStatusUseCase recordHubStatus(HubStateRepository hubs, Clock clock) {
+        return new RecordHubStatusService(hubs, clock);
+    }
+
+    @Bean
+    MonitoringService monitoring(HubStateRepository hubs, TableActivityRepository tables, Clock clock) {
+        return new MonitoringService(hubs, tables, clock);
     }
 }

@@ -1,11 +1,14 @@
 package com.connectedgames.match.adapters.in.mqtt;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
 import com.connectedgames.match.application.port.in.SeatReply;
 import com.connectedgames.match.domain.TableId;
 import com.connectedgames.match.domain.VenueId;
+import com.connectedgames.match.domain.hub.HubStatus;
 import com.connectedgames.match.domain.seat.RefusalReason;
 import com.connectedgames.match.domain.seat.SeatRequestId;
 
@@ -21,6 +24,7 @@ final class HubMessageParser {
             .build();
     private static final Set<String> REPLY_FIELDS = Set.of("commandId", "tableId", "outcome", "reason");
     private static final Set<String> PRESENCE_FIELDS = Set.of("online");
+    private static final Set<String> STATUS_FIELDS = Set.of("version", "tables", "pendingEvents", "localBroker");
     private static final Set<RefusalReason> HUB_REASONS = Set.of(RefusalReason.BAD_CODE, RefusalReason.SIDE_TAKEN,
             RefusalReason.ALREADY_SEATED, RefusalReason.NOT_SEATED, RefusalReason.UNKNOWN_TABLE);
 
@@ -63,6 +67,26 @@ final class HubMessageParser {
         return value.booleanValue();
     }
 
+    static HubStatus status(String json) {
+        JsonNode body = object(json, STATUS_FIELDS);
+        JsonNode tables = body.get("tables");
+        if (tables == null || !tables.isArray()) {
+            throw new IllegalArgumentException("tables must be an array");
+        }
+        List<TableId> tableIds = new ArrayList<>();
+        for (JsonNode table : tables) {
+            if (!table.isString()) {
+                throw new IllegalArgumentException("tables must hold uuids");
+            }
+            tableIds.add(new TableId(uuid(table.asString(), "tables")));
+        }
+        JsonNode pending = body.get("pendingEvents");
+        if (pending == null || !pending.isIntegralNumber() || !pending.canConvertToLong()) {
+            throw new IllegalArgumentException("pendingEvents must be an integer");
+        }
+        return new HubStatus(text(body, "version"), tableIds, pending.longValue(), bool(body, "localBroker"));
+    }
+
     private static JsonNode object(String json, Set<String> fields) {
         JsonNode body;
         try {
@@ -87,6 +111,14 @@ final class HubMessageParser {
             throw new IllegalArgumentException(field + " must be a string");
         }
         return value.asString();
+    }
+
+    private static boolean bool(JsonNode body, String field) {
+        JsonNode value = body.get(field);
+        if (value == null || !value.isBoolean()) {
+            throw new IllegalArgumentException(field + " must be a boolean");
+        }
+        return value.booleanValue();
     }
 
     private static UUID uuid(String value, String field) {

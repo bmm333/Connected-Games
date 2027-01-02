@@ -9,7 +9,7 @@ import com.connectedgames.match.application.port.in.LeaveSeatUseCase;
 import com.connectedgames.match.application.port.in.TakeSeat;
 import com.connectedgames.match.application.port.in.TakeSeatUseCase;
 import com.connectedgames.match.application.port.out.HubCommands;
-import com.connectedgames.match.application.port.out.HubPresenceStore;
+import com.connectedgames.match.application.port.out.HubStateRepository;
 import com.connectedgames.match.application.port.out.SeatCommand;
 import com.connectedgames.match.application.port.out.SeatRequestRepository;
 import com.connectedgames.match.domain.PlayerId;
@@ -23,12 +23,12 @@ import com.connectedgames.match.domain.seat.SeatRequestId;
 public final class SeatService implements TakeSeatUseCase, LeaveSeatUseCase {
 
     private final SeatRequestRepository requests;
-    private final HubPresenceStore hubs;
+    private final HubStateRepository hubs;
     private final HubCommands commands;
     private final Clock clock;
     private final Supplier<UUID> ids;
 
-    public SeatService(SeatRequestRepository requests, HubPresenceStore hubs, HubCommands commands, Clock clock,
+    public SeatService(SeatRequestRepository requests, HubStateRepository hubs, HubCommands commands, Clock clock,
                        Supplier<UUID> ids) {
         this.requests = requests;
         this.hubs = hubs;
@@ -56,7 +56,7 @@ public final class SeatService implements TakeSeatUseCase, LeaveSeatUseCase {
     }
 
     private SeatRequest send(SeatRequest request, SeatCommand command) {
-        if (!hubs.isOnline(request.venueId())) {
+        if (hubs.findByVenue(request.venueId()).filter(hub -> hub.isOnlineAt(clock.instant())).isEmpty()) {
             throw new HubOfflineException();
         }
         requests.save(request);

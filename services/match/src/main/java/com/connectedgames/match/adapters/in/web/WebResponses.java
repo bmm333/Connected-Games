@@ -6,13 +6,17 @@ import java.util.UUID;
 
 import com.connectedgames.match.domain.GameMode;
 import com.connectedgames.match.domain.Side;
+import com.connectedgames.match.domain.TableId;
 import com.connectedgames.match.domain.event.GoalScored;
 import com.connectedgames.match.domain.event.MatchEnded;
 import com.connectedgames.match.domain.event.MatchEvent;
 import com.connectedgames.match.domain.event.MatchStarted;
+import com.connectedgames.match.domain.hub.HubState;
+import com.connectedgames.match.domain.hub.HubStatus;
 import com.connectedgames.match.domain.match.Match;
 import com.connectedgames.match.domain.match.MatchSide;
 import com.connectedgames.match.domain.match.MatchStatus;
+import com.connectedgames.match.domain.match.TableActivity;
 import com.connectedgames.match.domain.seat.RefusalReason;
 import com.connectedgames.match.domain.seat.SeatRequest;
 import com.connectedgames.match.domain.seat.SeatRequestKind;
@@ -59,6 +63,27 @@ final class WebResponses {
         static SeatRequestResponse from(SeatRequest request) {
             return new SeatRequestResponse(request.id().value(), request.tableId().value(), request.kind(),
                     request.side(), request.status(), request.reason());
+        }
+    }
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record HubStateResponse(UUID venueId, boolean online, Instant since, Instant lastStatusAt, String version,
+                            List<UUID> tables, Long pendingEvents, Boolean localBroker) {
+        static HubStateResponse from(HubState state) {
+            HubStatus status = state.status();
+            if (status == null) {
+                return new HubStateResponse(state.venueId().value(), state.online(), state.since(), null, null, null,
+                        null, null);
+            }
+            return new HubStateResponse(state.venueId().value(), state.online(), state.since(), state.lastStatusAt(),
+                    status.version(), status.tables().stream().map(TableId::value).toList(), status.pendingEvents(),
+                    status.localBroker());
+        }
+    }
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record TableActivityResponse(UUID tableId, Instant lastEventAt, UUID currentMatchId) {
+        static TableActivityResponse from(TableActivity activity) {
+            return new TableActivityResponse(activity.tableId().value(), activity.lastEventAt(),
+                    activity.currentMatchId() == null ? null : activity.currentMatchId().value());
         }
     }
 }

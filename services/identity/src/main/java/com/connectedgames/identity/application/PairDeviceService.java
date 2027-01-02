@@ -42,13 +42,11 @@ public final class PairDeviceService implements PairDeviceUseCase {
                 .orElseThrow(InvalidPairingCodeException::new);
         codes.save(code.used(now));
 
-        devices.findByTable(code.tableId(), code.surface()).ifPresent(previous -> {
-            sessions.findBySubject(previous.id().value()).forEach(session -> sessions.save(session.revoked(now)));
-            devices.delete(previous.id());
-        });
+        devices.findByTableForUpdate(code.tableId(), code.surface())
+                .ifPresent(previous -> PairedDevices.unpair(devices, sessions, previous, now));
 
-        Device device = new Device(new DeviceId(UUID.randomUUID()), code.venueId(), code.organizationId(), code.tableId(),
-                code.surface(), now);
+        Device device = Device.pair(new DeviceId(UUID.randomUUID()), code.venueId(), code.organizationId(),
+                code.tableId(), code.surface(), now);
         devices.save(device);
 
         Session session = Session.start(new SessionId(UUID.randomUUID()), SessionKind.DEVICE,

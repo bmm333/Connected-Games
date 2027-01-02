@@ -52,6 +52,7 @@ class PairDeviceServiceTest {
         assertThat(device.tableId()).isEqualTo(TABLE);
         assertThat(device.surface()).isEqualTo(Surface.KIOSK);
         assertThat(device.pairedAt()).isEqualTo(NOW);
+        assertThat(device.lastSeenAt()).isEqualTo(NOW);
         assertThat(devices.findById(device.id())).contains(device);
 
         assertThat(paired.session().kind()).isEqualTo(SessionKind.DEVICE);
@@ -118,7 +119,7 @@ class PairDeviceServiceTest {
 
         assertThat(devices.count()).isEqualTo(1);
         assertThat(devices.findById(old.device().id())).isEmpty();
-        assertThat(devices.findByTable(TABLE, Surface.KIOSK)).contains(replacement.device());
+        assertThat(devices.findByTableForUpdate(TABLE, Surface.KIOSK)).contains(replacement.device());
         // the old display cannot renew its session any more
         assertThat(sessions.findById(old.session().id()).orElseThrow().revokedAt()).isEqualTo(NOW);
         assertThatThrownBy(() -> refresh.refreshSession(old.session().refreshToken()))
@@ -148,10 +149,58 @@ class PairDeviceServiceTest {
         ActiveSession refreshed = refresh.refreshSession(paired.session().refreshToken());
 
         DeviceSession device = (DeviceSession) refreshed;
-        assertThat(device.device()).isEqualTo(paired.device());
+        assertThat(device.device().id()).isEqualTo(paired.device().id());
+        assertThat(device.device().tableId()).isEqualTo(TABLE);
         assertThat(device.session().refreshToken()).isNotEqualTo(paired.session().refreshToken());
         // a device session is extended each time, like a user one
         assertThat(device.session().refreshExpiresAt()).isEqualTo(clock.instant().plus(Duration.ofDays(90)));
+    }
+
+    @Test
+    void everyRefreshMovesTheLastSeenOfTheDisplay() {
+        issue("K7F2QX", TABLE);
+        DeviceSession paired = service.pairDevice("K7F2QX", Surface.KIOSK);
+        clock.advance(Duration.ofMinutes(15));
+
+        DeviceSession refreshed = (DeviceSession) refresh.refreshSession(paired.session().refreshToken());
+
+        Device stored = devices.findById(paired.device().id()).orElseThrow();
+        assertThat(stored.lastSeenAt()).isEqualTo(NOW.plus(Duration.ofMinutes(15)));
+        assertThat(stored.pairedAt()).isEqualTo(NOW);
+        assertThat(refreshed.device()).isEqualTo(stored);
+
+        clock.advance(Duration.ofMinutes(15));
+        refresh.refreshSession(refreshed.session().refreshToken());
+
+        assertThat(devices.findById(paired.device().id()).orElseThrow().lastSeenAt())
+                .isEqualTo(NOW.plus(Duration.ofMinutes(30)));
+    }
+
+    @Test
+    void aFailedRefreshDoesNotMoveTheLastSeen() {
+        issue("K7F2QX", TABLE);
+        DeviceSession paired = service.pairDevice("K7F2QX", Surface.KIOSK);
+        refresh.refreshSession(paired.session().refreshToken());
+        clock.advance(Duration.ofMinutes(5));
+
+        assertThatThrownBy(() -> refresh.refreshSession(paired.session().refreshToken()))
+                .isInstanceOf(InvalidRefreshTokenException.class);
+
+        assertThat(devices.findById(paired.device().id()).orElseThrow().lastSeenAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void aRefreshDoesNotBringBackADisplayThatIsGone() {
+        issue("K7F2QX", TABLE);
+        DeviceSession paired = service.pairDevice("K7F2QX", Surface.KIOSK);
+        devices.delete(paired.device().id());
+        clock.advance(Duration.ofMinutes(15));
+
+        assertThatThrownBy(() -> refresh.refreshSession(paired.session().refreshToken()))
+                .isInstanceOf(InvalidRefreshTokenException.class);
+
+        assertThat(devices.findById(paired.device().id())).isEmpty();
+        assertThat(devices.count()).isZero();
     }
 
     @Test

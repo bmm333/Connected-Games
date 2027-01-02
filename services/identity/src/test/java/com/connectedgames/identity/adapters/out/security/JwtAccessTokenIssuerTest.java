@@ -71,7 +71,7 @@ class JwtAccessTokenIssuerTest {
     @Test
     void aDisplayTokenCarriesItsVenueTableAndOrganizationAndNoRoles() {
         Instant now = Instant.now();
-        Device device = new Device(new DeviceId(UUID.randomUUID()), VENUE, ORGANIZATION, UUID.randomUUID(),
+        Device device = Device.pair(new DeviceId(UUID.randomUUID()), VENUE, ORGANIZATION, UUID.randomUUID(),
                 Surface.KIOSK, now);
         Session session = Session.start(new SessionId(UUID.randomUUID()), SessionKind.DEVICE, device.id().value(), now);
 

@@ -25,6 +25,7 @@ class DeviceEntity {
     @Enumerated(EnumType.STRING)
     private Surface surface;
     private Instant pairedAt;
+    private Instant lastSeenAt;
 
     protected DeviceEntity() {
         // required by JPA
@@ -38,10 +39,11 @@ class DeviceEntity {
         row.tableId = device.tableId();
         row.surface = device.surface();
         row.pairedAt = device.pairedAt();
+        row.lastSeenAt = device.lastSeenAt();
         return row;
     }
 
     Device toDomain() {
-        return new Device(new DeviceId(id), venueId, organizationId, tableId, surface, pairedAt);
+        return new Device(new DeviceId(id), venueId, organizationId, tableId, surface, pairedAt, lastSeenAt);
     }
 }

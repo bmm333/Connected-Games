@@ -25,8 +25,10 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -49,6 +51,7 @@ class MatchPersistenceAdaptersTest {
     @Autowired MatchPersistenceAdapter matches;
     @Autowired MatchEventPersistenceAdapter events;
     @Autowired TestEntityManager em;
+    @Autowired JdbcTemplate jdbc;
 
     /** Writes to the database and empties the JPA cache, so the next read really hits the tables */
     private void flushAndClear() {
@@ -91,10 +94,21 @@ class MatchPersistenceAdaptersTest {
     @Test
     void savesAndLoadsEveryKindOfEvent() {
         List<MatchEvent> all = List.of(started(1), goal(2, RED), ended(3, 5, 3));
-        all.forEach(events::save);
+        all.forEach(event -> events.save(event, NOW));
         flushAndClear();
 
         assertThat(events.findByMatchId(VENUE, MATCH)).isEqualTo(all);
+    }
+
+    @Test
+    void theLogKeepsTheTimeTheEventArrived() {
+        MatchStarted start = started(1);
+        Instant arrived = Instant.parse("2026-11-16T20:00:03.250001Z");
+        events.save(start, arrived);
+        flushAndClear();
+
+        assertThat(jdbc.queryForObject("select received_at from match.match_event where event_id = ?",
+                OffsetDateTime.class, start.id().value()).toInstant()).isEqualTo(arrived);
     }
 
     @Test
@@ -102,9 +116,9 @@ class MatchPersistenceAdaptersTest {
         MatchStarted start = started(1);
         GoalScored first = goal(2, RED);
         GoalScored second = goal(3, BLUE);
-        events.save(second);
-        events.save(start);
-        events.save(first);
+        events.save(second, NOW);
+        events.save(start, NOW);
+        events.save(first, NOW);
         flushAndClear();
 
         assertThat(events.findByMatchId(VENUE, MATCH)).containsExactly(start, first, second);
@@ -113,8 +127,8 @@ class MatchPersistenceAdaptersTest {
     @Test
     void onlyTheEventsOfThatMatchAreLoaded() {
         MatchId other = new MatchId(UUID.randomUUID());
-        events.save(started(1));
-        events.save(goal(VENUE, other, 1, RED));
+        events.save(started(1), NOW);
+        events.save(goal(VENUE, other, 1, RED), NOW);
         flushAndClear();
 
         assertThat(events.findByMatchId(VENUE, MATCH)).hasSize(1);
@@ -123,7 +137,7 @@ class MatchPersistenceAdaptersTest {
     @Test
     void knowsWhichEventsItAlreadyHas() {
         MatchStarted start = started(1);
-        events.save(start);
+        events.save(start, NOW);
         flushAndClear();
 
         assertThat(events.existsById(start.id())).isTrue();
@@ -132,7 +146,7 @@ class MatchPersistenceAdaptersTest {
 
     @Test
     void aSeqIsTakenOnlyInsideItsOwnVenue() {
-        events.save(started(1));
+        events.save(started(1), NOW);
         flushAndClear();
 
         assertThat(events.existsByMatchAndSeq(VENUE, MATCH, 1)).isTrue();
@@ -142,16 +156,16 @@ class MatchPersistenceAdaptersTest {
 
     @Test
     void anotherVenueCanUseTheSameSeqOfTheSameMatchId() {
-        events.save(goal(new VenueId(UUID.randomUUID()), MATCH, 1, RED));
-        events.save(started(1));
+        events.save(goal(new VenueId(UUID.randomUUID()), MATCH, 1, RED), NOW);
+        events.save(started(1), NOW);
 
         em.flush();     // no unique violation: the match is venue + match id
     }
 
     @Test
     void theDatabaseRefusesTheSameSeqTwiceInAVenue() {
-        events.save(started(1));
-        events.save(goal(1, RED));
+        events.save(started(1), NOW);
+        events.save(goal(1, RED), NOW);
 
         assertThatThrownBy(() -> em.flush()).isInstanceOf(PersistenceException.class);
     }
@@ -200,7 +214,7 @@ class MatchPersistenceAdaptersTest {
         MatchStarted inTournament = new MatchStarted(newId(), VENUE, TABLE, MATCH, 1, NOW, Fixtures.TENANT,
                 Fixtures.GAME_TYPE, Fixtures.TOURNAMENT_MATCH, GameMode.TEAM, 5,
                 List.of(new SideSetup(RED, null, "Red"), new SideSetup(BLUE, null, "Blue")));
-        events.save(inTournament);
+        events.save(inTournament, NOW);
         flushAndClear();
 
         assertThat(events.findByMatchId(VENUE, MATCH)).containsExactly(inTournament);

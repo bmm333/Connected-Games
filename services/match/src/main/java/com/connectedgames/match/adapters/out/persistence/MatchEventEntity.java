@@ -25,12 +25,13 @@ class MatchEventEntity {
     private String type;
     private Instant occurredAt;
     private String payload;
+    private Instant receivedAt;
 
     protected MatchEventEntity() {
         // required by JPA
     }
 
-    static MatchEventEntity from(MatchEvent event) {
+    static MatchEventEntity from(MatchEvent event, Instant receivedAt) {
         MatchEventEntity row = new MatchEventEntity();
         row.eventId = event.id().value();
         row.venueId = event.venueId().value();
@@ -40,6 +41,7 @@ class MatchEventEntity {
         row.type = EventPayloads.typeOf(event);
         row.occurredAt = event.occurredAt();
         row.payload = EventPayloads.write(event);
+        row.receivedAt = receivedAt;
         return row;
     }
 

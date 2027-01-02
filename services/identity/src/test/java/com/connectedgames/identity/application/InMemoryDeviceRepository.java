@@ -5,7 +5,10 @@ import com.connectedgames.identity.domain.device.Device;
 import com.connectedgames.identity.domain.device.DeviceId;
 import com.connectedgames.identity.domain.device.Surface;
 
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,9 +28,28 @@ class InMemoryDeviceRepository implements DeviceRepository {
     }
 
     @Override
-    public Optional<Device> findByTable(UUID tableId, Surface surface) {
+    public Optional<Device> findByIdForUpdate(DeviceId id) {
+        return findById(id);
+    }
+
+    @Override
+    public Optional<Device> findByTableForUpdate(UUID tableId, Surface surface) {
         return devices.values().stream()
                 .filter(d -> d.tableId().equals(tableId) && d.surface() == surface).findFirst();
+    }
+
+    @Override
+    public List<Device> findByVenue(UUID venueId) {
+        return devices.values().stream()
+                .filter(d -> d.venueId().equals(venueId))
+                .sorted(Comparator.comparing(Device::lastSeenAt).reversed()
+                        .thenComparing(d -> d.id().value()))
+                .toList();
+    }
+
+    @Override
+    public void markSeen(DeviceId id, Instant at) {
+        devices.computeIfPresent(id, (key, device) -> device.seen(at));
     }
 
     @Override

@@ -1,5 +1,7 @@
 package com.connectedgames.match.adapters.in.mqtt;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -9,6 +11,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import com.connectedgames.match.application.port.in.SeatReply;
 import com.connectedgames.match.domain.TableId;
 import com.connectedgames.match.domain.VenueId;
+import com.connectedgames.match.domain.hub.HubStatus;
 import com.connectedgames.match.domain.seat.RefusalReason;
 import com.connectedgames.match.domain.seat.SeatRequestId;
 
@@ -83,10 +86,83 @@ class HubMessageParserTest {
     }
 
     @Test
+    void readsTheStatus() {
+        UUID other = UUID.randomUUID();
+
+        HubStatus status = HubMessageParser.status("""
+                {"version":"1.4.0","tables":["%s","%s"],"pendingEvents":12,"localBroker":false}"""
+                .formatted(TABLE, other));
+
+        assertThat(status).isEqualTo(new HubStatus("1.4.0", List.of(new TableId(TABLE), new TableId(other)), 12,
+                false));
+    }
+
+    @Test
+    void readsTheStatusOfAHubWithoutTablesNorBacklog() {
+        assertThat(HubMessageParser.status("{\"version\":\"dev\",\"tables\":[],\"pendingEvents\":0,\"localBroker\":true}"))
+                .isEqualTo(new HubStatus("dev", List.of(), 0, true));
+    }
+
+    @Test
+    void theStatusKeepsTheTablesOfTheBiggestHub() {
+        String tables = String.join(",", Collections.nCopies(64, "\"" + TABLE + "\""));
+
+        HubStatus status = HubMessageParser.status(
+                "{\"version\":\"1\",\"tables\":[" + tables + "],\"pendingEvents\":0,\"localBroker\":true}");
+
+        assertThat(status.tables()).hasSize(64);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "",
+            "not json",
+            "[]",
+            "{}",
+            "{\"tables\":[],\"pendingEvents\":0,\"localBroker\":true}",
+            "{\"version\":\"1\",\"pendingEvents\":0,\"localBroker\":true}",
+            "{\"version\":\"1\",\"tables\":[],\"localBroker\":true}",
+            "{\"version\":\"1\",\"tables\":[],\"pendingEvents\":0}",
+            "{\"version\":\"\",\"tables\":[],\"pendingEvents\":0,\"localBroker\":true}",
+            "{\"version\":1,\"tables\":[],\"pendingEvents\":0,\"localBroker\":true}",
+            "{\"version\":null,\"tables\":[],\"pendingEvents\":0,\"localBroker\":true}",
+            "{\"version\":\"1\",\"tables\":\"%1$s\",\"pendingEvents\":0,\"localBroker\":true}",
+            "{\"version\":\"1\",\"tables\":[\"table-5\"],\"pendingEvents\":0,\"localBroker\":true}",
+            "{\"version\":\"1\",\"tables\":[7],\"pendingEvents\":0,\"localBroker\":true}",
+            "{\"version\":\"1\",\"tables\":[null],\"pendingEvents\":0,\"localBroker\":true}",
+            "{\"version\":\"1\",\"tables\":[],\"pendingEvents\":-1,\"localBroker\":true}",
+            "{\"version\":\"1\",\"tables\":[],\"pendingEvents\":1.5,\"localBroker\":true}",
+            "{\"version\":\"1\",\"tables\":[],\"pendingEvents\":\"3\",\"localBroker\":true}",
+            "{\"version\":\"1\",\"tables\":[],\"pendingEvents\":99999999999999999999,\"localBroker\":true}",
+            "{\"version\":\"1\",\"tables\":[],\"pendingEvents\":0,\"localBroker\":\"yes\"}",
+            "{\"version\":\"1\",\"tables\":[],\"pendingEvents\":0,\"localBroker\":null}",
+            "{\"version\":\"1\",\"tables\":[],\"pendingEvents\":0,\"localBroker\":true,\"online\":true}",
+            "{\"version\":\"1\",\"version\":\"2\",\"tables\":[],\"pendingEvents\":0,\"localBroker\":true}"})
+    void aStatusThatIsNotOfTheContractIsRefused(String template) {
+        String json = template.formatted(TABLE);
+
+        assertThatThrownBy(() -> HubMessageParser.status(json)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void aStatusWithTooManyTablesOrATooLongVersionIsRefused() {
+        String tables = String.join(",", Collections.nCopies(65, "\"" + TABLE + "\""));
+
+        assertThatThrownBy(() -> HubMessageParser.status(
+                "{\"version\":\"1\",\"tables\":[" + tables + "],\"pendingEvents\":0,\"localBroker\":true}"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> HubMessageParser.status("{\"version\":\"" + "v".repeat(65)
+                + "\",\"tables\":[],\"pendingEvents\":0,\"localBroker\":true}"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void theVenueComesFromTheTopic() {
         assertThat(HubMessageParser.venueOf("venues/" + VENUE + "/hub/replies", "replies"))
                 .isEqualTo(new VenueId(VENUE));
         assertThat(HubMessageParser.venueOf("venues/" + VENUE + "/hub/presence", "presence"))
+                .isEqualTo(new VenueId(VENUE));
+        assertThat(HubMessageParser.venueOf("venues/" + VENUE + "/hub/status", "status"))
                 .isEqualTo(new VenueId(VENUE));
     }
 

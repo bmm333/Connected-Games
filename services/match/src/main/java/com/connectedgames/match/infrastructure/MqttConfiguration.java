@@ -1,6 +1,7 @@
 package com.connectedgames.match.infrastructure;
 
 import com.connectedgames.match.adapters.in.mqtt.HubPresenceListener;
+import com.connectedgames.match.adapters.in.mqtt.HubStatusListener;
 import com.connectedgames.match.adapters.in.mqtt.MatchEventListener;
 import com.connectedgames.match.adapters.in.mqtt.SeatReplyListener;
 import com.connectedgames.match.adapters.out.mqtt.MqttAckPublisher;
@@ -8,6 +9,7 @@ import com.connectedgames.match.adapters.out.mqtt.MqttHubCommands;
 import com.connectedgames.match.adapters.out.mqtt.MqttMatchCompletedPublisher;
 import com.connectedgames.match.application.port.in.AcknowledgeEventUseCase;
 import com.connectedgames.match.application.port.in.RecordHubPresenceUseCase;
+import com.connectedgames.match.application.port.in.RecordHubStatusUseCase;
 import com.connectedgames.match.application.port.in.RecordMatchEventUseCase;
 import com.connectedgames.match.application.port.in.RecordSeatReplyUseCase;
 import com.connectedgames.match.application.port.out.AckPublisher;
@@ -38,6 +40,7 @@ class MqttConfiguration {
     static final String SHARED_EVENTS_TOPIC = "$share/match/" + EVENTS_TOPIC;
     static final String PRESENCE_TOPIC = "venues/+/hub/presence";
     static final String SHARED_REPLIES_TOPIC = "$share/match/venues/+/hub/replies";
+    static final String SHARED_STATUS_TOPIC = "$share/match/venues/+/hub/status";
     static final int MAX_IN_FLIGHT = 100;
 
     // A new id at every start: two copies with the same id would throw each other off the broker.
@@ -133,6 +136,32 @@ class MqttConfiguration {
     @Bean
     @ServiceActivator(inputChannel = "seatRepliesIn")
     MessageHandler seatRepliesHandler(SeatReplyListener listener) {
+        return message -> listener.onMessage(
+                (String) message.getHeaders().get(MqttHeaders.RECEIVED_TOPIC), (String) message.getPayload());
+    }
+
+    @Bean
+    MessageChannel hubStatusIn() {
+        return new DirectChannel();
+    }
+
+    @Bean
+    MqttPahoMessageDrivenChannelAdapter hubStatusAdapter(MqttPahoClientFactory factory) {
+        MqttPahoMessageDrivenChannelAdapter adapter =
+                new MqttPahoMessageDrivenChannelAdapter("match-status-" + copy, factory, SHARED_STATUS_TOPIC);
+        adapter.setQos(1);
+        adapter.setOutputChannel(hubStatusIn());
+        return adapter;
+    }
+
+    @Bean
+    HubStatusListener hubStatusListener(RecordHubStatusUseCase record) {
+        return new HubStatusListener(record);
+    }
+
+    @Bean
+    @ServiceActivator(inputChannel = "hubStatusIn")
+    MessageHandler hubStatusHandler(HubStatusListener listener) {
         return message -> listener.onMessage(
                 (String) message.getHeaders().get(MqttHeaders.RECEIVED_TOPIC), (String) message.getPayload());
     }

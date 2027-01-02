@@ -1,12 +1,17 @@
 package com.connectedgames.match.adapters.in.web;
 
 import com.connectedgames.match.Fixtures;
+import com.connectedgames.match.application.HubStateNotFoundException;
 import com.connectedgames.match.application.MatchNotFoundException;
+import com.connectedgames.match.application.NotAManagerException;
 import com.connectedgames.match.application.port.in.GetCurrentMatchUseCase;
+import com.connectedgames.match.application.port.in.GetHubStateUseCase;
 import com.connectedgames.match.application.port.in.GetMatchTimelineUseCase;
 import com.connectedgames.match.application.port.in.GetMatchUseCase;
 import com.connectedgames.match.application.port.in.GetSeatRequestUseCase;
+import com.connectedgames.match.application.port.in.GetTablesActivityUseCase;
 import com.connectedgames.match.application.port.in.LeaveSeatUseCase;
+import com.connectedgames.match.application.port.in.ListHubStatesUseCase;
 import com.connectedgames.match.application.port.in.TakeSeatUseCase;
 import com.connectedgames.match.application.SeatRequestNotFoundException;
 import com.connectedgames.match.domain.seat.SeatRequest;
@@ -23,7 +28,9 @@ import com.connectedgames.match.domain.event.MatchEvent;
 import com.connectedgames.match.domain.event.MatchStarted;
 import com.connectedgames.match.domain.event.SideScore;
 import com.connectedgames.match.domain.event.SideSetup;
+import com.connectedgames.match.domain.hub.HubState;
 import com.connectedgames.match.domain.match.Match;
+import com.connectedgames.match.domain.match.TableActivity;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 
@@ -110,5 +117,38 @@ class StubUseCases {
         return (caller, id) -> caller.player()
                 .map(player -> SeatRequest.join(id, VENUE, TABLE, player, RED, START))
                 .orElseThrow(SeatRequestNotFoundException::new);
+    }
+
+    @Bean
+    GetHubStateUseCase getHubState() {
+        return (caller, venueId) -> {
+            if (!caller.manages(venueId)) {
+                throw new NotAManagerException();
+            }
+            if (!venueId.equals(VENUE)) {
+                throw new HubStateNotFoundException();
+            }
+            return new HubState(VENUE, true, START, null, null);
+        };
+    }
+
+    @Bean
+    GetTablesActivityUseCase getTablesActivity() {
+        return (caller, venueId) -> {
+            if (!caller.manages(venueId)) {
+                throw new NotAManagerException();
+            }
+            return List.of(new TableActivity(TABLE, START.plusSeconds(60), MATCH));
+        };
+    }
+
+    @Bean
+    ListHubStatesUseCase listHubStates() {
+        return caller -> {
+            if (!caller.platformAdmin()) {
+                throw new NotAManagerException();
+            }
+            return List.of(new HubState(VENUE, true, START, null, null));
+        };
     }
 }

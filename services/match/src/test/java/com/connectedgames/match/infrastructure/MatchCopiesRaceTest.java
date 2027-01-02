@@ -30,6 +30,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -59,7 +60,8 @@ class MatchCopiesRaceTest {
 
     private RecordMatchEventUseCase copy(MatchEventRepository events) {
         return new TransactionalRecordMatchEvent(
-                new RecordMatchEventService(events, matches, outbox, UUID::randomUUID), transactions, (t, m) -> { });
+                new RecordMatchEventService(events, matches, outbox, UUID::randomUUID, Clock.systemUTC()), transactions,
+                (t, m) -> { });
     }
 
     @Test
@@ -67,7 +69,7 @@ class MatchCopiesRaceTest {
         CountDownLatch aHasRead = new CountDownLatch(1);
         CountDownLatch aMayGoOn = new CountDownLatch(1);
         MatchEventRepository slowEvents = new MatchEventRepository() {
-            public void save(MatchEvent e) { events.save(e); }
+            public void save(MatchEvent e, Instant at) { events.save(e, at); }
             public boolean existsById(EventId id) { return events.existsById(id); }
             public boolean existsByMatchAndSeq(VenueId v, MatchId m, int seq) { return events.existsByMatchAndSeq(v, m, seq); }
             public List<MatchEvent> findByMatchId(VenueId v, MatchId m) {

@@ -54,6 +54,14 @@ final class WebResponses {
         }
     }
 
+    record PairedDeviceResponse(UUID id, UUID venueId, UUID tableId, Surface surface, Instant pairedAt,
+                                Instant lastSeenAt) {
+        static PairedDeviceResponse from(Device device) {
+            return new PairedDeviceResponse(device.id().value(), device.venueId(), device.tableId(), device.surface(),
+                    device.pairedAt(), device.lastSeenAt());
+        }
+    }
+
     record PairingCodeResponse(String code, Instant expiresAt) {
         static PairingCodeResponse from(PairingCode pairingCode) {
             return new PairingCodeResponse(pairingCode.value(), pairingCode.expiresAt());

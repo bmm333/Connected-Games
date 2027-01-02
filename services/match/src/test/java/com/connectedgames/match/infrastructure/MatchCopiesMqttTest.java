@@ -3,8 +3,9 @@ package com.connectedgames.match.infrastructure;
 import com.connectedgames.match.MatchApplication;
 import com.connectedgames.match.MosquittoTestConfiguration;
 import com.connectedgames.match.TestcontainersConfiguration;
-import com.connectedgames.match.application.port.out.HubPresenceStore;
+import com.connectedgames.match.application.port.out.HubStateRepository;
 import com.connectedgames.match.domain.VenueId;
+import com.connectedgames.match.domain.hub.HubState;
 import org.eclipse.paho.client.mqttv3.MqttClient;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +19,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.integration.channel.AbstractMessageChannel;
 import org.springframework.integration.mqtt.inbound.MqttPahoMessageDrivenChannelAdapter;
 import org.springframework.integration.mqtt.outbound.MqttPahoMessageHandler;
+import org.springframework.integration.mqtt.support.MqttHeaders;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.support.ChannelInterceptor;
@@ -25,6 +27,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -87,11 +90,26 @@ class MatchCopiesMqttTest {
         return count;
     }
 
+    private AtomicInteger countPresencesOfTheVenue(ConfigurableApplicationContext copy) {
+        AtomicInteger count = new AtomicInteger();
+        ((AbstractMessageChannel) copy.getBean("hubPresenceIn", MessageChannel.class)).addInterceptor(new ChannelInterceptor() {
+            @Override
+            public Message<?> preSend(Message<?> message, MessageChannel channel) {
+                if (String.valueOf(message.getHeaders().get(MqttHeaders.RECEIVED_TOPIC)).contains(venue.toString())) {
+                    count.incrementAndGet();
+                }
+                return message;
+            }
+        });
+        return count;
+    }
+
     private static List<String> clientIdsOf(ConfigurableApplicationContext copy) {
         return List.of(
                 ReflectionTestUtils.invokeMethod(copy.getBean("matchEventsAdapter", MqttPahoMessageDrivenChannelAdapter.class), "getClientId"),
                 ReflectionTestUtils.invokeMethod(copy.getBean("hubPresenceAdapter", MqttPahoMessageDrivenChannelAdapter.class), "getClientId"),
                 ReflectionTestUtils.invokeMethod(copy.getBean("seatRepliesAdapter", MqttPahoMessageDrivenChannelAdapter.class), "getClientId"),
+                ReflectionTestUtils.invokeMethod(copy.getBean("hubStatusAdapter", MqttPahoMessageDrivenChannelAdapter.class), "getClientId"),
                 ReflectionTestUtils.invokeMethod(copy.getBean(MqttPahoMessageHandler.class), "getClientId"));
     }
 
@@ -149,7 +167,60 @@ class MatchCopiesMqttTest {
     }
 
     private boolean onlineFor(ConfigurableApplicationContext copy) {
-        return copy.getBean(HubPresenceStore.class).isOnline(new VenueId(venue));
+        HubState state = stateFor(copy);
+        return state != null && state.online();
+    }
+
+    private HubState stateFor(ConfigurableApplicationContext copy) {
+        return copy.getBean(HubStateRepository.class).findByVenue(new VenueId(venue)).orElse(null);
+    }
+
+    @Test
+    void bothCopiesHearThePresenceButOnlyTheFirstOneSetsTheTime() throws Exception {
+        AtomicInteger byA = countPresencesOfTheVenue(copyA);
+        AtomicInteger byB = countPresencesOfTheVenue(copyB);
+        String presence = "venues/" + venue + "/hub/presence";
+        hub.publish(presence, "{\"online\":true}".getBytes(StandardCharsets.UTF_8), 1, true);
+        try {
+            long deadline = System.currentTimeMillis() + 10_000;
+            while (stateFor(copyA) == null && System.currentTimeMillis() < deadline) {
+                Thread.sleep(20);
+            }
+            Instant first = stateFor(copyA).since();
+            while ((byA.get() < 1 || byB.get() < 1) && System.currentTimeMillis() < deadline) {
+                Thread.sleep(20);
+            }
+            Thread.sleep(500);
+
+            assertThat(byA.get()).isEqualTo(1);
+            assertThat(byB.get()).isEqualTo(1);
+            assertThat(stateFor(copyB)).isEqualTo(new HubState(new VenueId(venue), true, first, null, null));
+        } finally {
+            hub.publish(presence, new byte[0], 1, true);
+        }
+    }
+
+    @Test
+    void eachHubStatusGoesToOneCopy() throws Exception {
+        AtomicInteger byA = countMessagesOf(copyA, "hubStatusIn");
+        AtomicInteger byB = countMessagesOf(copyB, "hubStatusIn");
+
+        for (int i = 0; i < 20; i++) {
+            hub.publish("venues/" + venue + "/hub/status", """
+                    {"version":"1.4.%d","tables":[],"pendingEvents":%d,"localBroker":true}"""
+                    .formatted(i, i).getBytes(StandardCharsets.UTF_8), 1, false);
+        }
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (byA.get() + byB.get() < 20 && System.currentTimeMillis() < deadline) {
+            Thread.sleep(50);
+        }
+        Thread.sleep(1_000);
+
+        assertThat(byA.get() + byB.get()).isEqualTo(20);
+        assertThat(byA.get()).isPositive();
+        assertThat(byB.get()).isPositive();
+        assertThat(stateFor(copyA).online()).isFalse();
+        assertThat(stateFor(copyA).status()).isNotNull();
     }
 
     @Test
