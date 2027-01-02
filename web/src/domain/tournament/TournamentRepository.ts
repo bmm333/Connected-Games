@@ -21,17 +21,26 @@ export type TournamentFormat =
     readonly thirdPlaceMatch: boolean
   }
   | { readonly type: 'ROUND_ROBIN'; readonly legs: number }
-  | { readonly type: 'SWISS'; readonly rounds: number }
 
-export type TournamentSupportedFormat = Extract<
-  TournamentFormat,
-  { readonly type: 'SINGLE_ELIMINATION' | 'ROUND_ROBIN' }
->
+export type TournamentSupportedFormat = TournamentFormat
+
+export type TournamentRejectionReason =
+  | 'NOT_ON_A_TABLE'
+  | 'OTHER_TABLE'
+  | 'OTHER_GAME'
+  | 'OTHER_PARTICIPANTS'
+  | 'ALREADY_PLAYED'
+  | 'OTHER_TENANT'
+
+export interface TournamentTable {
+  readonly venueId: string
+  readonly tableId: string
+}
 
 export interface Tournament {
   readonly id: string
   readonly organizationId: string
-  readonly venueId?: string
+  readonly venueIds: readonly string[]
   readonly gameTypeId: string
   readonly name: string
   readonly description?: string
@@ -78,14 +87,33 @@ export interface TournamentMatch {
     readonly participantId?: string
     readonly displayName?: string
   }[]
+  readonly table?: TournamentTable
   readonly result?: {
     readonly source: 'MATCH' | 'MANUAL' | 'BYE'
     readonly winnerSide?: TournamentSide
     readonly redScore: number
     readonly blueScore: number
     readonly matchId?: string
+    readonly venueId?: string
+    readonly tableId?: string
     readonly completedAt: string
   }
+}
+
+export interface TournamentRejectedResult {
+  readonly matchId: string
+  readonly tournamentMatchId: string
+  readonly reason: TournamentRejectionReason
+  readonly venueId?: string
+  readonly tableId?: string
+  readonly gameTypeId?: string
+  readonly winnerSide?: TournamentSide
+  readonly redParticipantId?: string
+  readonly blueParticipantId?: string
+  readonly redScore: number
+  readonly blueScore: number
+  readonly endedAt: string
+  readonly receivedAt: string
 }
 
 export interface TournamentStanding {
@@ -116,13 +144,14 @@ export interface TournamentMatchFilters {
   readonly round?: number
   readonly status?: TournamentMatchStatus
   readonly participantId?: string
+  readonly venueId?: string
   readonly limit?: number
   readonly offset?: number
 }
 
 export interface TournamentCreateRequest {
   readonly organizationId: string
-  readonly venueId?: string
+  readonly venueIds: readonly string[]
   readonly gameTypeId: string
   readonly name: string
   readonly description?: string
@@ -134,7 +163,7 @@ export interface TournamentCreateRequest {
 }
 
 export interface TournamentUpdateRequest {
-  readonly venueId?: string | null
+  readonly venueIds?: readonly string[]
   readonly gameTypeId?: string
   readonly name?: string
   readonly description?: string | null
@@ -202,4 +231,14 @@ export interface TournamentRepository {
     tournamentMatchId: string,
     result: TournamentManualResult,
   ): Promise<TournamentMatch>
+  putMatchOnTable(
+    tournamentId: string,
+    tournamentMatchId: string,
+    table: TournamentTable,
+  ): Promise<TournamentMatch>
+  freeMatchTable(tournamentId: string, tournamentMatchId: string): Promise<TournamentMatch>
+  listRejectedResults(
+    tournamentId: string,
+    pagination?: Pick<TournamentFilters, 'limit' | 'offset'>,
+  ): Promise<readonly TournamentRejectedResult[]>
 }

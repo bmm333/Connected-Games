@@ -1,10 +1,18 @@
 package com.connectedgames.tournament.infrastructure;
 
+import static com.connectedgames.tournament.application.AppFixtures.ADMIN;
 import static com.connectedgames.tournament.application.AppFixtures.CHESS;
 import static com.connectedgames.tournament.application.AppFixtures.FOOSBALL;
+import static com.connectedgames.tournament.application.AppFixtures.FOOSBALL_TABLE;
 import static com.connectedgames.tournament.application.AppFixtures.MANAGER_A;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_B;
+import static com.connectedgames.tournament.application.AppFixtures.TABLE;
+import static com.connectedgames.tournament.application.AppFixtures.TABLE_A2;
+import static com.connectedgames.tournament.application.AppFixtures.TABLE_B;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE_A2;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE_B;
 import static com.connectedgames.tournament.application.AppFixtures.player;
 import static com.connectedgames.tournament.application.AppFixtures.playerCaller;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,6 +24,7 @@ import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -38,7 +47,9 @@ import com.connectedgames.tournament.application.port.in.NewTournament;
 import com.connectedgames.tournament.domain.GameTypeId;
 import com.connectedgames.tournament.domain.MatchId;
 import com.connectedgames.tournament.domain.Side;
+import com.connectedgames.tournament.domain.TableId;
 import com.connectedgames.tournament.domain.TournamentId;
+import com.connectedgames.tournament.domain.VenueId;
 import com.connectedgames.tournament.domain.standing.ScoringPolicy;
 import com.connectedgames.tournament.domain.tournament.Seeding;
 import com.connectedgames.tournament.domain.tournament.SingleEliminationSpec;
@@ -70,8 +81,8 @@ class TournamentApiFlowTest {
     private JdbcTemplate jdbc;
 
     private final HttpClient http = HttpClient.newHttpClient();
-    private final String manager = TestIdentity.manager(ORG_A.value());
-    private final String otherManager = TestIdentity.manager(ORG_B.value());
+    private final String manager = TestIdentity.manager(VENUE.value(), ORG_A.value());
+    private final String otherManager = TestIdentity.manager(VENUE_B.value(), ORG_B.value());
 
     @BeforeEach
     void emptyTables() {
@@ -107,8 +118,28 @@ class TournamentApiFlowTest {
     }
 
     private TournamentId draft(GameTypeId game) {
-        return tournaments.create(MANAGER_A, new NewTournament(ORG_A, null, game, "Winter cup", null,
+        return tournaments.create(MANAGER_A, new NewTournament(ORG_A, Set.of(VENUE), game, "Winter cup", null,
                 new SingleEliminationSpec(Seeding.MANUAL, false), ScoringPolicy.DEFAULT, 2, null, null, null)).id();
+    }
+
+    private TournamentId startedOverTwoVenues() {
+        TournamentId id = tournaments.create(ADMIN, new NewTournament(ORG_A, Set.of(VENUE, VENUE_A2), CHESS,
+                "Two bars cup", null, new SingleEliminationSpec(Seeding.MANUAL, false), ScoringPolicy.DEFAULT, 2,
+                null, null, null)).id();
+        tournaments.publish(ADMIN, id);
+        register(id, 1);
+        register(id, 2);
+        tournaments.start(ADMIN, id);
+        return id;
+    }
+
+    private TournamentId started(int players) {
+        TournamentId id = published();
+        for (int index = 1; index <= players; index++) {
+            register(id, index);
+        }
+        tournaments.start(MANAGER_A, id);
+        return id;
     }
 
     private TournamentId published() {
@@ -126,6 +157,12 @@ class TournamentApiFlowTest {
         List<JsonNode> matches = new ArrayList<>();
         body(send("GET", path(id) + "/matches" + query, manager)).forEach(matches::add);
         return matches;
+    }
+
+    private HttpResponse<String> onTable(TournamentId id, String matchId, String token, VenueId venue, TableId table)
+            throws Exception {
+        return send("PUT", path(id) + "/matches/" + matchId + "/table", token,
+                "{\"venueId\":\"" + venue.value() + "\",\"tableId\":\"" + table.value() + "\"}");
     }
 
     private HttpResponse<String> result(TournamentId id, String matchId, String winner) throws Exception {
@@ -210,6 +247,8 @@ class TournamentApiFlowTest {
                     .statusCode()).isEqualTo(403);
             assertThat(send("PUT", path(id) + "/matches/" + anyMatch + "/result", token,
                     "{\"redScore\":1,\"blueScore\":0}").statusCode()).isEqualTo(403);
+            assertThat(onTable(id, anyMatch, token, VENUE, TABLE).statusCode()).isEqualTo(403);
+            assertThat(send("GET", path(id) + "/rejected-results", token).statusCode()).isEqualTo(403);
             assertThat(send("GET", path(id), token).statusCode()).isEqualTo(200);
         }
     }
@@ -263,13 +302,10 @@ class TournamentApiFlowTest {
 
     @Test
     void aResultThatCameFromAMatchCannotBeReplaced() throws Exception {
-        TournamentId id = published();
-        for (int index = 1; index <= 2; index++) {
-            register(id, index);
-        }
-        tournaments.start(MANAGER_A, id);
+        TournamentId id = started(2);
         JsonNode match = matches(id, "").get(0);
-        completed.apply(new CompletedMatch(ORG_A, new MatchId(new UUID(30, 1)),
+        assertThat(onTable(id, match.get("id").asString(), manager, VENUE, TABLE).statusCode()).isEqualTo(200);
+        completed.apply(new CompletedMatch(ORG_A, VENUE, TABLE, CHESS, new MatchId(new UUID(30, 1)),
                 new com.connectedgames.tournament.domain.TournamentMatchId(UUID.fromString(match.get("id").asString())),
                 false, Side.BLUE, new com.connectedgames.tournament.domain.ParticipantId(
                         match.get("sides").get(0).get("participantId").asString()),
@@ -281,8 +317,87 @@ class TournamentApiFlowTest {
 
         assertThat(replaced.statusCode()).isEqualTo(409);
         assertThat(replaced.headers().firstValue("Content-Type").orElse("")).startsWith("application/problem+json");
-        assertThat(body(send("GET", path(id) + "/matches/" + match.get("id").asString(), manager))
-                .get("result").get("source").asString()).isEqualTo("MATCH");
+        JsonNode recorded = body(send("GET", path(id) + "/matches/" + match.get("id").asString(), manager))
+                .get("result");
+        assertThat(recorded.get("source").asString()).isEqualTo("MATCH");
+        assertThat(recorded.get("venueId").asString()).isEqualTo(VENUE.value().toString());
+        assertThat(recorded.get("tableId").asString()).isEqualTo(TABLE.value().toString());
+        assertThat(send("DELETE", path(id) + "/matches/" + match.get("id").asString() + "/table", manager)
+                .statusCode()).isEqualTo(409);
+    }
+
+    @Test
+    void aManagerPutsAReadyMatchOnATableAndTheVenueListsIt() throws Exception {
+        TournamentId id = started(4);
+        String semifinal = matches(id, "?round=1").get(0).get("id").asString();
+
+        HttpResponse<String> placed = onTable(id, semifinal, manager, VENUE, TABLE);
+
+        assertThat(placed.statusCode()).isEqualTo(200);
+        assertThat(body(placed).get("id").asString()).isEqualTo(semifinal);
+        assertThat(body(placed).get("status").asString()).isEqualTo("READY");
+        assertThat(body(placed).get("table").get("venueId").asString()).isEqualTo(VENUE.value().toString());
+        assertThat(body(placed).get("table").get("tableId").asString()).isEqualTo(TABLE.value().toString());
+        assertThat(onTable(id, semifinal, manager, VENUE, TABLE).statusCode()).isEqualTo(200);
+        assertThat(matches(id, "?venueId=" + VENUE.value())).extracting(match -> match.get("id").asString())
+                .containsExactly(semifinal);
+        assertThat(matches(id, "?venueId=" + VENUE_B.value())).isEmpty();
+
+        HttpResponse<String> freed = send("DELETE", path(id) + "/matches/" + semifinal + "/table", manager);
+
+        assertThat(freed.statusCode()).isEqualTo(200);
+        assertThat(body(freed).has("table")).isFalse();
+        assertThat(matches(id, "?venueId=" + VENUE.value())).isEmpty();
+    }
+
+    @Test
+    void onlyTheOrganizerOrAManagerOfTheVenuePutsAMatchOnItsTables() throws Exception {
+        TournamentId id = startedOverTwoVenues();
+        String decider = matches(id, "").get(0).get("id").asString();
+        String secondBar = TestIdentity.manager(VENUE_A2.value(), ORG_A.value());
+        String sameVenueOtherOrganization = TestIdentity.manager(VENUE.value(), ORG_B.value());
+
+        assertThat(onTable(id, decider, otherManager, VENUE, TABLE).statusCode()).isEqualTo(403);
+        assertThat(onTable(id, decider, otherManager, VENUE_B, TABLE_B).statusCode()).isEqualTo(403);
+        assertThat(onTable(id, decider, sameVenueOtherOrganization, VENUE, TABLE).statusCode()).isEqualTo(403);
+        assertThat(onTable(id, decider, playerToken(1), VENUE, TABLE).statusCode()).isEqualTo(403);
+        assertThat(onTable(id, decider, secondBar, VENUE, TABLE).statusCode()).isEqualTo(403);
+        HttpResponse<String> placed = onTable(id, decider, secondBar, VENUE_A2, TABLE_A2);
+        assertThat(placed.statusCode()).isEqualTo(200);
+        assertThat(body(placed).get("table").get("venueId").asString()).isEqualTo(VENUE_A2.value().toString());
+        assertThat(send("DELETE", path(id) + "/matches/" + decider + "/table", playerToken(1)).statusCode())
+                .isEqualTo(403);
+        assertThat(send("DELETE", path(id) + "/matches/" + decider + "/table", otherManager).statusCode())
+                .isEqualTo(403);
+        assertThat(send("GET", path(id) + "/rejected-results", secondBar).statusCode()).isEqualTo(200);
+        assertThat(body(send("GET", path(id) + "/matches/" + decider, manager)).get("table").get("tableId")
+                .asString()).isEqualTo(TABLE_A2.value().toString());
+    }
+
+    @Test
+    void aMatchThatIsNotReadyCannotBePutOnATable() throws Exception {
+        TournamentId open = published();
+        TournamentId id = started(4);
+        JsonNode pending = matches(id, "?status=PENDING").get(0);
+
+        assertThat(onTable(id, pending.get("id").asString(), manager, VENUE, TABLE).statusCode()).isEqualTo(409);
+        assertThat(onTable(open, UUID.randomUUID().toString(), manager, VENUE, TABLE).statusCode()).isEqualTo(409);
+        assertThat(onTable(id, UUID.randomUUID().toString(), manager, VENUE, TABLE).statusCode()).isEqualTo(404);
+        assertThat(body(send("GET", path(id) + "/matches/" + pending.get("id").asString(), manager)).has("table"))
+                .isFalse();
+    }
+
+    @Test
+    void aTableThatIsNotForTheTournamentIsABadRequest() throws Exception {
+        TournamentId id = started(2);
+        String decider = matches(id, "").get(0).get("id").asString();
+
+        assertThat(onTable(id, decider, manager, VENUE, FOOSBALL_TABLE).statusCode()).isEqualTo(400);
+        assertThat(onTable(id, decider, manager, VENUE, new TableId(UUID.randomUUID())).statusCode()).isEqualTo(400);
+        assertThat(onTable(id, decider, manager, VENUE_B, TABLE_B).statusCode()).isEqualTo(400);
+        assertThat(send("PUT", path(id) + "/matches/" + decider + "/table", manager,
+                "{\"venueId\":\"" + VENUE.value() + "\"}").statusCode()).isEqualTo(400);
+        assertThat(body(send("GET", path(id) + "/matches/" + decider, manager)).has("table")).isFalse();
     }
 
     @Test

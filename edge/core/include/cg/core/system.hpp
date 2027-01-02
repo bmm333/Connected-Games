@@ -23,4 +23,12 @@ private:
     std::mt19937_64 random_;
 };
 
+class SystemRandom : public Random {
+public:
+    std::uint64_t next() override;
+
+private:
+    std::random_device device_;
+};
+
 }

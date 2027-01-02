@@ -4,23 +4,29 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
 import com.connectedgames.tournament.application.port.in.Caller;
+import com.connectedgames.tournament.application.port.in.CompletedMatch;
 import com.connectedgames.tournament.application.port.in.ManualResult;
 import com.connectedgames.tournament.application.port.in.MatchFilter;
 import com.connectedgames.tournament.application.port.in.NewRegistration;
 import com.connectedgames.tournament.application.port.in.Page;
 import com.connectedgames.tournament.application.port.in.TournamentFilter;
+import com.connectedgames.tournament.domain.MatchId;
 import com.connectedgames.tournament.domain.Side;
 import com.connectedgames.tournament.domain.TournamentId;
 import com.connectedgames.tournament.domain.TournamentMatchId;
 import com.connectedgames.tournament.domain.VenueId;
 import com.connectedgames.tournament.domain.bracket.Bracket;
 import com.connectedgames.tournament.domain.bracket.UnknownTournamentMatchException;
+import com.connectedgames.tournament.domain.match.MatchTable;
+import com.connectedgames.tournament.domain.match.RejectedResult;
+import com.connectedgames.tournament.domain.match.RejectionReason;
 import com.connectedgames.tournament.domain.match.TournamentMatch;
 import com.connectedgames.tournament.domain.match.TournamentMatchStatus;
 import com.connectedgames.tournament.domain.registration.Registration;
@@ -29,14 +35,22 @@ import com.connectedgames.tournament.domain.tournament.Tournament;
 import com.connectedgames.tournament.domain.tournament.TournamentDetails;
 import com.connectedgames.tournament.domain.tournament.TournamentStatus;
 
+import static com.connectedgames.tournament.application.AppFixtures.ADMIN;
 import static com.connectedgames.tournament.application.AppFixtures.CHESS;
 import static com.connectedgames.tournament.application.AppFixtures.FOOSBALL;
 import static com.connectedgames.tournament.application.AppFixtures.MANAGER_A;
+import static com.connectedgames.tournament.application.AppFixtures.MANAGER_A2;
 import static com.connectedgames.tournament.application.AppFixtures.MANAGER_B;
 import static com.connectedgames.tournament.application.AppFixtures.NOBODY;
 import static com.connectedgames.tournament.application.AppFixtures.NOW;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_B;
+import static com.connectedgames.tournament.application.AppFixtures.ORG_C;
+import static com.connectedgames.tournament.application.AppFixtures.TABLE;
+import static com.connectedgames.tournament.application.AppFixtures.TABLE_A2;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE_A2;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE_B;
 import static com.connectedgames.tournament.application.AppFixtures.draft;
 import static com.connectedgames.tournament.application.AppFixtures.open;
 import static com.connectedgames.tournament.application.AppFixtures.participant;
@@ -49,6 +63,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class QueryTournamentsServiceTest {
 
     private static final Page ALL = new Page(100, 0);
+    private static final MatchTable AT_TABLE = new MatchTable(VENUE, TABLE);
+    private static final MatchTable AT_A2 = new MatchTable(VENUE_A2, TABLE_A2);
 
     private final Harness world = new Harness();
 
@@ -60,8 +76,12 @@ class QueryTournamentsServiceTest {
         return new TournamentFilter(null, null, null, null, false, ALL);
     }
 
+    private static MatchId matchId(long number) {
+        return new MatchId(new UUID(30, number));
+    }
+
     private static MatchFilter allMatches() {
-        return new MatchFilter(null, null, null, ALL);
+        return new MatchFilter(null, null, null, null, ALL);
     }
 
     private List<TournamentId> listed(Caller caller, TournamentFilter filter) {
@@ -119,7 +139,29 @@ class QueryTournamentsServiceTest {
         world.repository.save(draft(1, ORG_A, CHESS, NOW.plusSeconds(1)));
         world.repository.save(draft(2, ORG_B, CHESS, NOW.plusSeconds(2)));
 
-        assertThat(listed(new Caller(Set.of(ORG_A, ORG_B), null), everything())).containsExactly(id(2), id(1));
+        assertThat(listed(new Caller(Map.of(VENUE, ORG_A, VENUE_B, ORG_B), false, null), everything()))
+                .containsExactly(id(2), id(1));
+    }
+
+    @Test
+    void thePlatformAdminSeesEveryDraft() {
+        world.repository.save(draft(1, ORG_A, CHESS, NOW.plusSeconds(1)));
+        world.repository.save(draft(2, ORG_C, CHESS, NOW.plusSeconds(2)));
+
+        assertThat(listed(ADMIN, everything())).containsExactly(id(2), id(1));
+        assertThat(world.queries.get(ADMIN, id(2))).isNotNull();
+    }
+
+    @Test
+    void aManagerOfOneVenueOfTheTournamentSeesItsDraft() {
+        Caller second = new Caller(Map.of(VENUE_A2, ORG_A), false, null);
+        Tournament draft = draft(1, ORG_A, CHESS);
+        TournamentDetails details = draft.details();
+        world.repository.save(draft.edit(new TournamentDetails(details.name(), null, Set.of(VENUE, VENUE_A2), null,
+                null, 2, null)));
+
+        assertThat(listed(second, everything())).containsExactly(id(1));
+        assertThat(world.queries.get(second, id(1)).id()).isEqualTo(id(1));
     }
 
     @Test
@@ -145,7 +187,8 @@ class QueryTournamentsServiceTest {
         VenueId venue = new VenueId(new UUID(12, 7));
         Tournament open = open(1, ORG_A, CHESS);
         TournamentDetails details = open.details();
-        world.repository.save(open.edit(new TournamentDetails(details.name(), null, venue, null, null, 2, null)));
+        world.repository.save(open.edit(new TournamentDetails(details.name(), null, Set.of(VENUE, venue), null,
+                null, 2, null)));
         world.repository.save(open(2, ORG_A, CHESS));
 
         assertThat(listed(MANAGER_A, new TournamentFilter(null, null, venue, null, false, ALL)))
@@ -263,7 +306,7 @@ class QueryTournamentsServiceTest {
     void theMatchesAreFilteredByRound() {
         Tournament started = world.started(8);
 
-        assertThat(world.queries.matches(playerCaller(1), started.id(), new MatchFilter(2, null, null, ALL)))
+        assertThat(world.queries.matches(playerCaller(1), started.id(), new MatchFilter(2, null, null, null, ALL)))
                 .extracting(TournamentMatch::round).containsExactly(2, 2);
     }
 
@@ -272,11 +315,11 @@ class QueryTournamentsServiceTest {
         Tournament started = world.started(8);
 
         assertThat(world.queries.matches(playerCaller(1), started.id(),
-                new MatchFilter(null, TournamentMatchStatus.READY, null, ALL))).hasSize(4);
+                new MatchFilter(null, TournamentMatchStatus.READY, null, null, ALL))).hasSize(4);
         assertThat(world.queries.matches(playerCaller(1), started.id(),
-                new MatchFilter(null, TournamentMatchStatus.PENDING, null, ALL))).hasSize(3);
+                new MatchFilter(null, TournamentMatchStatus.PENDING, null, null, ALL))).hasSize(3);
         assertThat(world.queries.matches(playerCaller(1), started.id(),
-                new MatchFilter(null, TournamentMatchStatus.COMPLETED, null, ALL))).isEmpty();
+                new MatchFilter(null, TournamentMatchStatus.COMPLETED, null, null, ALL))).isEmpty();
     }
 
     @Test
@@ -284,7 +327,7 @@ class QueryTournamentsServiceTest {
         Tournament started = world.started(8);
 
         List<TournamentMatch> matches = world.queries.matches(playerCaller(1), started.id(),
-                new MatchFilter(null, null, participant(3), ALL));
+                new MatchFilter(null, null, participant(3), null, ALL));
 
         assertThat(matches).hasSize(1);
         assertThat(matches.get(0).red().id().equals(participant(3)) || matches.get(0).blue().id()
@@ -297,10 +340,10 @@ class QueryTournamentsServiceTest {
         TournamentMatch first = world.matchAt(started, 1, 0);
 
         assertThat(world.queries.matches(playerCaller(1), started.id(),
-                new MatchFilter(null, null, first.red().id(), ALL))).extracting(TournamentMatch::id)
+                new MatchFilter(null, null, first.red().id(), null, ALL))).extracting(TournamentMatch::id)
                 .containsExactly(first.id());
         assertThat(world.queries.matches(playerCaller(1), started.id(),
-                new MatchFilter(null, null, first.blue().id(), ALL))).extracting(TournamentMatch::id)
+                new MatchFilter(null, null, first.blue().id(), null, ALL))).extracting(TournamentMatch::id)
                 .containsExactly(first.id());
     }
 
@@ -311,7 +354,7 @@ class QueryTournamentsServiceTest {
         world.results.record(MANAGER_A, started.id(), first.id(), new ManualResult(Side.RED, 3, 1));
 
         List<TournamentMatch> matches = world.queries.matches(playerCaller(1), started.id(),
-                new MatchFilter(null, null, first.red().id(), ALL));
+                new MatchFilter(null, null, first.red().id(), null, ALL));
 
         assertThat(matches).extracting(TournamentMatch::round).containsExactly(1, 2);
     }
@@ -321,9 +364,9 @@ class QueryTournamentsServiceTest {
         Tournament started = world.started(8);
 
         assertThat(world.queries.matches(playerCaller(1), started.id(),
-                new MatchFilter(1, TournamentMatchStatus.READY, participant(1), ALL))).hasSize(1);
+                new MatchFilter(1, TournamentMatchStatus.READY, participant(1), null, ALL))).hasSize(1);
         assertThat(world.queries.matches(playerCaller(1), started.id(),
-                new MatchFilter(2, TournamentMatchStatus.READY, null, ALL))).isEmpty();
+                new MatchFilter(2, TournamentMatchStatus.READY, null, null, ALL))).isEmpty();
     }
 
     @Test
@@ -331,7 +374,7 @@ class QueryTournamentsServiceTest {
         Tournament started = world.started(8);
 
         assertThat(world.queries.matches(playerCaller(1), started.id(), new MatchFilter(null, null, null,
-                new Page(3, 2)))).extracting(match -> match.round() * 10 + match.slot())
+                null, new Page(3, 2)))).extracting(match -> match.round() * 10 + match.slot())
                 .containsExactly(12, 13, 20);
     }
 
@@ -406,5 +449,144 @@ class QueryTournamentsServiceTest {
 
         assertThat(world.queries.registrations(playerCaller(2), id(1), ALL)).extracting(Registration::participantId)
                 .containsExactly(participant(1));
+    }
+
+    @Test
+    void theMatchesAreFilteredByTheVenueOfTheirTable() {
+        Tournament started = world.startedOver(Set.of(VENUE, VENUE_A2), 8);
+        TournamentMatch first = world.onTable(world.matchAt(started, 1, 0), AT_TABLE);
+        TournamentMatch second = world.onTable(world.matchAt(started, 1, 1), AT_A2);
+        TournamentMatch third = world.onTable(world.matchAt(started, 1, 2), AT_A2);
+
+        assertThat(world.queries.matches(playerCaller(1), started.id(), new MatchFilter(null, null, null, VENUE_A2,
+                ALL))).extracting(TournamentMatch::id).containsExactly(second.id(), third.id());
+        assertThat(world.queries.matches(playerCaller(1), started.id(), new MatchFilter(null, null, null, VENUE,
+                ALL))).extracting(TournamentMatch::id).containsExactly(first.id());
+        assertThat(world.queries.matches(playerCaller(1), started.id(), new MatchFilter(null, null, null, VENUE_B,
+                ALL))).isEmpty();
+    }
+
+    @Test
+    void theVenueFilterCombinesWithTheOthersAndKeepsThePlayedMatches() {
+        Tournament started = world.startedOver(Set.of(VENUE, VENUE_A2), 8);
+        TournamentMatch played = world.onTable(world.matchAt(started, 1, 1), AT_A2);
+        TournamentMatch waiting = world.onTable(world.matchAt(started, 1, 2), AT_A2);
+        world.results.record(ADMIN, started.id(), played.id(), new ManualResult(Side.RED, 3, 1));
+
+        assertThat(world.queries.matches(playerCaller(1), started.id(),
+                new MatchFilter(null, TournamentMatchStatus.READY, null, VENUE_A2, ALL)))
+                .extracting(TournamentMatch::id).containsExactly(waiting.id());
+        assertThat(world.queries.matches(playerCaller(1), started.id(),
+                new MatchFilter(null, TournamentMatchStatus.COMPLETED, null, VENUE_A2, ALL)))
+                .extracting(TournamentMatch::id).containsExactly(played.id());
+        assertThat(world.queries.matches(playerCaller(1), started.id(),
+                new MatchFilter(2, null, null, VENUE_A2, ALL))).isEmpty();
+    }
+
+    @Test
+    void aMatchKnowsItsTable() {
+        Tournament started = world.started(4);
+        TournamentMatch ready = world.onTable(world.readyMatch(started));
+
+        assertThat(world.queries.match(playerCaller(1), started.id(), ready.id()).table()).isEqualTo(AT_TABLE);
+    }
+
+    @Test
+    void aManagerOfOneVenueOfTheTournamentReadsItsRejectedResults() {
+        Tournament started = world.startedOver(Set.of(VENUE, VENUE_A2), 4);
+        CompletedMatch event = world.completedMatch(world.readyMatch(started), Side.RED, 5, 2, 1);
+        world.completed.apply(event);
+
+        List<RejectedResult> results = world.queries.rejectedResults(MANAGER_A2, started.id(), ALL);
+
+        assertThat(results).extracting(RejectedResult::matchId).containsExactly(event.matchId());
+        assertThat(results.get(0).reason()).isEqualTo(RejectionReason.NOT_ON_A_TABLE);
+        assertThat(world.queries.rejectedResults(MANAGER_A, started.id(), ALL)).isEqualTo(results);
+    }
+
+    @Test
+    void thePlatformAdminReadsTheRejectedResults() {
+        Tournament started = world.started(4);
+        world.completed.apply(world.completedMatch(world.readyMatch(started), Side.RED, 5, 2, 1));
+
+        assertThat(world.queries.rejectedResults(ADMIN, started.id(), ALL)).hasSize(1);
+    }
+
+    @Test
+    void onlyTheManagersOfTheTournamentReadTheRejectedResults() {
+        Tournament started = world.started(4);
+        world.completed.apply(world.completedMatch(world.readyMatch(started), Side.RED, 5, 2, 1));
+
+        assertThatThrownBy(() -> world.queries.rejectedResults(playerCaller(1), started.id(), ALL))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> world.queries.rejectedResults(NOBODY, started.id(), ALL))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> world.queries.rejectedResults(MANAGER_B, started.id(), ALL))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> world.queries.rejectedResults(MANAGER_A2, started.id(), ALL))
+                .isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
+    void theRejectedResultsOfADraftAreOnlyForItsManagers() {
+        Tournament draft = world.draft();
+
+        assertThat(world.queries.rejectedResults(MANAGER_A, draft.id(), ALL)).isEmpty();
+        assertThatThrownBy(() -> world.queries.rejectedResults(MANAGER_B, draft.id(), ALL))
+                .isInstanceOf(TournamentNotFoundException.class);
+        assertThatThrownBy(() -> world.queries.rejectedResults(playerCaller(1), draft.id(), ALL))
+                .isInstanceOf(TournamentNotFoundException.class);
+    }
+
+    @Test
+    void theRejectedResultsOfAnUnknownTournamentAreNotFound() {
+        assertThatThrownBy(() -> world.queries.rejectedResults(ADMIN, new TournamentId(new UUID(9, 9)), ALL))
+                .isInstanceOf(TournamentNotFoundException.class);
+    }
+
+    @Test
+    void theRejectedResultsOfATournamentWithoutVenuesAreForThePlatformAdmin() {
+        Tournament legacy = world.legacyStarted(1, 2, 3, 4);
+        world.completed.apply(world.completedMatch(world.readyMatch(legacy), Side.RED, 5, 2, 1));
+
+        assertThat(world.queries.rejectedResults(ADMIN, legacy.id(), ALL)).hasSize(1);
+        assertThatThrownBy(() -> world.queries.rejectedResults(MANAGER_A, legacy.id(), ALL))
+                .isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
+    void theRejectedResultsComeMostRecentFirstAndArePaged() {
+        Tournament started = world.started(8);
+        for (int slot = 0; slot < 4; slot++) {
+            world.completed.apply(world.completedMatch(world.matchAt(started, 1, slot), Side.RED, 5, 2, slot + 1));
+            world.clock.advance(Duration.ofMinutes(1));
+        }
+
+        assertThat(world.queries.rejectedResults(MANAGER_A, started.id(), ALL)).extracting(RejectedResult::matchId)
+                .containsExactly(matchId(4), matchId(3), matchId(2), matchId(1));
+        assertThat(world.queries.rejectedResults(MANAGER_A, started.id(), new Page(2, 1)))
+                .extracting(RejectedResult::matchId).containsExactly(matchId(3), matchId(2));
+        assertThat(world.queries.rejectedResults(MANAGER_A, started.id(), new Page(2, 4))).isEmpty();
+    }
+
+    @Test
+    void rejectedResultsOfTheSameInstantComeByMatch() {
+        Tournament started = world.started(8);
+        world.completed.apply(world.completedMatch(world.matchAt(started, 1, 0), Side.RED, 5, 2, 3));
+        world.completed.apply(world.completedMatch(world.matchAt(started, 1, 1), Side.RED, 5, 2, 1));
+        world.completed.apply(world.completedMatch(world.matchAt(started, 1, 2), Side.RED, 5, 2, 2));
+
+        assertThat(world.queries.rejectedResults(MANAGER_A, started.id(), ALL)).extracting(RejectedResult::matchId)
+                .containsExactly(matchId(1), matchId(2), matchId(3));
+    }
+
+    @Test
+    void theRejectedResultsOfAnotherTournamentAreNotListed() {
+        Tournament first = world.started(2);
+        Tournament second = world.started(2);
+        world.completed.apply(world.completedMatch(world.readyMatch(first), Side.RED, 5, 2, 1));
+
+        assertThat(world.queries.rejectedResults(MANAGER_A, first.id(), ALL)).hasSize(1);
+        assertThat(world.queries.rejectedResults(MANAGER_A, second.id(), ALL)).isEmpty();
     }
 }

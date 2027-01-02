@@ -22,7 +22,7 @@ void require(int result, const std::string& what) {
     }
 }
 }
-MqttTransport::MqttTransport(const MqttSettings& settings,Bell& bell) : subscription_(settings.subscription),presence_(settings.presence),bell_(bell),client_(nullptr,mosquitto_destroy){
+MqttTransport::MqttTransport(const MqttSettings& settings,Bell& bell) : subscriptions_(settings.subscriptions),presence_(settings.presence),bell_(bell),client_(nullptr,mosquitto_destroy){
     //OpenSSL wr to socket with write(). if broker closes it halfway sgpipe kill hub.
     std::signal(SIGPIPE,SIG_IGN);
     mosquitto_lib_init();
@@ -121,7 +121,9 @@ void MqttTransport::onConnect(mosquitto* client, void* self, int result) {
     }
     auto& transport = *static_cast<MqttTransport*>(self);
     // At every connection, is  harmless if the broker kept the session, needed if it did not.
-    mosquitto_subscribe(client, nullptr, transport.subscription_.c_str(), AT_LEAST_ONCE);
+    for (const std::string& subscription : transport.subscriptions_) {
+        mosquitto_subscribe(client, nullptr, subscription.c_str(), AT_LEAST_ONCE);
+    }
     if(transport.presence_){
         transport.retain(transport.presence_->topic,transport.presence_->online);
     }

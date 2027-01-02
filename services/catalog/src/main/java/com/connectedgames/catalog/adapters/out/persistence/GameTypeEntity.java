@@ -28,6 +28,16 @@ class GameTypeEntity {
         // required by JPA
     }
 
+    static GameTypeEntity from(GameType gameType) {
+        GameTypeEntity entity = new GameTypeEntity();
+        entity.id = gameType.id().value();
+        entity.name = gameType.name();
+        entity.mode = gameType.mode();
+        entity.participantsPerSide = gameType.participantsPerSide();
+        entity.pointsToWin = gameType.pointsToWin();
+        return entity;
+    }
+
     GameType toDomain() {
         return new GameType(new GameTypeId(id), name, mode, participantsPerSide, pointsToWin);
     }

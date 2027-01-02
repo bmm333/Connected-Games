@@ -14,7 +14,17 @@ import com.connectedgames.match.application.AcknowledgeEventService;
 import com.connectedgames.match.application.GetCurrentMatchService;
 import com.connectedgames.match.application.GetMatchService;
 import com.connectedgames.match.application.GetMatchTimelineService;
+import com.connectedgames.match.application.GetSeatRequestService;
+import com.connectedgames.match.application.RecordHubPresenceService;
 import com.connectedgames.match.application.RecordMatchEventService;
+import com.connectedgames.match.application.RecordSeatReplyService;
+import com.connectedgames.match.application.SeatService;
+import com.connectedgames.match.application.port.in.GetSeatRequestUseCase;
+import com.connectedgames.match.application.port.in.RecordHubPresenceUseCase;
+import com.connectedgames.match.application.port.in.RecordSeatReplyUseCase;
+import com.connectedgames.match.application.port.out.HubCommands;
+import com.connectedgames.match.application.port.out.HubPresenceStore;
+import com.connectedgames.match.application.port.out.SeatRequestRepository;
 import com.connectedgames.match.application.port.in.AcknowledgeEventUseCase;
 import com.connectedgames.match.application.port.in.GetCurrentMatchUseCase;
 import com.connectedgames.match.application.port.in.GetMatchTimelineUseCase;
@@ -63,5 +73,25 @@ class MatchConfiguration{
     @Bean
     AcknowledgeEventUseCase acknowledgeEvent(AckPublisher publisher, Clock clock) {
         return new AcknowledgeEventService(publisher, clock);
+    }
+
+    @Bean
+    SeatService seatService(SeatRequestRepository requests, HubPresenceStore hubs, HubCommands commands, Clock clock) {
+        return new SeatService(requests, hubs, commands, clock, UUID::randomUUID);
+    }
+
+    @Bean
+    GetSeatRequestUseCase getSeatRequest(SeatRequestRepository requests, Clock clock) {
+        return new GetSeatRequestService(requests, clock);
+    }
+
+    @Bean
+    RecordSeatReplyUseCase recordSeatReply(SeatRequestRepository requests) {
+        return new RecordSeatReplyService(requests);
+    }
+
+    @Bean
+    RecordHubPresenceUseCase recordHubPresence(HubPresenceStore hubs) {
+        return new RecordHubPresenceService(hubs);
     }
 }

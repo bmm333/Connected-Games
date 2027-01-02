@@ -106,6 +106,7 @@ describe('createTournamentRepository', () => {
 
     await expect(repository.createTournament({
       organizationId: 'organization-id',
+      venueIds: ['venue-id'],
       gameTypeId: 'game-type-id',
       name: 'Coppa',
       minParticipants: 2,
@@ -130,6 +131,7 @@ describe('createTournamentRepository', () => {
 
     await repository.createTournament({
       organizationId: 'organization-id',
+      venueIds: ['venue-id'],
       gameTypeId: 'game-type-id',
       name: 'Coppa',
       minParticipants: 2,
@@ -150,6 +152,7 @@ describe('createTournamentRepository', () => {
     const tournament = {
       id: 'tournament-id',
       organizationId: 'organization-id',
+      venueIds: ['venue-id'],
       gameTypeId: 'game-type-id',
       name: 'Coppa',
       status: 'DRAFT',
@@ -179,6 +182,7 @@ describe('createTournamentRepository', () => {
 
     await expect(repository.createTournament({
       organizationId: 'organization-id',
+      venueIds: ['venue-id'],
       gameTypeId: 'game-type-id',
       name: 'Coppa',
       minParticipants: 2,
@@ -211,6 +215,7 @@ describe('createTournamentRepository', () => {
     const tournament = {
       id: 'round-robin-id',
       organizationId: 'organization-id',
+      venueIds: ['venue-id'],
       gameTypeId: 'game-type-id',
       name: 'Campionato',
       status: 'DRAFT',
@@ -232,6 +237,7 @@ describe('createTournamentRepository', () => {
 
     await repository.createTournament({
       organizationId: 'organization-id',
+      venueIds: ['venue-id'],
       gameTypeId: 'game-type-id',
       name: 'Campionato',
       minParticipants: 2,
@@ -250,6 +256,7 @@ describe('createTournamentRepository', () => {
     const tournament = {
       id: 'tournament-id',
       organizationId: 'organization-id',
+      venueIds: ['venue-id'],
       gameTypeId: 'game-type-id',
       name: 'Coppa',
       status: 'DRAFT',
@@ -308,5 +315,166 @@ describe('createTournamentRepository', () => {
         ['PUT', '/api/tournament/tournaments/tournament-id/matches/tournament-match-id/result'],
         ['DELETE', '/api/tournament/tournaments/tournament-id'],
       ])
+  })
+
+  it('sends the venues of a tournament when creating and updating it', async () => {
+    const tournament = {
+      id: 'tournament-id',
+      organizationId: 'organization-id',
+      venueIds: ['venue-id', 'second-venue-id'],
+      gameTypeId: 'game-type-id',
+      name: 'Coppa',
+      status: 'DRAFT',
+      format: { type: 'ROUND_ROBIN', legs: 1 },
+      scoring: { win: 3, draw: 1, loss: 0, tiebreakers: [] },
+      participantKind: 'PLAYER',
+      squadSize: 1,
+      minParticipants: 2,
+      registeredCount: 0,
+      createdAt: '2026-12-03T10:00:00.000Z',
+    }
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () =>
+      new Response(JSON.stringify(tournament), { status: 200 }),
+    )
+    const repository = createTournamentRepository(
+      'https://api.example.test/api/tournament',
+      fetcher,
+    )
+
+    await expect(repository.createTournament({
+      organizationId: 'organization-id',
+      venueIds: ['venue-id', 'second-venue-id'],
+      gameTypeId: 'game-type-id',
+      name: 'Coppa',
+      minParticipants: 2,
+      format: { type: 'ROUND_ROBIN', legs: 1 },
+    })).resolves.toMatchObject({ venueIds: ['venue-id', 'second-venue-id'] })
+    await repository.updateTournament('tournament-id', { venueIds: ['second-venue-id'] })
+    await repository.updateTournament('tournament-id', { name: 'Coppa rinominata' })
+
+    const requests = fetcher.mock.calls.map(([input]) => input as Request)
+    expect(requests.map((request) => [request.method, new URL(request.url).pathname]))
+      .toEqual([
+        ['POST', '/api/tournament/tournaments'],
+        ['PATCH', '/api/tournament/tournaments/tournament-id'],
+        ['PATCH', '/api/tournament/tournaments/tournament-id'],
+      ])
+    await expect(requests[0].clone().json()).resolves.toEqual({
+      organizationId: 'organization-id',
+      venueIds: ['venue-id', 'second-venue-id'],
+      gameTypeId: 'game-type-id',
+      name: 'Coppa',
+      minParticipants: 2,
+      format: { type: 'ROUND_ROBIN', legs: 1 },
+    })
+    await expect(requests[1].clone().json()).resolves.toEqual({
+      venueIds: ['second-venue-id'],
+    })
+    await expect(requests[2].clone().json()).resolves.toEqual({
+      name: 'Coppa rinominata',
+    })
+  })
+
+  it('asks for the ready matches on the tables of one venue', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response('[]', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    const repository = createTournamentRepository(
+      'https://api.example.test/api/tournament',
+      fetcher,
+    )
+
+    await expect(repository.listMatches('tournament-id', {
+      status: 'READY',
+      venueId: 'venue-id',
+      limit: 500,
+    })).resolves.toEqual([])
+
+    const request = fetcher.mock.calls[0][0]
+    expect(request).toBeInstanceOf(Request)
+    if (!(request instanceof Request)) throw new Error('Expected a Tournament API Request')
+    expect(request.method).toBe('GET')
+    expect(request.url).toBe(
+      'https://api.example.test/api/tournament/tournaments/tournament-id/matches?status=READY&venueId=venue-id&limit=500',
+    )
+  })
+
+  it('puts a match on a table, frees it and reads the rejected results', async () => {
+    const onTable = {
+      id: 'tournament-match-id',
+      tournamentId: 'tournament-id',
+      round: 1,
+      slot: 0,
+      status: 'READY',
+      sides: [],
+      table: { venueId: 'venue-id', tableId: 'table-id' },
+    }
+    const { table: _table, ...freed } = onTable
+    const rejected = [{
+      matchId: 'match-id',
+      tournamentMatchId: 'tournament-match-id',
+      reason: 'OTHER_TABLE',
+      venueId: 'venue-id',
+      tableId: 'other-table-id',
+      redScore: 5,
+      blueScore: 3,
+      endedAt: '2026-12-31T10:00:00.000Z',
+      receivedAt: '2026-12-31T10:00:01.000Z',
+    }]
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify(onTable), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(freed), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(rejected), { status: 200 }))
+    const repository = createTournamentRepository(
+      'https://api.example.test/api/tournament',
+      fetcher,
+    )
+
+    await expect(repository.putMatchOnTable('tournament-id', 'tournament-match-id', {
+      venueId: 'venue-id',
+      tableId: 'table-id',
+    })).resolves.toEqual(onTable)
+    await expect(repository.freeMatchTable('tournament-id', 'tournament-match-id'))
+      .resolves.toEqual(freed)
+    await expect(repository.listRejectedResults('tournament-id', { limit: 50, offset: 10 }))
+      .resolves.toEqual(rejected)
+
+    const requests = fetcher.mock.calls.map(([input]) => input as Request)
+    expect(requests.map((request) => [request.method, request.url]))
+      .toEqual([
+        ['PUT', 'https://api.example.test/api/tournament/tournaments/tournament-id/matches/tournament-match-id/table'],
+        ['DELETE', 'https://api.example.test/api/tournament/tournaments/tournament-id/matches/tournament-match-id/table'],
+        ['GET', 'https://api.example.test/api/tournament/tournaments/tournament-id/rejected-results?limit=50&offset=10'],
+      ])
+    await expect(requests[0].clone().json()).resolves.toEqual({
+      venueId: 'venue-id',
+      tableId: 'table-id',
+    })
+  })
+
+  it('includes the backend problem detail when a match cannot go on a table', async () => {
+    const repository = createTournamentRepository(
+      'https://api.example.test/api/tournament',
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(JSON.stringify({
+          title: 'Bad Request',
+          status: 400,
+          detail: 'The table is not a table of the venue.',
+        }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+      ),
+    )
+
+    await expect(repository.putMatchOnTable('tournament-id', 'tournament-match-id', {
+      venueId: 'venue-id',
+      tableId: 'table-id',
+    })).rejects.toThrow(
+      'Unable to put the tournament match on the table (HTTP 400): The table is not a table of the venue.',
+    )
   })
 })

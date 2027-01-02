@@ -72,7 +72,7 @@ struct OfflineTest : ::testing::Test {
     std::string answerTopic() const { return "venues/" + REF.venue.value + "/hub/ack"; }
 
     hub::MqttSettings viaProxy() {
-        return {"127.0.0.1", proxy->port, "hub-" + REF.venue.value, answerTopic(), std::nullopt, std::nullopt};
+        return {"127.0.0.1", proxy->port, "hub-" + REF.venue.value, {answerTopic()}, std::nullopt, std::nullopt};
     }
 
     void acknowledge() {

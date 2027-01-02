@@ -2,8 +2,10 @@ package com.connectedgames.tournament.application.port.in;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -28,6 +30,7 @@ class CommandsTest {
 
     private static final OrganizationId ORG = new OrganizationId(new UUID(1, 1));
     private static final GameTypeId GAME = new GameTypeId(new UUID(1, 2));
+    private static final VenueId VENUE = new VenueId(new UUID(1, 3));
     private static final Instant NOW = Instant.parse("2026-11-28T10:00:00Z");
     private static final Page PAGE = new Page(10, 0);
 
@@ -61,13 +64,13 @@ class CommandsTest {
     }
 
     @Test
-    void theSearchCopiesTheOrganizations() {
-        Set<OrganizationId> organizations = new HashSet<>(Set.of(ORG));
+    void theSearchCopiesTheVenues() {
+        Map<VenueId, OrganizationId> venues = new HashMap<>(Map.of(VENUE, ORG));
 
-        TournamentSearch search = new TournamentSearch(null, null, null, null, null, organizations, PAGE);
-        organizations.clear();
+        TournamentSearch search = new TournamentSearch(null, null, null, null, null, venues, false, PAGE);
+        venues.clear();
 
-        assertThat(search.draftsOf()).containsExactly(ORG);
+        assertThat(search.draftsAt()).containsExactly(Map.entry(VENUE, ORG));
     }
 
     @Test
@@ -76,7 +79,7 @@ class CommandsTest {
         Change<String> keep = Change.keep();
         Change<Integer> keepNumber = Change.keep();
         Change<Instant> keepInstant = Change.keep();
-        Change<VenueId> keepVenue = Change.keep();
+        Optional<Set<VenueId>> keepVenue = Optional.empty();
 
         assertThatNullPointerException().isThrownBy(() -> new TournamentChanges(null, none, Optional.empty(),
                 Optional.empty(), Optional.empty(), keepVenue, keep, keepNumber, keepInstant,
@@ -95,7 +98,7 @@ class CommandsTest {
                 keepInstant, keepInstant)).withMessage("minParticipants");
         assertThatNullPointerException().isThrownBy(() -> new TournamentChanges(Optional.empty(), none,
                 Optional.empty(), Optional.empty(), Optional.empty(), null, keep,
-                keepNumber, keepInstant, keepInstant)).withMessage("venueId");
+                keepNumber, keepInstant, keepInstant)).withMessage("venueIds");
         assertThatNullPointerException().isThrownBy(() -> new TournamentChanges(Optional.empty(), none,
                 Optional.empty(), Optional.empty(), Optional.empty(), keepVenue, null,
                 keepNumber, keepInstant, keepInstant)).withMessage("description");
@@ -119,7 +122,7 @@ class CommandsTest {
         assertThat(none.format()).isEmpty();
         assertThat(none.scoring()).isEmpty();
         assertThat(none.minParticipants()).isEmpty();
-        assertThat(none.venueId()).isInstanceOf(Change.Keep.class);
+        assertThat(none.venueIds()).isEmpty();
         assertThat(none.description()).isInstanceOf(Change.Keep.class);
         assertThat(none.maxParticipants()).isInstanceOf(Change.Keep.class);
         assertThat(none.startsAt()).isInstanceOf(Change.Keep.class);
@@ -129,32 +132,50 @@ class CommandsTest {
     @Test
     void newTournamentNeedsItsRequiredParts() {
         SingleEliminationSpec format = new SingleEliminationSpec(Seeding.RANDOM, false);
+        Set<VenueId> venues = Set.of(VENUE);
 
-        assertThatNullPointerException().isThrownBy(() -> new NewTournament(null, null, GAME, "Cup", null, format,
+        assertThatNullPointerException().isThrownBy(() -> new NewTournament(null, venues, GAME, "Cup", null, format,
                 ScoringPolicy.DEFAULT, 2, null, null, null)).withMessage("organizationId");
-        assertThatNullPointerException().isThrownBy(() -> new NewTournament(ORG, null, null, "Cup", null, format,
-                ScoringPolicy.DEFAULT, 2, null, null, null)).withMessage("gameTypeId");
-        assertThatNullPointerException().isThrownBy(() -> new NewTournament(ORG, null, GAME, "Cup", null, null,
-                ScoringPolicy.DEFAULT, 2, null, null, null)).withMessage("format");
         assertThatNullPointerException().isThrownBy(() -> new NewTournament(ORG, null, GAME, "Cup", null, format,
+                ScoringPolicy.DEFAULT, 2, null, null, null)).withMessage("venueIds");
+        assertThatNullPointerException().isThrownBy(() -> new NewTournament(ORG, venues, null, "Cup", null, format,
+                ScoringPolicy.DEFAULT, 2, null, null, null)).withMessage("gameTypeId");
+        assertThatNullPointerException().isThrownBy(() -> new NewTournament(ORG, venues, GAME, "Cup", null, null,
+                ScoringPolicy.DEFAULT, 2, null, null, null)).withMessage("format");
+        assertThatNullPointerException().isThrownBy(() -> new NewTournament(ORG, venues, GAME, "Cup", null, format,
                 null, 2, null, null, null)).withMessage("scoring");
+    }
+
+    @Test
+    void theVenuesOfTheCommandsAreCopied() {
+        Set<VenueId> venues = new HashSet<>(Set.of(VENUE));
+        NewTournament tournament = new NewTournament(ORG, venues, GAME, "Cup", null,
+                new SingleEliminationSpec(Seeding.RANDOM, false), ScoringPolicy.DEFAULT, 2, null, null, null);
+        TournamentChanges changes = new TournamentChanges(Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.of(venues), Change.keep(), Change.keep(), Change.keep(),
+                Change.keep());
+
+        venues.clear();
+
+        assertThat(tournament.venueIds()).containsExactly(VENUE);
+        assertThat(changes.venueIds()).contains(Set.of(VENUE));
     }
 
     @Test
     void theFiltersNeedAPage() {
         assertThatNullPointerException()
                 .isThrownBy(() -> new TournamentFilter(null, null, null, null, false, null)).withMessage("page");
-        assertThatNullPointerException().isThrownBy(() -> new MatchFilter(null, null, null, null))
+        assertThatNullPointerException().isThrownBy(() -> new MatchFilter(null, null, null, null, null))
                 .withMessage("page");
     }
 
     @Test
-    void theSearchNeedsItsPartsAndCopiesTheOrganizations() {
+    void theSearchNeedsItsParts() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new TournamentSearch(null, null, null, null, null, null, PAGE))
-                .withMessage("draftsOf");
+                .isThrownBy(() -> new TournamentSearch(null, null, null, null, null, null, false, PAGE))
+                .withMessage("draftsAt");
         assertThatNullPointerException()
-                .isThrownBy(() -> new TournamentSearch(null, null, null, null, null, Set.of(), null))
+                .isThrownBy(() -> new TournamentSearch(null, null, null, null, null, Map.of(), false, null))
                 .withMessage("page");
     }
 
@@ -163,13 +184,13 @@ class CommandsTest {
         MatchId matchId = new MatchId(new UUID(3, 1));
 
         assertThatNullPointerException().isThrownBy(
-                () -> new CompletedMatch(null, matchId, null, false, null, null, null, 0, 0, NOW))
+                () -> new CompletedMatch(null, null, null, null, matchId, null, false, null, null, null, 0, 0, NOW))
                 .withMessage("tenantId");
         assertThatNullPointerException().isThrownBy(
-                () -> new CompletedMatch(ORG, null, null, false, null, null, null, 0, 0, NOW))
+                () -> new CompletedMatch(ORG, null, null, null, null, null, false, null, null, null, 0, 0, NOW))
                 .withMessage("matchId");
         assertThatNullPointerException().isThrownBy(
-                () -> new CompletedMatch(ORG, matchId, null, false, null, null, null, 0, 0, null))
+                () -> new CompletedMatch(ORG, null, null, null, matchId, null, false, null, null, null, 0, 0, null))
                 .withMessage("endedAt");
     }
 }

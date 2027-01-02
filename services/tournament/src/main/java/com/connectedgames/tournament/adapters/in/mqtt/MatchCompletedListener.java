@@ -37,6 +37,9 @@ public final class MatchCompletedListener {
             case MatchCompletedResult.Unchanged unchanged ->
                     log.debug("Match {} was already recorded in tournament {}", match,
                             unchanged.tournamentId().value());
+            case MatchCompletedResult.Rejected rejected ->
+                    log.warn("Match {} kept as a rejected result of tournament {}: {}", match,
+                            rejected.tournamentId().value(), rejected.reason());
             case MatchCompletedResult.Ignored ignored ->
                     log.debug("Match {} ignored: {}", match, ignored.reason());
             case MatchCompletedResult.Discarded discarded ->

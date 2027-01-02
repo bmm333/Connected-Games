@@ -18,6 +18,10 @@ public final class GetLeaderboardService implements GetLeaderboardUseCase {
     @Override
     public List<LeaderboardEntry> leaderboard(Viewer viewer, StatsFilter filter, int limit) {
         Page page = new Page(limit, 0);
-        return queries.leaderboard(Access.tenantsOf(viewer), filter, page.limit());
+        TenantScope scope = Access.leaderboardScopeOf(viewer, filter);
+        if (viewer instanceof Viewer.OfPlayer player && !queries.playedAtVenue(player.playerId(), filter.venueId())) {
+            throw new NotAllowedException();
+        }
+        return queries.leaderboard(scope, filter, page.limit());
     }
 }

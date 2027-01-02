@@ -1,7 +1,7 @@
 package com.connectedgames.tournament.application.port.out;
 
+import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 import com.connectedgames.tournament.application.port.in.Page;
 import com.connectedgames.tournament.domain.GameTypeId;
@@ -12,11 +12,11 @@ import com.connectedgames.tournament.domain.tournament.TournamentStatus;
 
 public record TournamentSearch(TournamentStatus status, GameTypeId gameTypeId, VenueId venueId,
                                OrganizationId organizationId, PlayerId registeredPlayer,
-                               Set<OrganizationId> draftsOf, Page page) {
+                               Map<VenueId, OrganizationId> draftsAt, boolean allDrafts, Page page) {
 
     public TournamentSearch {
-        Objects.requireNonNull(draftsOf, "draftsOf");
+        Objects.requireNonNull(draftsAt, "draftsAt");
         Objects.requireNonNull(page, "page");
-        draftsOf = Set.copyOf(draftsOf);
+        draftsAt = Map.copyOf(draftsAt);
     }
 }

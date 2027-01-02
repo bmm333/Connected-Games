@@ -42,6 +42,10 @@ public record User(UserId id, Email email, String displayName, PasswordHash pass
                 .map(RoleAssignment::organizationId)
                 .findFirst();
     }
+    public User withRoles(List<RoleAssignment> newRoles) {
+        return new User(id, email, displayName, passwordHash, playerId, newRoles);
+    }
+
     public boolean hasRole(Role role) {
         return roles.stream().anyMatch(assignment -> assignment.role() == role);
     }

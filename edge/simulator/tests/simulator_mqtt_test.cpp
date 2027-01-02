@@ -19,17 +19,19 @@ using namespace std::chrono_literals;
 struct SimulatorMqttTest : ::testing::Test {
     TempDirectory directory;
     Broker broker;
+    Broker cloud;
     std::atomic<bool> stop = false;
     std::thread hubThread;
 
     void SetUp() override {
         broker.start();
+        cloud.start();
         const std::map<std::string, std::string> values{{"CG_TENANT_ID", "tenant-a"},
                                                         {"CG_VENUE_ID", REF.venue.value},
                                                         {"CG_DATABASE", directory.database()},
                                                         {"CG_LOCAL_PORT", std::to_string(broker.port)},
                                                         {"CG_CLOUD_HOST", "127.0.0.1"},
-                                                        {"CG_CLOUD_PORT", std::to_string(broker.port)},
+                                                        {"CG_CLOUD_PORT", std::to_string(cloud.port)},
                                                         {"CG_CLOUD_PLAINTEXT", "yes"}};
         const hub::HubSettings settings = hub::settingsFrom([&](const std::string& name) {
             const auto found = values.find(name);

@@ -10,6 +10,7 @@ import com.connectedgames.tournament.application.port.out.TournamentRepository;
 import com.connectedgames.tournament.domain.ResultSource;
 import com.connectedgames.tournament.domain.TournamentId;
 import com.connectedgames.tournament.domain.TournamentMatchId;
+import com.connectedgames.tournament.domain.match.MatchTable;
 import com.connectedgames.tournament.domain.match.Outcome;
 import com.connectedgames.tournament.domain.match.TournamentMatch;
 import com.connectedgames.tournament.domain.tournament.Tournament;
@@ -26,10 +27,16 @@ public final class RecordResultService implements RecordResultUseCase {
 
     @Override
     public TournamentMatch record(Caller caller, TournamentId id, TournamentMatchId matchId, ManualResult result) {
-        Tournament tournament = Access.loadAsManager(tournaments, caller, id);
+        Tournament tournament = Access.loadForUpdate(tournaments, caller, id);
+        MatchTable table = tournament.bracket() == null ? null
+                : tournament.bracket().find(matchId).map(TournamentMatch::table).orElse(null);
+        boolean managesTheTable = table != null && caller.manages(tournament.organizationId(), table.venueId());
+        if (!managesTheTable && !Access.organizes(caller, tournament)) {
+            throw new ForbiddenException("Only the organizer or a manager of the venue of the table can do this");
+        }
         Instant now = clock.instant();
         Outcome outcome = new Outcome(result.winnerSide(), result.redScore(), result.blueScore(),
-                ResultSource.MANUAL, null, now);
+                ResultSource.MANUAL, null, now, table);
         Tournament updated = tournament.recordResult(matchId, outcome, now);
         if (!updated.equals(tournament)) {
             tournaments.save(updated);

@@ -4,7 +4,9 @@ info:
   version: 0.1.0
   description: >-
     Statistics built from the closed matches published by the match service. Read only.
-    Cancelled matches are not counted. The organization comes from the token: a user only sees the data of its own organization.
+    Cancelled matches are not counted. The organization comes from the token: a manager or a display only sees the data of its
+    own organization, a player its own matches and the leaderboard of one venue, the platform administrator every organization
+    (ADR024).
   license:
     name: MIT
     identifier: MIT
@@ -31,7 +33,9 @@ paths:
       summary: Ranking of the participants
       description: >-
         Ordered by wins, then by point difference (pointsFor minus pointsAgainst). Participants with the same
-        wins and the same difference share the rank. Only managers and displays can read it.
+        wins and the same difference share the rank. Managers and displays read their organizations, the platform
+        administrator every organization. A player or a guest reads the leaderboard of a venue where it played and
+        must send venueId (403 otherwise).
       parameters:
         - $ref: '#/components/parameters/VenueIdQuery'
         - $ref: '#/components/parameters/GameTypeIdQuery'
@@ -247,8 +251,9 @@ components:
             $ref: '#/components/schemas/Problem'
     Forbidden:
       description: >-
-        The token is valid but cannot read this. A player can read only its own participant and matches, never a
-        leaderboard or a venue. A token with no organization and no player cannot read anything.
+        The token is valid but cannot read this. A player can read only its own participant and matches, and the
+        leaderboard of a venue where it played, never a venue summary. A token with no organization, no player and no
+        platform administrator role cannot read anything.
       content:
         application/problem+json:
           schema:

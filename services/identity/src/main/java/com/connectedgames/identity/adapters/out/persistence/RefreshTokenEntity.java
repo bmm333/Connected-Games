@@ -19,6 +19,8 @@ class RefreshTokenEntity {
     private UUID sessionId;
     private Instant issuedAt;
     private Instant usedAt;
+    private String replacedBy;
+    private Instant retriedAt;
 
     protected RefreshTokenEntity() {
         // required by JPA
@@ -30,10 +32,12 @@ class RefreshTokenEntity {
         row.sessionId = token.sessionId().value();
         row.issuedAt = token.issuedAt();
         row.usedAt = token.usedAt();
+        row.replacedBy = token.replacedBy();
+        row.retriedAt = token.retriedAt();
         return row;
     }
 
     RefreshToken toDomain() {
-        return new RefreshToken(tokenHash, new SessionId(sessionId), issuedAt, usedAt);
+        return new RefreshToken(tokenHash, new SessionId(sessionId), issuedAt, usedAt, replacedBy, retriedAt);
     }
 }

@@ -34,6 +34,18 @@ std::string answersOf(const std::string& venue) {
     return "venues/" + venue + "/hub/ack";
 }
 
+std::string commandsOf(const std::string& venue) {
+    return "venues/" + venue + "/tables/0192f0c4-7a1e-7c3b-9d2a-0000000000b1/commands";
+}
+
+std::string repliesOf(const std::string& venue) {
+    return "venues/" + venue + "/hub/replies";
+}
+
+std::string presenceOf(const std::string& venue) {
+    return "venues/" + venue + "/hub/presence";
+}
+
 class Pki {
 public:
     Pki() {
@@ -90,7 +102,7 @@ struct CloudBrokerTest : ::testing::Test {
         return {"127.0.0.1",
                 hubsPort,
                 "hub-" + venue,
-                answersOf(venue),
+                {answersOf(venue)},
                 hub::TlsFiles{pki.ours() + "/ca.crt", certificates + "/hub-" + venue + ".crt",
                               certificates + "/hub-" + venue + ".key"},
                 std::nullopt};
@@ -179,7 +191,7 @@ TEST_F(CloudBrokerTest, AHubCannotWriteForAnotherVenueNorForThePlatform) {
 TEST_F(CloudBrokerTest, AHubCannotReadTheAnswersOfAnotherVenue) {
     Device service(broker.port, "service", "");
     hub::MqttSettings curious = hubOf(VENUE_A);
-    curious.subscription = answersOf(VENUE_B);
+    curious.subscriptions = {answersOf(VENUE_B)};
     hub::MqttTransport nosy(curious, bell);
     ASSERT_TRUE(connected(nosy));
     hub::MqttTransport owner(hubOf(VENUE_B), bell);
@@ -212,6 +224,49 @@ TEST_F(CloudBrokerTest, TheScriptRefusesAHubNameThatWouldOpenOtherTopics) {
         EXPECT_FALSE(pki.run("hub " + name, pki.ours())) << name;
     }
     EXPECT_FALSE(pki.run("ca", pki.ours()));
+}
+
+TEST_F(CloudBrokerTest, AHubReadsTheSeatCommandsOfItsVenueAndAnswersThem) {
+    Device service(broker.port, "service", "venues/+/hub/#");
+    hub::MqttSettings settings = hubOf(VENUE_A);
+    settings.subscriptions = {answersOf(VENUE_A), commandsOf(VENUE_A)};
+    settings.presence = hub::Presence{presenceOf(VENUE_A), "online", "offline"};
+    hub::MqttTransport hub(settings, bell);
+    ASSERT_TRUE(connected(hub));
+    ASSERT_TRUE(until([&] { return !service.received().empty(); }));
+    EXPECT_EQ(service.received()[0].topic, presenceOf(VENUE_A));
+    EXPECT_EQ(service.received()[0].payload, "online");
+
+    service.publish(commandsOf(VENUE_A), "join");
+    EXPECT_TRUE(receives(hub, "join"));
+    hub.publish(repliesOf(VENUE_B), "forged");
+    hub.publish(presenceOf(VENUE_B), "forged");
+    hub.publish(commandsOf(VENUE_A), "forged");
+    hub.publish(repliesOf(VENUE_A), "accepted");
+
+    ASSERT_TRUE(until([&] { return service.received().size() >= 2; }));
+    std::this_thread::sleep_for(500ms);
+    ASSERT_EQ(service.received().size(), 2u);
+    EXPECT_EQ(service.received()[1].topic, repliesOf(VENUE_A));
+    EXPECT_EQ(service.received()[1].payload, "accepted");
+}
+
+TEST_F(CloudBrokerTest, AHubCannotReadTheSeatCommandsOfAnotherVenue) {
+    Device service(broker.port, "service", "");
+    hub::MqttSettings curious = hubOf(VENUE_A);
+    curious.subscriptions = {commandsOf(VENUE_B)};
+    hub::MqttTransport nosy(curious, bell);
+    ASSERT_TRUE(connected(nosy));
+    hub::MqttSettings own = hubOf(VENUE_B);
+    own.subscriptions = {commandsOf(VENUE_B)};
+    hub::MqttTransport owner(own, bell);
+    ASSERT_TRUE(connected(owner));
+    std::this_thread::sleep_for(500ms);
+
+    service.publish(commandsOf(VENUE_B), "for B");
+
+    EXPECT_TRUE(receives(owner, "for B"));
+    EXPECT_TRUE(nosy.take().empty());
 }
 
 }

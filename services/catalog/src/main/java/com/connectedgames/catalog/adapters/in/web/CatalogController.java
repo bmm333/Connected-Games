@@ -1,6 +1,8 @@
 package com.connectedgames.catalog.adapters.in.web;
 
 import com.connectedgames.catalog.adapters.in.web.WebResponses.GameTypeResponse;
+import com.connectedgames.catalog.adapters.in.web.WebResponses.OrganizationResponse;
+import com.connectedgames.catalog.adapters.in.web.WebResponses.SensorResponse;
 import com.connectedgames.catalog.adapters.in.web.WebResponses.TableLookupResponse;
 import com.connectedgames.catalog.adapters.in.web.WebResponses.TableResponse;
 import com.connectedgames.catalog.adapters.in.web.WebResponses.VenueResponse;
@@ -8,6 +10,8 @@ import com.connectedgames.catalog.adapters.in.web.WebResponses.VenueSummaryRespo
 import com.connectedgames.catalog.application.NotFoundException;
 import com.connectedgames.catalog.application.port.in.BrowseCatalogUseCase;
 import com.connectedgames.catalog.application.port.in.ResolveTableByCodeUseCase;
+import com.connectedgames.catalog.domain.OrganizationId;
+import com.connectedgames.catalog.domain.gametype.GameTypeId;
 import com.connectedgames.catalog.domain.table.QrCode;
 import com.connectedgames.catalog.domain.venue.VenueId;
 
@@ -48,11 +52,17 @@ class CatalogController {
         }
         return TableLookupResponse.from(resolveTableByCode.resolve(qrCode));
     }
-    @GetMapping("/venues")
-    List<VenueSummaryResponse> listVenues(@RequestParam Optional<String> city)
+    @GetMapping("/organizations")
+    List<OrganizationResponse> listOrganizations()
     {
-        //step1 call browseCataloag.listVenues(city) then map stream to list
-        return browseCatalog.listVenues(city).stream().map(VenueSummaryResponse::from).toList();
+        return browseCatalog.listOrganizations().stream().map(OrganizationResponse::from).toList();
+    }
+    @GetMapping("/venues")
+    List<VenueSummaryResponse> listVenues(@RequestParam Optional<String> city,
+                                          @RequestParam Optional<UUID> organizationId)
+    {
+        return browseCatalog.listVenues(city, organizationId.map(OrganizationId::new)).stream()
+                .map(VenueSummaryResponse::from).toList();
     }
     @GetMapping("/venues/{venueId}")
     VenueResponse getVenue(@PathVariable UUID venueId)
@@ -71,6 +81,12 @@ class CatalogController {
     List<GameTypeResponse> listGameTypes()
     {
         return browseCatalog.listGameTypes().stream().map(GameTypeResponse::from).toList();
+    }
+
+    @GetMapping("/game-types/{gameTypeId}/sensors")
+    List<SensorResponse> listSensors(@PathVariable UUID gameTypeId)
+    {
+        return browseCatalog.listSensors(new GameTypeId(gameTypeId)).stream().map(SensorResponse::from).toList();
     }
 
 }

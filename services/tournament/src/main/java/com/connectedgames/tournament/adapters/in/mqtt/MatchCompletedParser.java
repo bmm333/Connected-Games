@@ -6,11 +6,14 @@ import java.util.Objects;
 import java.util.UUID;
 
 import com.connectedgames.tournament.application.port.in.CompletedMatch;
+import com.connectedgames.tournament.domain.GameTypeId;
 import com.connectedgames.tournament.domain.MatchId;
 import com.connectedgames.tournament.domain.OrganizationId;
 import com.connectedgames.tournament.domain.ParticipantId;
 import com.connectedgames.tournament.domain.Side;
+import com.connectedgames.tournament.domain.TableId;
 import com.connectedgames.tournament.domain.TournamentMatchId;
+import com.connectedgames.tournament.domain.VenueId;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import tools.jackson.core.JacksonException;
@@ -21,8 +24,9 @@ final class MatchCompletedParser {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record Message(UUID tenantId,UUID matchId,UUID tournamentMatchId,String reason,Side winnerSide,
-                            List<SidePayload> sides,Instant endedAt){}
+    private record Message(UUID tenantId,UUID venueId,UUID tableId,UUID gameTypeId,UUID matchId,
+                           UUID tournamentMatchId,String reason,Side winnerSide,List<SidePayload> sides,
+                           Instant endedAt){}
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record SidePayload(Side side,String participantId,Integer score){}
     
@@ -39,7 +43,11 @@ final class MatchCompletedParser {
         Objects.requireNonNull(message.sides(),"sides");
         SidePayload red= only(message.sides(),Side.RED);
         SidePayload blue=only(message.sides(),Side.BLUE);
-        return new CompletedMatch(new OrganizationId(message.tenantId()), new MatchId(message.matchId()),
+        return new CompletedMatch(new OrganizationId(message.tenantId()),
+                message.venueId() == null ? null : new VenueId(message.venueId()),
+                message.tableId() == null ? null : new TableId(message.tableId()),
+                message.gameTypeId() == null ? null : new GameTypeId(message.gameTypeId()),
+                new MatchId(message.matchId()),
                 message.tournamentMatchId() == null ? null : new TournamentMatchId(message.tournamentMatchId()),
                 message.reason().equals("CANCELLED"), message.winnerSide(), participant(red), participant(blue),
                 score(red), score(blue), message.endedAt());

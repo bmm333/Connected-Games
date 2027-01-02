@@ -5,6 +5,12 @@ import com.connectedgames.match.application.MatchNotFoundException;
 import com.connectedgames.match.application.port.in.GetCurrentMatchUseCase;
 import com.connectedgames.match.application.port.in.GetMatchTimelineUseCase;
 import com.connectedgames.match.application.port.in.GetMatchUseCase;
+import com.connectedgames.match.application.port.in.GetSeatRequestUseCase;
+import com.connectedgames.match.application.port.in.LeaveSeatUseCase;
+import com.connectedgames.match.application.port.in.TakeSeatUseCase;
+import com.connectedgames.match.application.SeatRequestNotFoundException;
+import com.connectedgames.match.domain.seat.SeatRequest;
+import com.connectedgames.match.domain.seat.SeatRequestId;
 import com.connectedgames.match.domain.EventId;
 import com.connectedgames.match.domain.GameMode;
 import com.connectedgames.match.domain.MatchId;
@@ -85,5 +91,24 @@ class StubUseCases {
             }
             throw new MatchNotFoundException();
         };
+    }
+
+    @Bean
+    TakeSeatUseCase takeSeat() {
+        return (caller, seat) -> SeatRequest.join(new SeatRequestId(UUID.randomUUID()), seat.venueId(), seat.tableId(),
+                caller.player().orElseThrow(), seat.side(), START);
+    }
+
+    @Bean
+    LeaveSeatUseCase leaveSeat() {
+        return (caller, venueId, tableId) -> SeatRequest.leave(new SeatRequestId(UUID.randomUUID()), venueId, tableId,
+                caller.player().orElseThrow(), START);
+    }
+
+    @Bean
+    GetSeatRequestUseCase getSeatRequest() {
+        return (caller, id) -> caller.player()
+                .map(player -> SeatRequest.join(id, VENUE, TABLE, player, RED, START))
+                .orElseThrow(SeatRequestNotFoundException::new);
     }
 }

@@ -1,5 +1,6 @@
 package com.connectedgames.tournament.infrastructure;
 
+import static com.connectedgames.tournament.application.AppFixtures.ADMIN;
 import static com.connectedgames.tournament.application.AppFixtures.FOOSBALL;
 import static com.connectedgames.tournament.application.AppFixtures.MANAGER_A;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
@@ -12,6 +13,8 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.junit.jupiter.api.AfterAll;
@@ -27,12 +30,14 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
 import com.connectedgames.tournament.TestcontainersConfiguration;
 import com.connectedgames.tournament.application.port.in.ManageTournamentUseCase;
 import com.connectedgames.tournament.application.port.in.NewTournament;
 import com.connectedgames.tournament.application.port.out.CatalogUnavailableException;
+import com.connectedgames.tournament.domain.VenueId;
 import com.connectedgames.tournament.domain.standing.ScoringPolicy;
 import com.connectedgames.tournament.domain.tournament.Seeding;
 import com.connectedgames.tournament.domain.tournament.SingleEliminationSpec;
@@ -60,7 +65,25 @@ class TournamentCatalogWiringTest {
             exchange.getResponseBody().write(body);
             exchange.close();
         });
+        catalog.createContext("/api/catalog/venues", TournamentCatalogWiringTest::venue);
         catalog.start();
+    }
+
+    private static void venue(HttpExchange exchange) throws IOException {
+        received.add(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath() + " "
+                + exchange.getRequestHeaders().getFirst("Authorization"));
+        if (!exchange.getRequestURI().getPath().endsWith("/" + VENUE.value())) {
+            exchange.sendResponseHeaders(404, -1);
+            exchange.close();
+            return;
+        }
+        byte[] body = """
+                {"id": "%s", "organizationId": "%s", "name": "Bar Belvedere", "city": "Roma"}
+                """.formatted(VENUE.value(), ORG_A.value()).getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().add("Content-Type", "application/json");
+        exchange.sendResponseHeaders(200, body.length);
+        exchange.getResponseBody().write(body);
+        exchange.close();
     }
 
     @AfterAll
@@ -90,7 +113,11 @@ class TournamentCatalogWiringTest {
     }
 
     private static NewTournament request() {
-        return new NewTournament(ORG_A, VENUE, FOOSBALL, "Winter cup", null,
+        return request(Set.of(VENUE));
+    }
+
+    private static NewTournament request(Set<VenueId> venues) {
+        return new NewTournament(ORG_A, venues, FOOSBALL, "Winter cup", null,
                 new SingleEliminationSpec(Seeding.MANUAL, false), ScoringPolicy.DEFAULT, 2, null, null, null);
     }
 
@@ -102,7 +129,8 @@ class TournamentCatalogWiringTest {
         Tournament created = tournaments.create(MANAGER_A, request());
 
         assertThat(created.setup().squadSize()).isEqualTo(2);
-        assertThat(received).containsExactly("GET /api/catalog/game-types Bearer manager-token");
+        assertThat(received).containsExactly("GET /api/catalog/venues/" + VENUE.value() + " Bearer manager-token",
+                "GET /api/catalog/game-types Bearer manager-token");
         assertThat(created.createdAt()).isBetween(before, Instant.now());
     }
 
@@ -126,6 +154,34 @@ class TournamentCatalogWiringTest {
                 exchange.sendResponseHeaders(500, -1);
                 exchange.close();
             });
+        }
+    }
+
+    @Test
+    void aVenueTheCatalogDoesNotKnowIsRefused() {
+        signInWith("manager-token");
+        VenueId unknown = new VenueId(UUID.randomUUID());
+
+        assertThatThrownBy(() -> tournaments.create(ADMIN, request(Set.of(unknown))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("does not exist");
+        assertThat(received).containsExactly("GET /api/catalog/venues/" + unknown.value() + " Bearer manager-token");
+    }
+
+    @Test
+    void aCatalogThatDoesNotAnswerForTheVenuesIsReported() {
+        signInWith("manager-token");
+        catalog.removeContext("/api/catalog/venues");
+        catalog.createContext("/api/catalog/venues", exchange -> {
+            exchange.sendResponseHeaders(500, -1);
+            exchange.close();
+        });
+        try {
+            assertThatThrownBy(() -> tournaments.create(MANAGER_A, request()))
+                    .isInstanceOf(CatalogUnavailableException.class);
+        } finally {
+            catalog.removeContext("/api/catalog/venues");
+            catalog.createContext("/api/catalog/venues", TournamentCatalogWiringTest::venue);
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.connectedgames.tournament.application;
 
+import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 
 import com.connectedgames.tournament.application.port.in.CompletedMatch;
@@ -16,7 +18,9 @@ import com.connectedgames.tournament.domain.tournament.TournamentStatus;
 import static com.connectedgames.tournament.application.AppFixtures.CHESS;
 import static com.connectedgames.tournament.application.AppFixtures.MANAGER_A;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE;
 import static com.connectedgames.tournament.application.AppFixtures.playerCaller;
+import static com.connectedgames.tournament.application.AppFixtures.tableFor;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ApplyMatchCompletedRoundRobinTest {
@@ -24,7 +28,7 @@ class ApplyMatchCompletedRoundRobinTest {
     private final Harness world = new Harness();
 
     private Tournament runningRoundRobin(int players) {
-        Tournament draft = world.tournaments.create(MANAGER_A, new NewTournament(ORG_A, null, CHESS, "League", null,
+        Tournament draft = world.tournaments.create(MANAGER_A, new NewTournament(ORG_A, Set.of(VENUE), CHESS, "League", null,
                 new RoundRobinSpec(1), ScoringPolicy.DEFAULT, 2, null, null, null));
         TournamentId id = draft.id();
         world.tournaments.publish(MANAGER_A, id);
@@ -38,7 +42,7 @@ class ApplyMatchCompletedRoundRobinTest {
     @Test
     void aDrawOfTheMatchServiceIsRecorded() {
         Tournament running = runningRoundRobin(3);
-        TournamentMatch match = world.readyMatch(running);
+        TournamentMatch match = world.onTable(world.readyMatch(running));
 
         MatchCompletedResult result = world.completed.apply(world.completedMatch(match, null, 2, 2, 1));
 
@@ -46,12 +50,13 @@ class ApplyMatchCompletedRoundRobinTest {
         TournamentMatch stored = world.reload(running.id()).bracket().find(match.id()).orElseThrow();
         assertThat(stored.outcome().isDraw()).isTrue();
         assertThat(stored.outcome().redScore()).isEqualTo(2);
+        assertThat(stored.outcome().playedAt()).isEqualTo(tableFor(CHESS));
     }
 
     @Test
     void theSameDrawTwiceChangesNothing() {
         Tournament running = runningRoundRobin(3);
-        TournamentMatch match = world.readyMatch(running);
+        TournamentMatch match = world.onTable(world.readyMatch(running));
         CompletedMatch event = world.completedMatch(match, null, 2, 2, 1);
         world.completed.apply(event);
         int saves = world.repository.saves();
@@ -68,6 +73,7 @@ class ApplyMatchCompletedRoundRobinTest {
         long number = 1;
 
         for (TournamentMatch match : running.bracket().matches()) {
+            world.onTable(match);
             MatchCompletedResult result = world.completed.apply(world.completedMatch(match, null, 1, 1, number++));
             assertThat(result).isInstanceOf(MatchCompletedResult.Applied.class);
         }
@@ -78,7 +84,7 @@ class ApplyMatchCompletedRoundRobinTest {
     @Test
     void aDrawInASingleEliminationIsStillDiscarded() {
         Tournament running = world.started(4);
-        TournamentMatch match = world.readyMatch(running);
+        TournamentMatch match = world.onTable(world.readyMatch(running));
 
         MatchCompletedResult result = world.completed.apply(world.completedMatch(match, null, 1, 1, 1));
 

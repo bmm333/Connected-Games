@@ -2,13 +2,16 @@ package com.connectedgames.tournament.infrastructure;
 
 import static com.connectedgames.tournament.application.AppFixtures.CHESS;
 import static com.connectedgames.tournament.application.AppFixtures.FOOSBALL;
+import static com.connectedgames.tournament.application.AppFixtures.FOOSBALL_TABLE;
 import static com.connectedgames.tournament.application.AppFixtures.MANAGER_A;
 import static com.connectedgames.tournament.application.AppFixtures.MANAGER_B;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
 import static com.connectedgames.tournament.application.AppFixtures.VENUE;
 import static com.connectedgames.tournament.application.AppFixtures.playerCaller;
+import static com.connectedgames.tournament.application.AppFixtures.tableFor;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
@@ -17,6 +20,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -41,8 +45,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 
 import com.connectedgames.tournament.TestcontainersConfiguration;
+import com.connectedgames.tournament.application.AppFixtures;
 import com.connectedgames.tournament.application.TournamentNotFoundException;
 import com.connectedgames.tournament.application.port.in.ApplyMatchCompletedUseCase;
+import com.connectedgames.tournament.application.port.in.ChooseTablesUseCase;
 import com.connectedgames.tournament.application.port.in.CompletedMatch;
 import com.connectedgames.tournament.application.port.in.ManageRegistrationsUseCase;
 import com.connectedgames.tournament.application.port.in.ManageTournamentUseCase;
@@ -56,10 +62,13 @@ import com.connectedgames.tournament.application.port.in.QueryTournamentsUseCase
 import com.connectedgames.tournament.application.port.in.RecordResultUseCase;
 import com.connectedgames.tournament.application.port.in.TournamentFilter;
 import com.connectedgames.tournament.application.port.out.GameTypeCatalog;
+import com.connectedgames.tournament.application.port.out.TableCatalog;
+import com.connectedgames.tournament.application.port.out.VenueCatalog;
 import com.connectedgames.tournament.domain.GameTypeId;
 import com.connectedgames.tournament.domain.MatchId;
 import com.connectedgames.tournament.domain.Side;
 import com.connectedgames.tournament.domain.TournamentId;
+import com.connectedgames.tournament.domain.match.MatchTable;
 import com.connectedgames.tournament.domain.match.TournamentMatch;
 import com.connectedgames.tournament.domain.match.TournamentMatchStatus;
 import com.connectedgames.tournament.domain.standing.ScoringPolicy;
@@ -91,6 +100,18 @@ class TournamentWiringTest {
                 return OptionalInt.empty();
             };
         }
+
+        @Bean
+        @Primary
+        VenueCatalog stubVenues() {
+            return AppFixtures::ownerOf;
+        }
+
+        @Bean
+        @Primary
+        TableCatalog stubTables() {
+            return AppFixtures::gameOf;
+        }
     }
 
     @Autowired
@@ -104,6 +125,8 @@ class TournamentWiringTest {
     @Autowired
     private QueryTournamentsUseCase queries;
     @Autowired
+    private ChooseTablesUseCase tables;
+    @Autowired
     private JdbcTemplate jdbc;
     @MockitoSpyBean
     private PlatformTransactionManager transactionManager;
@@ -114,7 +137,7 @@ class TournamentWiringTest {
     }
 
     private NewTournament request(GameTypeId game, Integer max) {
-        return new NewTournament(ORG_A, VENUE, game, "Winter cup", "Fall classic",
+        return new NewTournament(ORG_A, Set.of(VENUE), game, "Winter cup", "Fall classic",
                 new SingleEliminationSpec(Seeding.MANUAL, false), ScoringPolicy.DEFAULT, 2, max, null, null);
     }
 
@@ -133,9 +156,15 @@ class TournamentWiringTest {
         return id;
     }
 
+    private TournamentMatch onTable(TournamentId id, TournamentMatch match) {
+        return tables.putOnTable(MANAGER_A, id, match.id(), tableFor(CHESS));
+    }
+
     private static CompletedMatch played(TournamentMatch match, Side winner, long number) {
-        return new CompletedMatch(ORG_A, new MatchId(new UUID(30, number)), match.id(), false, winner,
-                match.red().id(), match.blue().id(), 5, 2, Instant.parse("2026-11-29T10:00:00Z"));
+        MatchTable table = tableFor(CHESS);
+        return new CompletedMatch(ORG_A, table.venueId(), table.tableId(), CHESS, new MatchId(new UUID(30, number)),
+                match.id(), false, winner, match.red().id(), match.blue().id(), 5, 2,
+                Instant.parse("2026-11-29T10:00:00Z"));
     }
 
     @Test
@@ -145,6 +174,7 @@ class TournamentWiringTest {
         assertThat(AopUtils.isAopProxy(results)).isTrue();
         assertThat(AopUtils.isAopProxy(completed)).isTrue();
         assertThat(AopUtils.isAopProxy(queries)).isTrue();
+        assertThat(AopUtils.isAopProxy(tables)).isTrue();
     }
 
     @Test
@@ -188,16 +218,21 @@ class TournamentWiringTest {
 
         tournaments.start(MANAGER_A, id);
         List<TournamentMatch> semifinals = queries.matches(MANAGER_A, id,
-                new MatchFilter(1, TournamentMatchStatus.READY, null, ALL));
+                new MatchFilter(1, TournamentMatchStatus.READY, null, null, ALL));
         assertThat(semifinals).hasSize(2);
+        assertThat(onTable(id, semifinals.get(0)).table()).isEqualTo(tableFor(CHESS));
+        assertThat(queries.matches(MANAGER_A, id, new MatchFilter(null, null, null, VENUE, ALL)))
+                .extracting(TournamentMatch::id).containsExactly(semifinals.get(0).id());
 
         CompletedMatch event = played(semifinals.get(0), Side.RED, 1);
         assertThat(completed.apply(event)).isEqualTo(new MatchCompletedResult.Applied(id));
         assertThat(completed.apply(event)).isEqualTo(new MatchCompletedResult.Unchanged(id));
+        assertThat(queries.match(MANAGER_A, id, semifinals.get(0).id()).outcome().playedAt())
+                .isEqualTo(tableFor(CHESS));
         results.record(MANAGER_A, id, semifinals.get(1).id(), new ManualResult(Side.BLUE, 1, 5));
 
         TournamentMatch decider = queries.matches(MANAGER_A, id,
-                new MatchFilter(2, TournamentMatchStatus.READY, null, ALL)).get(0);
+                new MatchFilter(2, TournamentMatchStatus.READY, null, null, ALL)).get(0);
         results.record(MANAGER_A, id, decider.id(), new ManualResult(Side.RED, 5, 3));
 
         Tournament done = queries.get(MANAGER_A, id);
@@ -241,7 +276,8 @@ class TournamentWiringTest {
     void theSameMatchCompletedAtTheSameTimeIsAppliedOnce() throws Exception {
         Instant before = Instant.now();
         TournamentId id = startedTournament(2);
-        TournamentMatch decider = queries.matches(MANAGER_A, id, new MatchFilter(null, null, null, ALL)).get(0);
+        TournamentMatch decider = queries.matches(MANAGER_A, id, new MatchFilter(null, null, null, null, ALL)).get(0);
+        onTable(id, decider);
         CompletedMatch event = played(decider, Side.RED, 7);
 
         List<MatchCompletedResult> outcomes = runTogether(6, index -> completed.apply(event));
@@ -251,6 +287,25 @@ class TournamentWiringTest {
         Tournament done = queries.get(MANAGER_A, id);
         assertThat(done.status()).isEqualTo(TournamentStatus.COMPLETED);
         assertThat(done.completedAt()).isBetween(before, Instant.now());
+    }
+
+    @Test
+    void aTableTheCatalogRefusesRollsBackAndLeavesTheMatchOnItsTable() {
+        TournamentId id = startedTournament(2);
+        TournamentMatch decider = onTable(id, queries.matches(MANAGER_A, id,
+                new MatchFilter(null, null, null, null, ALL)).get(0));
+        MatchTable foosball = new MatchTable(VENUE, FOOSBALL_TABLE);
+        clearInvocations(transactionManager);
+
+        assertThatThrownBy(() -> tables.putOnTable(MANAGER_A, id, decider.id(), foosball))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("game");
+
+        assertThat(firstTransaction().isReadOnly()).isFalse();
+        verify(transactionManager).rollback(any());
+        assertThat(queries.match(MANAGER_A, id, decider.id()).table()).isEqualTo(tableFor(CHESS));
+        assertThat(jdbc.queryForObject("select table_id from tournament.tournament_match where id = ?", UUID.class,
+                decider.id().value())).isEqualTo(tableFor(CHESS).tableId().value());
     }
 
     private <T> List<T> runTogether(int threads, java.util.function.IntFunction<T> work) throws Exception {

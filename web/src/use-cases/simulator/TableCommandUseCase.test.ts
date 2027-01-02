@@ -36,6 +36,44 @@ describe('createTableCommandUseCase', () => {
     expect(publisher.send).toHaveBeenCalledWith('venue-1', 'table-1', start)
   })
 
+  it('starts a tournament match with its id and the players of each side', async () => {
+    const publisher: TableCommandPublisher = { connect: vi.fn(), send: vi.fn(async () => undefined) }
+    const commands = createTableCommandUseCase(publisher)
+
+    const start = await commands.startMatch(table, {
+      id: '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f14',
+      sides: [
+        { side: 'BLUE', participantId: 'player-blue', displayName: 'Blu' },
+        { side: 'RED', participantId: 'player-red', displayName: 'Rosso' },
+      ],
+    })
+
+    expect(start.payload).toEqual({
+      gameTypeId: table.gameType.id,
+      tournamentMatchId: '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f14',
+      mode: 'TEAM',
+      pointsToWin: 7,
+      sides: [
+        { side: 'RED', participantId: 'player-red', displayName: 'Rosso' },
+        { side: 'BLUE', participantId: 'player-blue', displayName: 'Blu' },
+      ],
+    })
+    expect(publisher.send).toHaveBeenCalledWith('venue-1', 'table-1', start)
+  })
+
+  it('starts a friendly match without tournament match and without players', async () => {
+    const commands = createTableCommandUseCase({ connect: vi.fn(), send: vi.fn(async () => undefined) })
+
+    const start = await commands.startMatch(table)
+
+    expect(start.payload).toEqual({
+      gameTypeId: table.gameType.id,
+      mode: 'TEAM',
+      pointsToWin: 7,
+      sides: [{ side: 'RED' }, { side: 'BLUE' }],
+    })
+  })
+
   it('publishes on the commands topic with QoS 1 and never retained', async () => {
     const service = { publish: vi.fn(async () => undefined), connect: vi.fn() } as unknown as MqttClientService
     const commands = createTableCommandUseCase(

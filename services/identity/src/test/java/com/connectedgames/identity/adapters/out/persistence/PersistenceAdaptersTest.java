@@ -26,6 +26,7 @@ import org.springframework.context.annotation.Import;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -74,6 +75,44 @@ class PersistenceAdaptersTest {
 
         assertThat(users.findById(mario.id())).contains(mario);
         assertThat(users.findByEmail(new Email("mario@example.com"))).contains(mario);
+    }
+
+    @Test
+    void aRefreshTokenRemembersItsSuccessorAndOneRetry() {
+        Session session = savedSession();
+        refreshTokens.save(RefreshToken.issue("hash-1", session.id(), NOW));
+        refreshTokens.save(RefreshToken.issue("hash-2", session.id(), NOW));
+        flushAndClear();
+
+        refreshTokens.save(RefreshToken.issue("hash-1", session.id(), NOW).used(NOW));
+        refreshTokens.recordSuccessor("hash-1", "hash-2");
+        assertThat(refreshTokens.claimRetry("hash-1", NOW.plusSeconds(5))).isTrue();
+        assertThat(refreshTokens.claimRetry("hash-1", NOW.plusSeconds(6))).isFalse();
+        refreshTokens.invalidate("hash-2", NOW.plusSeconds(5));
+        flushAndClear();
+
+        RefreshToken first = refreshTokens.findByHash("hash-1").orElseThrow();
+        RefreshToken second = refreshTokens.findByHash("hash-2").orElseThrow();
+        assertThat(first.replacedBy()).isEqualTo("hash-2");
+        assertThat(first.retriedAt()).isEqualTo(NOW.plusSeconds(5));
+        assertThat(second.usedAt()).isEqualTo(NOW.plusSeconds(5));
+        assertThat(second.canBeRetried(java.time.Duration.ofMinutes(1), NOW.plusSeconds(6))).isFalse();
+    }
+
+    @Test
+    void listsUsersByEmailOnePageAtATime() {
+        User anna = user("anna@example.com", List.of(PLAYER));
+        User bruno = user("bruno@example.com", List.of(PLAYER));
+        User carla = user("carla@other.org", List.of(PLAYER));
+        users.save(carla);
+        users.save(anna);
+        users.save(bruno);
+        flushAndClear();
+
+        assertThat(users.findAll(Optional.empty(), 0, 2)).containsExactly(anna, bruno);
+        assertThat(users.findAll(Optional.empty(), 1, 2)).containsExactly(carla);
+        assertThat(users.findAll(Optional.of("EXAMPLE"), 0, 10)).containsExactly(anna, bruno);
+        assertThat(users.findAll(Optional.of("nobody"), 0, 10)).isEmpty();
     }
 
     @Test
@@ -126,6 +165,53 @@ class PersistenceAdaptersTest {
         flushAndClear();
 
         assertThat(sessions.findById(session.id())).contains(revoked);
+    }
+
+    @Test
+    void extendsAnActiveSession() {
+        Session session = savedSession();
+        flushAndClear();
+        Instant later = NOW.plus(Duration.ofDays(31));
+
+        assertThat(sessions.extend(session.id(), later, NOW.plus(Duration.ofDays(1)))).isTrue();
+        flushAndClear();
+
+        assertThat(sessions.findById(session.id()).orElseThrow().refreshExpiresAt()).isEqualTo(later);
+    }
+
+    @Test
+    void extendingAGuestSessionWithTheSameExpiryCountsAsDone() {
+        Session guest = Session.start(new SessionId(UUID.randomUUID()), SessionKind.GUEST, UUID.randomUUID(), NOW);
+        sessions.save(guest);
+        flushAndClear();
+
+        assertThat(sessions.extend(guest.id(), guest.refreshExpiresAt(), NOW.plus(Duration.ofHours(1)))).isTrue();
+        flushAndClear();
+
+        assertThat(sessions.findById(guest.id())).contains(guest);
+    }
+
+    @Test
+    void extendingDoesNotBringBackARevokedSession() {
+        Session revoked = savedSession().revoked(NOW.plus(Duration.ofHours(1)));
+        sessions.save(revoked);
+        flushAndClear();
+
+        assertThat(sessions.extend(revoked.id(), NOW.plus(Duration.ofDays(31)), NOW.plus(Duration.ofHours(2)))).isFalse();
+        flushAndClear();
+
+        assertThat(sessions.findById(revoked.id())).contains(revoked);
+    }
+
+    @Test
+    void extendingDoesNotBringBackAnExpiredSession() {
+        Session session = savedSession();
+        flushAndClear();
+
+        assertThat(sessions.extend(session.id(), NOW.plus(Duration.ofDays(61)), session.refreshExpiresAt())).isFalse();
+        flushAndClear();
+
+        assertThat(sessions.findById(session.id())).contains(session);
     }
 
     @Test

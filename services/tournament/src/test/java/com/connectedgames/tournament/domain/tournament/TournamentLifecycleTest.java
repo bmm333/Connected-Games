@@ -1,6 +1,7 @@
 package com.connectedgames.tournament.domain.tournament;
 
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -103,7 +104,7 @@ class TournamentLifecycleTest {
     @Test
     void theDetailsCanBeChangedInADraft() {
         VenueId venue = new VenueId(UUID.randomUUID());
-        TournamentDetails changed = new TournamentDetails("Spring cup", "Now outside", venue, NOW.plusSeconds(3600),
+        TournamentDetails changed = new TournamentDetails("Spring cup", "Now outside", Set.of(venue), NOW.plusSeconds(3600),
                 NOW.plusSeconds(60), 4, 8);
 
         Tournament edited = draft().edit(changed);

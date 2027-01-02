@@ -5,7 +5,7 @@ export interface CatalogRepository {
 }
 
 export interface SimulatorCatalogRepository extends CatalogRepository {
-  listVenues(): Promise<readonly VenueSummary[]>
+  listVenues(organizationId?: string): Promise<readonly VenueSummary[]>
   getVenue(venueId: string): Promise<Venue>
   listTables(venueId: string): Promise<readonly Table[]>
   listGameTypes(): Promise<readonly GameType[]>

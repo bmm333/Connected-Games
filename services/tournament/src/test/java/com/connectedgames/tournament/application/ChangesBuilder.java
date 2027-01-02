@@ -2,6 +2,7 @@ package com.connectedgames.tournament.application;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 
 import com.connectedgames.tournament.application.port.in.Change;
 import com.connectedgames.tournament.application.port.in.TournamentChanges;
@@ -17,7 +18,7 @@ final class ChangesBuilder {
     private Optional<FormatSpec> format = Optional.empty();
     private Optional<ScoringPolicy> scoring = Optional.empty();
     private Optional<Integer> minParticipants = Optional.empty();
-    private Change<VenueId> venueId = Change.keep();
+    private Optional<Set<VenueId>> venueIds = Optional.empty();
     private Change<String> description = Change.keep();
     private Change<Integer> maxParticipants = Change.keep();
     private Change<Instant> startsAt = Change.keep();
@@ -52,8 +53,8 @@ final class ChangesBuilder {
         return this;
     }
 
-    ChangesBuilder venue(Change<VenueId> value) {
-        venueId = value;
+    ChangesBuilder venues(Set<VenueId> value) {
+        venueIds = Optional.of(value);
         return this;
     }
 
@@ -78,7 +79,7 @@ final class ChangesBuilder {
     }
 
     TournamentChanges build() {
-        return new TournamentChanges(gameTypeId, name, format, scoring, minParticipants, venueId, description,
+        return new TournamentChanges(gameTypeId, name, format, scoring, minParticipants, venueIds, description,
                 maxParticipants, startsAt, registrationClosesAt);
     }
 }

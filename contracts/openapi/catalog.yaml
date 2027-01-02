@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Connected Games - Catalog API
   version: 0.1.0
-  description: Locals, tables and game types. Ver minimal for M1, only read.
+  description: Locals, tables and game types. Any valid token reads them; each write needs its own role (ADR022).
   license:
     name: MIT
     identifier: MIT
@@ -43,6 +43,77 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /organizations:
+    get:
+      tags: [Locals]
+      operationId: listOrganizations
+      summary: The organizations that own the venues
+      responses:
+        '200':
+          description: Organizations by name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Organization'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Locals]
+      operationId: createOrganization
+      summary: The platform administrator adds an organization
+      description: Only a PLATFORM_ADMIN (ADR022). An organization is never deleted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewOrganization'
+      responses:
+        '201':
+          description: Organization created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organization'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /organizations/{organizationId}:
+    patch:
+      tags: [Locals]
+      operationId: renameOrganization
+      summary: The platform administrator renames an organization
+      description: Only a PLATFORM_ADMIN (ADR022).
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewOrganization'
+      responses:
+        '200':
+          description: Organization renamed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organization'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /venues:
     get:
       tags: [Locals]
@@ -54,6 +125,13 @@ paths:
           required: false
           schema:
             type: string
+        - name: organizationId
+          in: query
+          required: false
+          description: Only the venues of this organization
+          schema:
+            type: string
+            format: uuid
       responses:
         '200':
           description: List of locals for user
@@ -63,8 +141,34 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/VenueSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Locals]
+      operationId: createVenue
+      summary: The platform administrator adds a venue to an organization
+      description: Only a PLATFORM_ADMIN (ADR022). The organization must exist (400 otherwise).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewVenue'
+      responses:
+        '201':
+          description: Venue created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Venue'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /venues/{venueId}:
     get:
@@ -84,6 +188,52 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Locals]
+      operationId: updateVenue
+      summary: The platform administrator changes a venue
+      description: Only a PLATFORM_ADMIN (ADR022). A venue never moves to another organization.
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VenueChanges'
+      responses:
+        '200':
+          description: Venue changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Venue'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Locals]
+      operationId: deleteVenue
+      summary: The platform administrator removes a venue with no tables
+      description: Only a PLATFORM_ADMIN (ADR022). A venue that still has tables cannot be deleted (409).
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      responses:
+        '204':
+          description: Venue deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /venues/{venueId}/tables:
     get:
@@ -105,6 +255,95 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Tables]
+      operationId: createTable
+      summary: A manager adds a table to its venue
+      description: Only a VENUE_MANAGER of the venue (ADR022). The table starts FREE and catalog generates its QR code.
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewTable'
+      responses:
+        '201':
+          description: Table created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Table'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /tables/{tableId}:
+    patch:
+      tags: [Tables]
+      operationId: updateTable
+      summary: A manager renames a table, changes its game or its status
+      description: >-
+        Only a VENUE_MANAGER of the venue of the table (ADR022). OCCUPIED is set only by the matches, and a
+        table in use (OCCUPIED in catalog, or with a match in progress in match) cannot change game; 503 when
+        match does not answer.
+      parameters:
+        - $ref: '#/components/parameters/TableId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TableChanges'
+      responses:
+        '200':
+          description: Table changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Table'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    delete:
+      tags: [Tables]
+      operationId: deleteTable
+      summary: A manager removes a table
+      description: >-
+        Only a VENUE_MANAGER of the venue of the table (ADR022). A table in use (OCCUPIED in catalog, or with a
+        match in progress in match) cannot be deleted; 503 when match does not answer.
+      parameters:
+        - $ref: '#/components/parameters/TableId'
+      responses:
+        '204':
+          description: Table deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
 
   /game-types:
     get:
@@ -122,6 +361,137 @@ paths:
                   $ref: '#/components/schemas/GameType'
         '401':
           $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Game Types]
+      operationId: createGameType
+      summary: A game administrator adds a game type with its rules
+      description: Only a GAME_ADMIN (ADR022). The rules are the mode, the participants per side and the points to win (ADR023).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewGameType'
+      responses:
+        '201':
+          description: Game type created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /game-types/{gameTypeId}:
+    patch:
+      tags: [Game Types]
+      operationId: updateGameType
+      summary: A game administrator changes the name or the points to win of a game type
+      description: >-
+        Only a GAME_ADMIN (ADR022). The points to win apply from the next match. The mode and the participants
+        per side never change: a different way of playing is a new game type (ADR023).
+      parameters:
+        - $ref: '#/components/parameters/GameTypeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GameTypeChanges'
+      responses:
+        '200':
+          description: Game type changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Game Types]
+      operationId: deleteGameType
+      summary: A game administrator removes a game type and its sensors
+      description: Only a GAME_ADMIN (ADR022). A game type that a table uses cannot be deleted.
+      parameters:
+        - $ref: '#/components/parameters/GameTypeId'
+      responses:
+        '204':
+          description: Game type deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /game-types/{gameTypeId}/sensors:
+    get:
+      tags: [Game Types]
+      operationId: listSensors
+      summary: The sensors that a table of this game type has
+      parameters:
+        - $ref: '#/components/parameters/GameTypeId'
+      responses:
+        '200':
+          description: Sensors in their order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Sensor'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Game Types]
+      operationId: replaceSensors
+      summary: A game administrator sets the sensors of a game type
+      description: >-
+        Only a GAME_ADMIN (ADR022). The list replaces the previous one, in its order. The hub does not read it
+        yet (ADR023).
+      parameters:
+        - $ref: '#/components/parameters/GameTypeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SensorList'
+      responses:
+        '200':
+          description: The sensors now set
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Sensor'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
 components:
   securitySchemes:
@@ -131,8 +501,29 @@ components:
       bearerFormat: JWT
 
   parameters:
+    OrganizationId:
+      name: organizationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     VenueId:
       name: venueId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TableId:
+      name: tableId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    GameTypeId:
+      name: gameTypeId
       in: path
       required: true
       schema:
@@ -152,6 +543,30 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    BadRequest:
+      description: The request is not valid
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The caller does not have the role for this write
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: The write clashes with the current catalog
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unavailable:
+      description: A service that catalog needs for this write does not answer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
 
   schemas:
     VenueType:
@@ -160,9 +575,85 @@ components:
     TableStatus:
       type: string
       enum: [FREE, OCCUPIED, OFFLINE, MAINTENANCE]
+    ManagedTableStatus:
+      type: string
+      enum: [FREE, OFFLINE, MAINTENANCE]
+      description: The statuses a manager can set; OCCUPIED is set by the matches
     GameMode:
       type: string
       enum: [INDIVIDUAL, TEAM]
+    SensorKind:
+      type: string
+      enum: [CAMERA, IR, EMULATED]
+    SensorSignal:
+      type: string
+      enum: [SCORE, START, END]
+    Side:
+      type: string
+      enum: [RED, BLUE]
+
+    Organization:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          examples: [Gruppo Belvedere]
+
+    NewOrganization:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+
+    NewVenue:
+      type: object
+      required: [organizationId, name, address, city, type]
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        address:
+          type: string
+          minLength: 1
+          maxLength: 120
+        city:
+          type: string
+          minLength: 1
+          maxLength: 60
+        type:
+          $ref: '#/components/schemas/VenueType'
+
+    VenueChanges:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        address:
+          type: string
+          minLength: 1
+          maxLength: 120
+        city:
+          type: string
+          minLength: 1
+          maxLength: 60
+        type:
+          $ref: '#/components/schemas/VenueType'
 
     VenueSummary:
       type: object
@@ -232,6 +723,97 @@ components:
         pointsToWin:
           type: integer
           minimum: 1
+
+    NewTable:
+      type: object
+      required: [name, gameTypeId]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: Unique among the tables of the venue, without leading or trailing spaces
+          examples: [Calciobalilla verde - Tavolo 5]
+        gameTypeId:
+          type: string
+          format: uuid
+
+    TableChanges:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: Unique among the tables of the venue, without leading or trailing spaces
+        gameTypeId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ManagedTableStatus'
+
+    NewGameType:
+      type: object
+      required: [name, mode, participantsPerSide, pointsToWin]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: Unique among the game types
+          examples: [Calciobalilla]
+        mode:
+          $ref: '#/components/schemas/GameMode'
+        participantsPerSide:
+          type: integer
+          minimum: 1
+          description: 1 for INDIVIDUAL, at least 2 for TEAM
+        pointsToWin:
+          type: integer
+          minimum: 1
+
+    GameTypeChanges:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        pointsToWin:
+          type: integer
+          minimum: 1
+
+    Sensor:
+      type: object
+      required: [name, kind, signal]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: Unique in the list of the game type, ignoring case
+          examples: [Gol rosso]
+        kind:
+          $ref: '#/components/schemas/SensorKind'
+        signal:
+          $ref: '#/components/schemas/SensorSignal'
+        side:
+          $ref: '#/components/schemas/Side'
+          description: Only for SCORE, and required there; the side that gets the point, as in GoalScored
+
+    SensorList:
+      type: object
+      required: [sensors]
+      properties:
+        sensors:
+          type: array
+          maxItems: 16
+          items:
+            $ref: '#/components/schemas/Sensor'
 
     TableLookup:
       type: object

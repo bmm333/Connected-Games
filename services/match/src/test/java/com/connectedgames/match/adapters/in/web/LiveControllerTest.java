@@ -70,6 +70,19 @@ class LiveControllerTest {
     }
 
     @Test
+    void saysItIsOpenBeforeAnythingElseEvenWithoutAMatch() throws Exception {
+        MvcResult empty = open(UUID.randomUUID());
+        MvcResult playing = open(TABLE.value());
+
+        waitFor(empty, ":open");
+        waitFor(playing, "IN_PROGRESS");
+
+        assertThat(sent(empty)).startsWith(":open");
+        assertThat(sent(playing)).startsWith(":open");
+        assertThat(dataEvents(empty)).isZero();
+    }
+
+    @Test
     void staysOpenAndSilentWhenTheTableHasNoMatchYet() throws Exception {
         MvcResult stream = open(UUID.randomUUID());
 

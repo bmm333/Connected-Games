@@ -5,6 +5,7 @@ include(GoogleTest)
 add_executable(edge_hub_tests
     event_json_test.cpp
     table_json_test.cpp
+    seat_json_test.cpp
     config_test.cpp
     sqlite_outbox_test.cpp
     recovery_test.cpp

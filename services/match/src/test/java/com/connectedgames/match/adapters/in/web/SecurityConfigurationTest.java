@@ -12,6 +12,8 @@ import java.util.UUID;
 import static com.connectedgames.match.adapters.in.web.StubUseCases.MATCH;
 import static com.connectedgames.match.adapters.in.web.StubUseCases.TABLE;
 import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -21,7 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** The access rules of contracts/openapi/match.yaml: reading is public, anything else needs a token. */
-@WebMvcTest({MatchController.class, LiveController.class})
+@WebMvcTest({MatchController.class, LiveController.class, SeatController.class})
 @Import({SecurityConfiguration.class, StubUseCases.class, TableStreams.class})
 class SecurityConfigurationTest {
 
@@ -57,5 +59,33 @@ class SecurityConfigurationTest {
     void anythingElseNeedsAToken() throws Exception {
         mvc.perform(get("/venues/{id}/matches", UUID.randomUUID()))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void theSeatsNeedAToken() throws Exception {
+        mvc.perform(post("/tables/{id}/seats", TABLE.value()).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"venueId":"%s","side":"RED","joinCode":"k3v9x2","displayName":"Anna"}"""
+                        .formatted(UUID.randomUUID())))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(delete("/tables/{id}/seats/mine", TABLE.value()).param("venueId", UUID.randomUUID().toString()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/seat-requests/{id}", UUID.randomUUID()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aPlayerWithATokenReachesTheSeats() throws Exception {
+        var guest = jwt().jwt(token -> token.claim("kind", "GUEST").claim("playerId", "player-1"));
+
+        mvc.perform(post("/tables/{id}/seats", TABLE.value()).with(guest).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                        {"venueId":"%s","side":"RED","joinCode":"k3v9x2","displayName":"Anna"}"""
+                        .formatted(UUID.randomUUID())))
+                .andExpect(status().isAccepted());
+        mvc.perform(delete("/tables/{id}/seats/mine", TABLE.value()).with(guest)
+                        .param("venueId", UUID.randomUUID().toString()))
+                .andExpect(status().isAccepted());
+        mvc.perform(get("/seat-requests/{id}", UUID.randomUUID()).with(guest))
+                .andExpect(status().isOk());
     }
 }

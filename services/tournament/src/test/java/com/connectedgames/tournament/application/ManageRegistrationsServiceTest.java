@@ -2,6 +2,7 @@ package com.connectedgames.tournament.application;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -26,6 +27,7 @@ import static com.connectedgames.tournament.application.AppFixtures.MANAGER_B;
 import static com.connectedgames.tournament.application.AppFixtures.NOBODY;
 import static com.connectedgames.tournament.application.AppFixtures.NOW;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_B;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE_B;
 import static com.connectedgames.tournament.application.AppFixtures.member;
 import static com.connectedgames.tournament.application.AppFixtures.participant;
 import static com.connectedgames.tournament.application.AppFixtures.player;
@@ -117,7 +119,7 @@ class ManageRegistrationsServiceTest {
     @Test
     void aManagerOfAnotherOrganizationRegistersItselfAsAPlayer() {
         Tournament open = world.open();
-        Caller managerAndPlayer = new Caller(Set.of(ORG_B), player(7));
+        Caller managerAndPlayer = new Caller(Map.of(VENUE_B, ORG_B), false, player(7));
 
         Registration registration = world.registrations.register(managerAndPlayer, open.id(),
                 new NewRegistration("Eve", null));
@@ -217,7 +219,7 @@ class ManageRegistrationsServiceTest {
     void playersRegisterInTheTournamentsOfAnyOrganization() {
         Tournament open = world.open();
 
-        Registration registration = register(new Caller(Set.of(ORG_B), player(3)), open, "Cy");
+        Registration registration = register(new Caller(Map.of(VENUE_B, ORG_B), false, player(3)), open, "Cy");
 
         assertThat(registration.participantId()).isEqualTo(participant(3));
     }

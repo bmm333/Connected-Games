@@ -1,3 +1,4 @@
+#include <map>
 #include <string>
 #include <vector>
 
@@ -243,6 +244,81 @@ TEST_F(SqliteOutboxTest, PurgeKeepsOnlyTheLastThousandCommands) {
     EXPECT_TRUE(outbox.handled(CommandId{"old-2"}));
     EXPECT_TRUE(outbox.handled(CommandId{"new"}));
     EXPECT_EQ(query("SELECT COUNT(*) FROM inbox"), "1000");
+}
+
+const Seat ANNA{"player-1", "Anna"};
+const Seat NICCOLO{"player-2", "Niccol\u00f2"};
+const TableId OTHER{uuid(77)};
+
+TEST_F(SqliteOutboxTest, KeepsTheSeatsWithTheirCommand) {
+    outbox.keep(REF.table, Seats{{Side::Red, ANNA}, {Side::Blue, NICCOLO}}, CommandId{"join"});
+
+    EXPECT_EQ(outbox.seated(),
+              (std::map<TableId, Seats>{{REF.table, Seats{{Side::Red, ANNA}, {Side::Blue, NICCOLO}}}}));
+    EXPECT_TRUE(outbox.handled(CommandId{"join"}));
+    EXPECT_EQ(query("SELECT side FROM seats WHERE participant_id = 'player-2'"), "BLUE");
+}
+
+TEST_F(SqliteOutboxTest, NewSeatsReplaceTheOldOnesOfTheirTableOnly) {
+    outbox.keep(REF.table, Seats{{Side::Red, ANNA}}, command());
+    outbox.keep(OTHER, Seats{{Side::Red, ANNA}}, command());
+
+    outbox.keep(REF.table, Seats{{Side::Blue, NICCOLO}}, command());
+    outbox.keep(OTHER, Seats{}, command());
+
+    EXPECT_EQ(outbox.seated(), (std::map<TableId, Seats>{{REF.table, Seats{{Side::Blue, NICCOLO}}}}));
+}
+
+TEST_F(SqliteOutboxTest, ARepeatedSeatCommandChangesNothing) {
+    outbox.keep(REF.table, Seats{{Side::Red, ANNA}}, CommandId{"join"});
+
+    EXPECT_ANY_THROW(outbox.keep(REF.table, Seats{}, CommandId{"join"}));
+
+    EXPECT_EQ(outbox.seated().at(REF.table), (Seats{{Side::Red, ANNA}}));
+}
+
+TEST_F(SqliteOutboxTest, TheSeatsSurviveARestart) {
+    outbox.keep(REF.table, Seats{{Side::Blue, NICCOLO}}, command());
+
+    SqliteOutbox reopened{directory.database()};
+
+    EXPECT_EQ(reopened.seated().at(REF.table), (Seats{{Side::Blue, NICCOLO}}));
+}
+
+TEST_F(SqliteOutboxTest, AStartTakesTheSeatsOfItsTableWithItsEvent) {
+    outbox.keep(REF.table, Seats{{Side::Red, ANNA}}, command());
+    outbox.keep(OTHER, Seats{{Side::Blue, NICCOLO}}, command());
+
+    outbox.append({started(1)}, command());
+
+    EXPECT_EQ(outbox.seated(), (std::map<TableId, Seats>{{OTHER, Seats{{Side::Blue, NICCOLO}}}}));
+}
+
+TEST_F(SqliteOutboxTest, AStartThatIsNotStoredLeavesTheSeats) {
+    outbox.append({started(1)}, command());
+    outbox.keep(REF.table, Seats{{Side::Red, ANNA}}, command());
+
+    EXPECT_ANY_THROW(outbox.append({started(2), started(1)}, command()));
+
+    EXPECT_EQ(outbox.seated().at(REF.table), (Seats{{Side::Red, ANNA}}));
+}
+
+TEST_F(SqliteOutboxTest, GoalsAndEndsLeaveTheSeats) {
+    outbox.append({started(1)}, command());
+    outbox.keep(REF.table, Seats{{Side::Red, ANNA}}, command());
+
+    outbox.append({goal(1, 2)}, command());
+    outbox.append({ended(1, 3)}, command());
+
+    EXPECT_EQ(outbox.seated().at(REF.table), (Seats{{Side::Red, ANNA}}));
+}
+
+TEST_F(SqliteOutboxTest, AnUnknownSideOnDiskIsNotTakenForASeat) {
+    {
+        SQLite::Database db(directory.database(), SQLite::OPEN_READWRITE, 5000);
+        EXPECT_ANY_THROW(db.exec("INSERT INTO seats VALUES ('t', 'GREEN', 'p', 'n')"));
+    }
+    EXPECT_TRUE(outbox.seated().empty());
 }
 
 }

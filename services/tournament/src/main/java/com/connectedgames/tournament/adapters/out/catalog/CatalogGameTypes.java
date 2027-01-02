@@ -6,9 +6,6 @@ import java.util.UUID;
 
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -34,7 +31,7 @@ public final class CatalogGameTypes implements GameTypeCatalog {
         try {
             gameTypes = client.get()
                     .uri("/game-types")
-                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken())
+                    .header(HttpHeaders.AUTHORIZATION, CallerToken.bearer())
                     .retrieve()
                     .body(GAME_TYPES);
         } catch (RestClientException e) {
@@ -47,14 +44,6 @@ public final class CatalogGameTypes implements GameTypeCatalog {
                 .filter(gameType -> id.value().equals(gameType.id()))
                 .mapToInt(GameTypeResponse::participantsPerSide)
                 .findFirst();
-    }
-
-    private static String accessToken() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication instanceof JwtAuthenticationToken jwt) {
-            return jwt.getToken().getTokenValue();
-        }
-        throw new IllegalStateException("There is no access token to call the catalog");
     }
 
     private record GameTypeResponse(UUID id, int participantsPerSide) {

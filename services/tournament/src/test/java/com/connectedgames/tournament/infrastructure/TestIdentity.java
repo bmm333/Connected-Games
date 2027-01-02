@@ -58,9 +58,9 @@ final class TestIdentity {
                 .claim("roles", List.of(Map.of("role", "PLAYER")));
     }
 
-    static String manager(UUID organization) {
+    static String manager(UUID venue, UUID organization) {
         return sign(claims().claim("roles", List.of(Map.of("role", "VENUE_MANAGER",
-                "venueId", UUID.randomUUID().toString(), "organizationId", organization.toString()))).build(), KEY);
+                "venueId", venue.toString(), "organizationId", organization.toString()))).build(), KEY);
     }
 
     static String player() {

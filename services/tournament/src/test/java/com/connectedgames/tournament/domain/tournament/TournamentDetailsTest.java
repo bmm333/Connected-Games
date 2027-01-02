@@ -1,7 +1,11 @@
 package com.connectedgames.tournament.domain.tournament;
 
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
@@ -16,23 +20,28 @@ class TournamentDetailsTest {
     private static final Instant NOW = Instant.parse("2026-11-28T10:00:00Z");
 
     private static TournamentDetails named(String name) {
-        return new TournamentDetails(name, null, null, null, null, 2, null);
+        return new TournamentDetails(name, null, Set.of(), null, null, 2, null);
     }
 
     private static TournamentDetails limits(int min, Integer max) {
-        return new TournamentDetails("Cup", null, null, null, null, min, max);
+        return new TournamentDetails("Cup", null, Set.of(), null, null, min, max);
+    }
+
+    private static Set<VenueId> venues(int count) {
+        return IntStream.range(0, count).mapToObj(index -> new VenueId(new UUID(12, index)))
+                .collect(Collectors.toSet());
     }
 
     @Test
     void theDetailsKeepTheirValues() {
         VenueId venue = new VenueId(UUID.randomUUID());
 
-        TournamentDetails details = new TournamentDetails("Winter cup", "For everyone", venue, NOW,
+        TournamentDetails details = new TournamentDetails("Winter cup", "For everyone", Set.of(venue), NOW,
                 NOW.minusSeconds(60), 4, 16);
 
         assertThat(details.name()).isEqualTo("Winter cup");
         assertThat(details.description()).isEqualTo("For everyone");
-        assertThat(details.venueId()).isEqualTo(venue);
+        assertThat(details.venueIds()).containsExactly(venue);
         assertThat(details.startsAt()).isEqualTo(NOW);
         assertThat(details.registrationClosesAt()).isEqualTo(NOW.minusSeconds(60));
         assertThat(details.minParticipants()).isEqualTo(4);
@@ -41,13 +50,36 @@ class TournamentDetailsTest {
 
     @Test
     void theOptionalFieldsCanBeMissing() {
-        TournamentDetails details = new TournamentDetails("Cup", null, null, null, null, 2, null);
+        TournamentDetails details = new TournamentDetails("Cup", null, Set.of(), null, null, 2, null);
 
         assertThat(details.description()).isNull();
-        assertThat(details.venueId()).isNull();
+        assertThat(details.venueIds()).isEmpty();
         assertThat(details.startsAt()).isNull();
         assertThat(details.registrationClosesAt()).isNull();
         assertThat(details.maxParticipants()).isNull();
+    }
+
+    @Test
+    void aTournamentHasAtMostTwentyVenues() {
+        Set<VenueId> twenty = venues(20);
+
+        assertThat(new TournamentDetails("Cup", null, twenty, null, null, 2, null).venueIds()).hasSize(20);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new TournamentDetails("Cup", null, venues(21), null, null, 2, null))
+                .withMessageContaining("at most 20 venues");
+    }
+
+    @Test
+    void theVenuesAreRequiredAndCopied() {
+        Set<VenueId> venues = new HashSet<>(venues(1));
+        TournamentDetails details = new TournamentDetails("Cup", null, venues, null, null, 2, null);
+
+        venues.add(new VenueId(UUID.randomUUID()));
+
+        assertThat(details.venueIds()).hasSize(1);
+        assertThatNullPointerException()
+                .isThrownBy(() -> new TournamentDetails("Cup", null, null, null, null, 2, null))
+                .withMessage("venueIds");
     }
 
     @Test
@@ -62,10 +94,10 @@ class TournamentDetailsTest {
 
     @Test
     void theDescriptionHasAtMostTwoThousandCharacters() {
-        assertThat(new TournamentDetails("Cup", "d".repeat(2000), null, null, null, 2, null).description())
+        assertThat(new TournamentDetails("Cup", "d".repeat(2000), Set.of(), null, null, 2, null).description())
                 .hasSize(2000);
         assertThatIllegalArgumentException().isThrownBy(
-                () -> new TournamentDetails("Cup", "d".repeat(2001), null, null, null, 2, null));
+                () -> new TournamentDetails("Cup", "d".repeat(2001), Set.of(), null, null, 2, null));
     }
 
     @Test

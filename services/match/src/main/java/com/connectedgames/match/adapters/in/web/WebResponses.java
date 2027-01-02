@@ -13,6 +13,10 @@ import com.connectedgames.match.domain.event.MatchStarted;
 import com.connectedgames.match.domain.match.Match;
 import com.connectedgames.match.domain.match.MatchSide;
 import com.connectedgames.match.domain.match.MatchStatus;
+import com.connectedgames.match.domain.seat.RefusalReason;
+import com.connectedgames.match.domain.seat.SeatRequest;
+import com.connectedgames.match.domain.seat.SeatRequestKind;
+import com.connectedgames.match.domain.seat.SeatRequestStatus;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 final class WebResponses {
@@ -47,6 +51,14 @@ final class WebResponses {
                 case GoalScored e -> new TimelineEntryResponse(e.seq(), "GoalScored", e.occurredAt(), e.side());
                 case MatchEnded e -> new TimelineEntryResponse(e.seq(), "MatchEnded", e.occurredAt(), null);
             };
+        }
+    }
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record SeatRequestResponse(UUID id, UUID tableId, SeatRequestKind kind, Side side, SeatRequestStatus status,
+                               RefusalReason reason) {
+        static SeatRequestResponse from(SeatRequest request) {
+            return new SeatRequestResponse(request.id().value(), request.tableId().value(), request.kind(),
+                    request.side(), request.status(), request.reason());
         }
     }
 }

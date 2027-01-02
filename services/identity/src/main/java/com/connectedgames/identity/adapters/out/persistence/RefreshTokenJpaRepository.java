@@ -15,4 +15,20 @@ interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenEntity, St
     @Modifying
     @Query("update RefreshTokenEntity t set t.usedAt = :usedAt where t.tokenHash = :tokenHash and t.usedAt is null")
     int markUsed(@Param("tokenHash") String tokenHash, @Param("usedAt") Instant usedAt);
+
+    @Transactional
+    @Modifying
+    @Query("update RefreshTokenEntity t set t.replacedBy = :successor where t.tokenHash = :tokenHash")
+    int recordSuccessor(@Param("tokenHash") String tokenHash, @Param("successor") String successor);
+
+    @Transactional
+    @Modifying
+    @Query("update RefreshTokenEntity t set t.retriedAt = :at where t.tokenHash = :tokenHash and t.retriedAt is null")
+    int claimRetry(@Param("tokenHash") String tokenHash, @Param("at") Instant at);
+
+    @Transactional
+    @Modifying
+    @Query("update RefreshTokenEntity t set t.usedAt = coalesce(t.usedAt, :at), t.retriedAt = coalesce(t.retriedAt, :at) "
+            + "where t.tokenHash = :tokenHash")
+    int invalidate(@Param("tokenHash") String tokenHash, @Param("at") Instant at);
 }

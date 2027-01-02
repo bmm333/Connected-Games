@@ -61,6 +61,7 @@ services:
       <<: *database
       IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?}
       IDENTITY_JWT_PRIVATE_KEY: ${IDENTITY_JWT_PRIVATE_KEY:?}
+      CATALOG_URL: http://catalog:8102/api/catalog
 
   catalog:
     <<: *java
@@ -69,6 +70,7 @@ services:
     environment:
       <<: [*database, *tokens]
       CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?}
+      MATCH_URL: http://match:8103/api/match
 
   match:
     <<: *java

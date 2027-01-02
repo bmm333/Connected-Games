@@ -5,6 +5,7 @@ import static com.connectedgames.tournament.application.AppFixtures.NOW;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_B;
 import static com.connectedgames.tournament.application.AppFixtures.VENUE;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE_B;
 import static com.connectedgames.tournament.application.AppFixtures.draft;
 import static com.connectedgames.tournament.application.AppFixtures.open;
 import static com.connectedgames.tournament.application.AppFixtures.solo;
@@ -25,6 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -96,7 +98,7 @@ class TournamentCommandControllerTest {
     private static final String CONTRACT_T = "/tournaments/{tournamentId}";
     private static final String CONTRACT_REGISTRATION = CONTRACT_T + "/registrations/{registrationId}";
     private static final String CONTRACT_RESULT = CONTRACT_T + "/matches/{tournamentMatchId}/result";
-    private static final Caller MANAGER = new Caller(Set.of(ORG_A), new PlayerId(PLAYER));
+    private static final Caller MANAGER = new Caller(Map.of(VENUE, ORG_A), false, new PlayerId(PLAYER));
 
     @Autowired
     private MockMvc mvc;
@@ -135,7 +137,7 @@ class TournamentCommandControllerTest {
 
     private MockHttpServletResponse send(MockHttpServletRequestBuilder request) throws Exception {
         return mvc.perform(request.with(JwtTokens.user(PLAYER,
-                List.of(JwtTokens.role("VENUE_MANAGER", ORG_A.value()))))).andReturn().getResponse();
+                List.of(JwtTokens.role("VENUE_MANAGER", VENUE.value(), ORG_A.value()))))).andReturn().getResponse();
     }
 
     private JsonNode problem(MockHttpServletResponse response, int status) throws Exception {
@@ -171,9 +173,11 @@ class TournamentCommandControllerTest {
     private static TournamentChanges changes(Optional<GameTypeId> game, Optional<String> name,
                                              Optional<com.connectedgames.tournament.domain.tournament.FormatSpec> format,
                                              Optional<ScoringPolicy> scoring, Optional<Integer> min,
-                                             Change<VenueId> venue, Change<String> description, Change<Integer> max,
+                                             Optional<Set<VenueId>> venues, Change<String> description,
+                                             Change<Integer> max,
                                              Change<Instant> startsAt, Change<Instant> closesAt) {
-        return new TournamentChanges(game, name, format, scoring, min, venue, description, max, startsAt, closesAt);
+        return new TournamentChanges(game, name, format, scoring, min, venues, description, max, startsAt,
+                closesAt);
     }
 
     private void everythingFailsWith(RuntimeException e) {
@@ -277,7 +281,7 @@ class TournamentCommandControllerTest {
         TournamentChanges sent = updated(json(patch(T), "{\"name\":\"New name\"}"));
 
         assertThat(sent).isEqualTo(changes(Optional.empty(), Optional.of("New name"), Optional.empty(),
-                Optional.empty(), Optional.empty(), Change.keep(), Change.keep(), Change.keep(), Change.keep(),
+                Optional.empty(), Optional.empty(), Optional.empty(), Change.keep(), Change.keep(), Change.keep(),
                 Change.keep()));
     }
 
@@ -287,18 +291,18 @@ class TournamentCommandControllerTest {
         UUID venue = new UUID(12, 7);
 
         TournamentChanges sent = updated(json(patch(T), """
-                {"venueId":"%s","gameTypeId":"%s","name":"New name","description":"Spring",
+                {"venueIds":["%s","%s"],"gameTypeId":"%s","name":"New name","description":"Spring",
                  "format":{"type":"SINGLE_ELIMINATION","seeding":"MANUAL","thirdPlaceMatch":true},
                  "scoring":{"win":2,"draw":1,"loss":0.5,"tiebreakers":["WINS","SCORE_FOR"]},
                  "minParticipants":4,"maxParticipants":8,
                  "startsAt":"2026-12-10T18:00:00Z","registrationClosesAt":"2026-12-09T18:00:00Z"}
-                """.formatted(venue, game)));
+                """.formatted(venue, VENUE.value(), game)));
 
         assertThat(sent).isEqualTo(changes(Optional.of(new GameTypeId(game)), Optional.of("New name"),
                 Optional.of(new SingleEliminationSpec(Seeding.MANUAL, true)),
                 Optional.of(new ScoringPolicy(new BigDecimal("2"), BigDecimal.ONE, new BigDecimal("0.5"),
                         List.of(Tiebreaker.WINS, Tiebreaker.SCORE_FOR))),
-                Optional.of(4), Change.to(new VenueId(venue)), Change.to("Spring"), Change.to(8),
+                Optional.of(4), Optional.of(Set.of(new VenueId(venue), VENUE)), Change.to("Spring"), Change.to(8),
                 Change.to(Instant.parse("2026-12-10T18:00:00Z")),
                 Change.to(Instant.parse("2026-12-09T18:00:00Z"))));
     }
@@ -306,11 +310,11 @@ class TournamentCommandControllerTest {
     @Test
     void nullClearsWhatCanBeCleared() throws Exception {
         TournamentChanges sent = updated(json(patch(T), """
-                {"venueId":null,"description":null,"maxParticipants":null,"startsAt":null,
+                {"description":null,"maxParticipants":null,"startsAt":null,
                  "registrationClosesAt":null}"""));
 
         assertThat(sent).isEqualTo(changes(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.empty(), Change.clear(), Change.clear(), Change.clear(), Change.clear(), Change.clear()));
+                Optional.empty(), Optional.empty(), Change.clear(), Change.clear(), Change.clear(), Change.clear()));
     }
 
     @Test
@@ -334,7 +338,8 @@ class TournamentCommandControllerTest {
     @ValueSource(strings = {"{\"gameTypeId\":null}", "{\"name\":null}", "{\"format\":null}", "{\"scoring\":null}",
             "{\"minParticipants\":null}", "{\"gameTypeId\":null,\"description\":\"x\"}",
             "{\"name\":null,\"description\":\"x\"}", "{\"format\":null,\"description\":\"x\"}",
-            "{\"scoring\":null,\"description\":\"x\"}", "{\"minParticipants\":null,\"description\":\"x\"}"})
+            "{\"scoring\":null,\"description\":\"x\"}", "{\"minParticipants\":null,\"description\":\"x\"}",
+            "{\"venueIds\":null}", "{\"venueIds\":[]}", "{\"venueIds\":[null]}"})
     void nullIsRefusedWhereTheContractHasNoNull(String body) throws Exception {
         badRequest(json(patch(T), body));
 
@@ -343,7 +348,7 @@ class TournamentCommandControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"{}", "{\"unknown\":1}", "[]", "\"name\"", "5", "null", "{\"name\":", "",
-            "{\"name\":{}}", "{\"venueId\":\"abc\"}", "{\"gameTypeId\":\"abc\"}", "{\"startsAt\":\"tomorrow\"}",
+            "{\"name\":{}}", "{\"venueIds\":[\"abc\"]}", "{\"venueIds\":\"abc\"}", "{\"gameTypeId\":\"abc\"}", "{\"startsAt\":\"tomorrow\"}",
             "{\"minParticipants\":\"many\"}", "{\"maxParticipants\":1.5}",
             "{\"format\":{}}", "{\"format\":\"SINGLE_ELIMINATION\"}",
             "{\"format\":{\"type\":\"SWISS\",\"rounds\":3}}",
@@ -451,13 +456,13 @@ class TournamentCommandControllerTest {
     }
 
     @Test
-    void theManagerRoleOfAnotherOrganizationIsNotMine() throws Exception {
+    void theManagerRoleOfAnotherVenueIsNotMine() throws Exception {
         when(tournaments.publish(any(), any())).thenReturn(open(1, ORG_B, CHESS));
 
         mvc.perform(post(T + "/publish").with(JwtTokens.user(PLAYER,
-                List.of(JwtTokens.role("VENUE_MANAGER", ORG_B.value()))))).andReturn();
+                List.of(JwtTokens.role("VENUE_MANAGER", VENUE_B.value(), ORG_B.value()))))).andReturn();
 
-        verify(tournaments).publish(new Caller(Set.of(ORG_B), new PlayerId(PLAYER)), ID);
+        verify(tournaments).publish(new Caller(Map.of(VENUE_B, ORG_B), false, new PlayerId(PLAYER)), ID);
     }
 
     @Test

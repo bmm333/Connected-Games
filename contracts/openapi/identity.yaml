@@ -30,9 +30,11 @@ info:
     ## Refresh rotation
 
     Every refresh returns a new refresh token and invalidates the one that was sent.
-    Sending a refresh token that was already used **revokes the whole session**, as a
-    protection against stolen tokens. Clients must therefore never send two refresh
-    requests at the same time: one refresh in flight, the other requests wait for it.
+    A used token sent again **once, within a minute**, is a retry of an answer that was
+    lost: it gets new tokens, and the token of the lost answer stops working (ADR025).
+    Any other use of a used token **revokes the whole session**, as a protection against
+    stolen tokens; a copy used for a retry is found as soon as the real client sends the
+    token it had received. Clients should still send one refresh at a time.
 
     ## Access token (JWT)
 
@@ -151,7 +153,7 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
-          description: Refresh token expired, revoked or already used
+          description: Refresh token expired, revoked, or already used and not a first retry within a minute
           content:
             application/problem+json:
               schema:
@@ -164,6 +166,9 @@ paths:
       tags: [Sessions]
       operationId: logout
       summary: Ends the current session and revokes its refresh token
+      description: >-
+        A refresh running at the same moment cannot bring the session back: it gets 401, or its new refresh
+        token gets 401 at the next refresh. An access token already issued stays valid until it expires.
       responses:
         '204':
           description: Session ended
@@ -171,6 +176,48 @@ paths:
           $ref: '#/components/responses/Unauthorized'
 
   /users:
+    get:
+      tags: [Users]
+      operationId: listUsers
+      summary: The users of the platform, by email
+      description: Only a PLATFORM_ADMIN, read again from the database at every call (ADR025).
+      parameters:
+        - name: email
+          in: query
+          required: false
+          description: Part of the email, case ignored
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: One page of users, ordered by email
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     post:
       tags: [Users]
       operationId: register
@@ -217,6 +264,74 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           description: The token is not of a USER session (guests and devices have no profile)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /users/{userId}:
+    get:
+      tags: [Users]
+      operationId: getUser
+      summary: A user with its roles
+      description: Only a PLATFORM_ADMIN (ADR025).
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: The user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{userId}/roles:
+    put:
+      tags: [Users]
+      operationId: replaceUserRoles
+      summary: The platform administrator replaces the roles of a user
+      description: >-
+        Only a PLATFORM_ADMIN (ADR025). The list replaces the previous one. The venue of a VENUE_MANAGER is
+        checked against catalog, which also gives its organization; an organizationId that does not match is a
+        400. An administrator cannot remove its own PLATFORM_ADMIN (409). The new roles reach the tokens of the
+        user at its next refresh.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleList'
+      responses:
+        '200':
+          description: The user with its new roles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: An administrator tried to remove its own PLATFORM_ADMIN
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Catalog does not answer, so the venue cannot be checked
           content:
             application/problem+json:
               schema:
@@ -312,6 +427,15 @@ components:
         type: integer
         minimum: 1
 
+  parameters:
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
   responses:
     SessionCreated:
       description: Session with its tokens
@@ -330,6 +454,18 @@ components:
             $ref: '#/components/schemas/Problem'
     Unauthorized:
       description: Missing or invalid access token
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The token is valid but its user is not a platform administrator
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No such user
       content:
         application/problem+json:
           schema:
@@ -478,7 +614,7 @@ components:
           description: Expiry of the access token
         refreshToken:
           type: string
-          description: Single-use token for POST /sessions/refresh
+          description: Single-use token for POST /sessions/refresh (one retry within a minute, ADR025)
         refreshExpiresAt:
           type: string
           format: date-time
@@ -536,6 +672,17 @@ components:
           description: Player profile used in matches, tournaments and statistics
         roles:
           type: array
+          items:
+            $ref: '#/components/schemas/RoleAssignment'
+
+    RoleList:
+      type: object
+      required: [roles]
+      properties:
+        roles:
+          type: array
+          minItems: 1
+          maxItems: 20
           items:
             $ref: '#/components/schemas/RoleAssignment'
 

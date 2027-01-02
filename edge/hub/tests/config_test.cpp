@@ -1,6 +1,8 @@
 #include <map>
+#include <set>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -66,8 +68,9 @@ TEST(Config, EachBrokerHasItsOwnNameAndTopics) {
 
     EXPECT_EQ(settings.cloud.clientId, "hub-" + venue);
     EXPECT_EQ(settings.local.clientId, "hub-local-" + venue);
-    EXPECT_EQ(settings.local.subscription, "venues/" + venue + "/tables/+/commands");
-    EXPECT_EQ(settings.cloud.subscription, "venues/" + venue + "/hub/ack");
+    EXPECT_EQ(settings.local.subscriptions, (std::vector<std::string>{"venues/" + venue + "/tables/+/commands"}));
+    EXPECT_EQ(settings.cloud.subscriptions,
+              (std::vector<std::string>{"venues/" + venue + "/hub/ack", "venues/" + venue + "/tables/+/commands"}));
 }
 
 TEST(Config, TakesWhatIsSet) {
@@ -132,14 +135,42 @@ TEST(Config, PlainTextOnlyWhenAskedForInWords) {
     EXPECT_FALSE(read(with(values, "CG_CLOUD_PLAINTEXT", "yes")).cloud.tls.has_value());
 }
 
-TEST(Config, TheHubAnnouncesItselfOnTheVenueBrokerOnly) {
+TEST(Config, TheHubAnnouncesItselfOnBothBrokers) {
     const hub::HubSettings settings = read(minimal());
 
-    ASSERT_TRUE(settings.local.presence.has_value());
-    EXPECT_EQ(settings.local.presence->topic, "venues/" + REF.venue.value + "/hub/presence");
-    EXPECT_EQ(settings.local.presence->online, R"({"online":true})");
-    EXPECT_EQ(settings.local.presence->offline, R"({"online":false})");
-    EXPECT_FALSE(settings.cloud.presence.has_value());
+    for (const hub::MqttSettings& broker : {settings.local, settings.cloud}) {
+        ASSERT_TRUE(broker.presence.has_value());
+        EXPECT_EQ(broker.presence->topic, "venues/" + REF.venue.value + "/hub/presence");
+        EXPECT_EQ(broker.presence->online, R"({"online":true})");
+        EXPECT_EQ(broker.presence->offline, R"({"online":false})");
+    }
+}
+
+TEST(Config, AHubWithoutTablesSeatsNobody) {
+    EXPECT_TRUE(read(minimal()).tables.empty());
+}
+
+TEST(Config, TheTablesAreAListOfUuids) {
+    const hub::HubSettings one = read(with(minimal(), "CG_TABLES", uuid(1)));
+    const hub::HubSettings three =
+        read(with(minimal(), "CG_TABLES", uuid(3) + "," + uuid(1) + "," + uuid(3) + "," + uuid(2)));
+
+    EXPECT_EQ(one.tables, (std::set<TableId>{TableId{uuid(1)}}));
+    EXPECT_EQ(three.tables, (std::set<TableId>{TableId{uuid(1)}, TableId{uuid(2)}, TableId{uuid(3)}}));
+}
+
+TEST(Config, TablesAreKeptInLowerCaseLikeTheTopicsOfTheConsole) {
+    const hub::HubSettings upper = read(with(minimal(), "CG_TABLES", "D0000000-0000-4000-8000-00000000000A"));
+
+    EXPECT_EQ(upper.tables, (std::set<TableId>{TableId{"d0000000-0000-4000-8000-00000000000a"}}));
+}
+
+TEST(Config, RefusesATableThatIsNotAUuid) {
+    const std::vector<std::string> wrongs{"table-1", uuid(1) + ",", "," + uuid(1), uuid(1) + ",," + uuid(2),
+                                          uuid(1) + ", " + uuid(2), uuid(1) + ";" + uuid(2)};
+    for (const std::string& wrong : wrongs) {
+        EXPECT_NE(complaint(with(minimal(), "CG_TABLES", wrong)).find("CG_TABLES"), std::string::npos) << wrong;
+    }
 }
 
 TEST(Config, AProgramThatOnlyTalksToTheVenueBrokerIsNotTheHub) {

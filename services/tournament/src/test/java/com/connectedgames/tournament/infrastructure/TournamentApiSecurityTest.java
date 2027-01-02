@@ -4,6 +4,8 @@ import static com.connectedgames.tournament.application.AppFixtures.CHESS;
 import static com.connectedgames.tournament.application.AppFixtures.MANAGER_A;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_B;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE_B;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
@@ -12,6 +14,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -57,8 +60,8 @@ class TournamentApiSecurityTest {
         jdbc.execute("truncate table tournament.tournament cascade");
     }
 
-    private static String manager(UUID organization) {
-        return TestIdentity.manager(organization);
+    private static String manager(UUID venue, UUID organization) {
+        return TestIdentity.manager(venue, organization);
     }
 
     private static String player() {
@@ -86,7 +89,7 @@ class TournamentApiSecurityTest {
     }
 
     private TournamentId draftOfA() {
-        return tournaments.create(MANAGER_A, new NewTournament(ORG_A, null, CHESS, "Winter cup", null,
+        return tournaments.create(MANAGER_A, new NewTournament(ORG_A, Set.of(VENUE), CHESS, "Winter cup", null,
                 new SingleEliminationSpec(Seeding.RANDOM, false), ScoringPolicy.DEFAULT, 2, null, null, null)).id();
     }
 
@@ -137,8 +140,8 @@ class TournamentApiSecurityTest {
         TournamentId id = draftOfA();
         String path = "/api/tournament/tournaments/" + id.value();
 
-        assertThat(call(path, manager(ORG_A.value())).statusCode()).isEqualTo(200);
-        assertThat(call(path, manager(ORG_B.value())).statusCode()).isEqualTo(404);
+        assertThat(call(path, manager(VENUE.value(), ORG_A.value())).statusCode()).isEqualTo(200);
+        assertThat(call(path, manager(VENUE_B.value(), ORG_B.value())).statusCode()).isEqualTo(404);
         assertThat(call(path, player()).statusCode()).isEqualTo(404);
 
         tournaments.publish(MANAGER_A, id);

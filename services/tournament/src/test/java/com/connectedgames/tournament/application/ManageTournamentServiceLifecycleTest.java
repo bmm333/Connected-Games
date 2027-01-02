@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -28,6 +29,7 @@ import static com.connectedgames.tournament.application.AppFixtures.MANAGER_B;
 import static com.connectedgames.tournament.application.AppFixtures.NOBODY;
 import static com.connectedgames.tournament.application.AppFixtures.NOW;
 import static com.connectedgames.tournament.application.AppFixtures.ORG_A;
+import static com.connectedgames.tournament.application.AppFixtures.VENUE;
 import static com.connectedgames.tournament.application.AppFixtures.elimination;
 import static com.connectedgames.tournament.application.AppFixtures.playerCaller;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -209,7 +211,7 @@ class ManageTournamentServiceLifecycleTest {
     private List<ParticipantId> firstRoundOrder(Random random) {
         Harness other = new Harness();
         ManageTournamentService service = other.tournamentsWith(random);
-        NewTournament request = new NewTournament(ORG_A, null, CHESS, "Cup", null, elimination(Seeding.RANDOM, false),
+        NewTournament request = new NewTournament(ORG_A, Set.of(VENUE), CHESS, "Cup", null, elimination(Seeding.RANDOM, false),
                 ScoringPolicy.DEFAULT, 2, null, null, null);
         Tournament draft = service.create(MANAGER_A, request);
         service.publish(MANAGER_A, draft.id());

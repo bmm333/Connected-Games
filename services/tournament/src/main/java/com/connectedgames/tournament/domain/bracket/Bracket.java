@@ -14,6 +14,7 @@ import com.connectedgames.tournament.domain.ResultSource;
 import com.connectedgames.tournament.domain.TournamentMatchId;
 import com.connectedgames.tournament.domain.match.Advance;
 import com.connectedgames.tournament.domain.match.Entrant;
+import com.connectedgames.tournament.domain.match.MatchTable;
 import com.connectedgames.tournament.domain.match.Outcome;
 import com.connectedgames.tournament.domain.match.TournamentMatch;
 import com.connectedgames.tournament.domain.match.TournamentMatchStatus;
@@ -153,6 +154,34 @@ public record Bracket(List<TournamentMatch> matches, BracketKind kind) {
         if (kind != BracketKind.ELIMINATION) {
             throw new IllegalStateException("Only a single elimination has a final");
         }
+    }
+
+    public Bracket putOnTable(TournamentMatchId id, MatchTable table) {
+        Objects.requireNonNull(table, "table");
+        TournamentMatch match = find(id).orElseThrow(() -> new UnknownTournamentMatchException(id));
+        if (match.status() != TournamentMatchStatus.READY) {
+            throw new ResultNotAllowedException("Only a match ready to be played can be put on a table");
+        }
+        return table.equals(match.table()) ? this : replace(match.withTable(table));
+    }
+
+    public Bracket freeTable(TournamentMatchId id) {
+        TournamentMatch match = find(id).orElseThrow(() -> new UnknownTournamentMatchException(id));
+        if (match.table() == null) {
+            return this;
+        }
+        if (match.outcome() != null) {
+            throw new ResultNotAllowedException("A match with a result keeps the table where it was played");
+        }
+        return replace(match.withTable(null));
+    }
+
+    private Bracket replace(TournamentMatch changed) {
+        List<TournamentMatch> result = new ArrayList<>();
+        for (TournamentMatch each : matches) {
+            result.add(each.id().equals(changed.id()) ? changed : each);
+        }
+        return new Bracket(result, kind);
     }
 
     private Bracket apply(TournamentMatch match, Outcome outcome) {

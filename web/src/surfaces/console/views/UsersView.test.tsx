@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '@ui'
@@ -44,6 +44,7 @@ describe('UsersView', () => {
         playerId: 'player-1',
         organizationId: 'organization-1',
         venueId: 'venue-1',
+        venueIds: ['venue-1'],
       },
       role: 'venue_manager',
       permissions: ['overview:view'],
@@ -58,8 +59,34 @@ describe('UsersView', () => {
     expect(screen.getByText('giulia@example.com')).toBeInTheDocument()
     expect(screen.getByText('player-1')).toBeInTheDocument()
     expect(screen.getByText('organization-1')).toBeInTheDocument()
+    expect(screen.getByText('Venue ID')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Locali gestiti' })).toHaveTextContent('venue-1')
     expect(screen.getByRole('list', { name: 'Permessi' }))
       .toHaveTextContent('Vedere panoramica, statistiche e simulatore')
+  })
+
+  it('shows every venue managed by the current user', async () => {
+    mocks.getCurrentSession.mockResolvedValue({
+      user: {
+        id: 'user-1',
+        name: 'Giulia Ferri',
+        email: 'giulia@example.com',
+        organizationId: 'organization-1',
+        venueId: 'venue-1',
+        venueIds: ['venue-1', 'venue-2'],
+      },
+      role: 'venue_manager',
+      permissions: ['tournaments:write'],
+      token: { accessToken: 'access-token' },
+      expiresAt: '2027-01-01T00:00:00.000Z',
+    })
+
+    renderView()
+
+    const venues = await screen.findByRole('list', { name: 'Locali gestiti' })
+    expect(screen.getByText('Venue ID gestiti')).toBeInTheDocument()
+    expect(within(venues).getAllByRole('listitem').map((item) => item.textContent))
+      .toEqual(['venue-1', 'venue-2'])
   })
 
   it('tells a user without permissions to ask for a role', async () => {
@@ -74,6 +101,7 @@ describe('UsersView', () => {
     renderView()
 
     expect(await screen.findByText(/Nessun permesso/)).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Locali gestiti' })).not.toBeInTheDocument()
   })
 
   it('shows an explicit empty state when no current user is available', async () => {

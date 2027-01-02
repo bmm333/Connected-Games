@@ -9,7 +9,9 @@ import com.connectedgames.tournament.domain.MatchId;
 import com.connectedgames.tournament.domain.ParticipantId;
 import com.connectedgames.tournament.domain.ResultSource;
 import com.connectedgames.tournament.domain.Side;
+import com.connectedgames.tournament.domain.TableId;
 import com.connectedgames.tournament.domain.TournamentMatchId;
+import com.connectedgames.tournament.domain.VenueId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -20,6 +22,9 @@ class TournamentMatchTest {
     private static final Instant NOW = Instant.parse("2026-11-27T10:00:00Z");
     private static final Entrant ADA = new Entrant(new ParticipantId("ada"), "Ada");
     private static final Entrant BRUNO = new Entrant(new ParticipantId("bruno"), "Bruno");
+    private static final MatchTable TABLE = new MatchTable(new VenueId(new UUID(5, 1)), new TableId(new UUID(6, 1)));
+    private static final MatchTable OTHER_TABLE = new MatchTable(new VenueId(new UUID(5, 2)),
+            new TableId(new UUID(6, 2)));
 
     private static TournamentMatch match(Entrant red, Entrant blue, Outcome outcome) {
         return new TournamentMatch(new TournamentMatchId(UUID.randomUUID()), 1, 0, false, red, blue, null, null,
@@ -198,8 +203,9 @@ class TournamentMatchTest {
 
         TournamentMatch withOutcome = original.withOutcome(played(Side.RED, 5, 1));
         TournamentMatch withEntrant = original.withEntrant(Side.RED, new Entrant(new ParticipantId("carla"), "Carla"));
+        TournamentMatch withTable = original.withTable(TABLE);
 
-        for (TournamentMatch changed : new TournamentMatch[] {withOutcome, withEntrant}) {
+        for (TournamentMatch changed : new TournamentMatch[] {withOutcome, withEntrant, withTable}) {
             assertThat(changed.id()).isEqualTo(original.id());
             assertThat(changed.round()).isEqualTo(2);
             assertThat(changed.slot()).isEqualTo(3);
@@ -207,5 +213,72 @@ class TournamentMatchTest {
             assertThat(changed.winnerGoesTo()).isEqualTo(next);
             assertThat(changed.loserGoesTo()).isEqualTo(consolation);
         }
+    }
+
+    @Test
+    void aNewMatchIsOnNoTable() {
+        assertThat(match(ADA, BRUNO, null).table()).isNull();
+        assertThat(match(null, null, null).table()).isNull();
+    }
+
+    @Test
+    void withATableOnlyTheTableChangesAndTheOriginalIsUntouched() {
+        TournamentMatch open = match(ADA, BRUNO, null);
+
+        TournamentMatch placed = open.withTable(TABLE);
+
+        assertThat(placed).isEqualTo(new TournamentMatch(open.id(), 1, 0, false, ADA, BRUNO, null, null, null,
+                TABLE));
+        assertThat(placed.status()).isEqualTo(TournamentMatchStatus.READY);
+        assertThat(open.table()).isNull();
+    }
+
+    @Test
+    void aTableCanBeReplacedOrTakenAway() {
+        TournamentMatch placed = match(ADA, BRUNO, null).withTable(TABLE);
+
+        assertThat(placed.withTable(OTHER_TABLE).table()).isEqualTo(OTHER_TABLE);
+        assertThat(placed.withTable(null).table()).isNull();
+        assertThat(placed.withTable(null)).isNotEqualTo(placed);
+    }
+
+    @Test
+    void theTableSurvivesAnEntrantAndAnOutcome() {
+        TournamentMatch placed = match(ADA, BRUNO, null).withTable(TABLE);
+
+        TournamentMatch withEntrant = placed.withEntrant(Side.BLUE, new Entrant(new ParticipantId("carla"), "Carla"));
+        TournamentMatch withOutcome = placed.withOutcome(played(Side.RED, 5, 1));
+
+        assertThat(withEntrant.table()).isEqualTo(TABLE);
+        assertThat(withOutcome.table()).isEqualTo(TABLE);
+        assertThat(withOutcome.withOutcome(null).table()).isEqualTo(TABLE);
+    }
+
+    @Test
+    void theOutcomeKeepsItsTableAndTheOutcomeSurvivesATable() {
+        Outcome outcome = new Outcome(Side.RED, 5, 1, ResultSource.MATCH, new MatchId(UUID.randomUUID()), NOW,
+                TABLE);
+        TournamentMatch done = match(ADA, BRUNO, null).withTable(TABLE).withOutcome(outcome);
+
+        assertThat(done.outcome().playedAt()).isEqualTo(TABLE);
+        assertThat(done.withTable(OTHER_TABLE).outcome()).isEqualTo(outcome);
+    }
+
+    @Test
+    void aTableDoesNotChangeTheStatus() {
+        assertThat(match(ADA, null, null).withTable(TABLE).status()).isEqualTo(TournamentMatchStatus.PENDING);
+        assertThat(match(ADA, BRUNO, null).withTable(TABLE).status()).isEqualTo(TournamentMatchStatus.READY);
+        assertThat(match(ADA, BRUNO, played(Side.RED, 5, 1)).withTable(TABLE).status())
+                .isEqualTo(TournamentMatchStatus.COMPLETED);
+    }
+
+    @Test
+    void withATableTheRulesOfTheMatchStillApply() {
+        TournamentMatchId id = new TournamentMatchId(UUID.randomUUID());
+
+        assertThatIllegalArgumentException().isThrownBy(
+                () -> new TournamentMatch(id, 1, 0, false, ADA, null, null, null, played(Side.RED, 5, 1), TABLE));
+        assertThatNullPointerException().isThrownBy(
+                () -> new TournamentMatch(null, 1, 0, false, ADA, BRUNO, null, null, null, TABLE));
     }
 }

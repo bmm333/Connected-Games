@@ -5,6 +5,7 @@ import com.connectedgames.identity.application.port.out.RefreshTokenRepository;
 import com.connectedgames.identity.domain.session.RefreshToken;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.Optional;
 
 /** Implements the RefreshTokenRepository port with JPA. */
@@ -28,6 +29,21 @@ class RefreshTokenPersistenceAdapter implements RefreshTokenRepository {
         if (jpa.markUsed(token.tokenHash(), token.usedAt()) == 0) {
             throw new InvalidRefreshTokenException();
         }
+    }
+
+    @Override
+    public void recordSuccessor(String tokenHash, String successorHash) {
+        jpa.recordSuccessor(tokenHash, successorHash);
+    }
+
+    @Override
+    public boolean claimRetry(String tokenHash, Instant at) {
+        return jpa.claimRetry(tokenHash, at) == 1;
+    }
+
+    @Override
+    public void invalidate(String tokenHash, Instant at) {
+        jpa.invalidate(tokenHash, at);
     }
 
     @Override

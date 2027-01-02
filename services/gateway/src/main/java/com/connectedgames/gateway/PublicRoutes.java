@@ -28,7 +28,8 @@ final class PublicRoutes{
             post("/api/identity/sessions/guest"),
             post("/api/identity/sessions/refresh"),
             post("/api/identity/users"),
-            post("/api/identity/devices/pair"));
+            post("/api/identity/devices/pair"),
+            post("/api/match/tables/*/seats"));
 
     private PublicRoutes(){
 

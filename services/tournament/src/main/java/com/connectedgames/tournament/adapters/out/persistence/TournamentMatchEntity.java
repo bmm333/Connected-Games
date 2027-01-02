@@ -7,9 +7,12 @@ import com.connectedgames.tournament.domain.MatchId;
 import com.connectedgames.tournament.domain.ParticipantId;
 import com.connectedgames.tournament.domain.ResultSource;
 import com.connectedgames.tournament.domain.Side;
+import com.connectedgames.tournament.domain.TableId;
 import com.connectedgames.tournament.domain.TournamentMatchId;
+import com.connectedgames.tournament.domain.VenueId;
 import com.connectedgames.tournament.domain.match.Advance;
 import com.connectedgames.tournament.domain.match.Entrant;
+import com.connectedgames.tournament.domain.match.MatchTable;
 import com.connectedgames.tournament.domain.match.Outcome;
 import com.connectedgames.tournament.domain.match.TournamentMatch;
 
@@ -53,6 +56,10 @@ class TournamentMatchEntity {
     private ResultSource resultSource;
     private UUID resultMatchId;
     private Instant completedAt;
+    private UUID tableVenueId;
+    private UUID tableId;
+    private UUID playedVenueId;
+    private UUID playedTableId;
 
     protected TournamentMatchEntity() {
     }
@@ -88,6 +95,12 @@ class TournamentMatchEntity {
         resultSource = outcome == null ? null : outcome.source();
         resultMatchId = outcome == null || outcome.matchId() == null ? null : outcome.matchId().value();
         completedAt = outcome == null ? null : outcome.completedAt();
+        MatchTable table = match.table();
+        tableVenueId = table == null ? null : table.venueId().value();
+        tableId = table == null ? null : table.tableId().value();
+        MatchTable playedAt = outcome == null ? null : outcome.playedAt();
+        playedVenueId = playedAt == null ? null : playedAt.venueId().value();
+        playedTableId = playedAt == null ? null : playedAt.tableId().value();
     }
 
     TournamentMatch toDomain() {
@@ -101,8 +114,13 @@ class TournamentMatchEntity {
                 : new Advance(new TournamentMatchId(loserGoesToMatchId), loserGoesToSide);
         Outcome outcome = resultSource == null ? null
                 : new Outcome(winnerSide, redScore, blueScore, resultSource,
-                        resultMatchId == null ? null : new MatchId(resultMatchId), completedAt);
+                        resultMatchId == null ? null : new MatchId(resultMatchId), completedAt,
+                        tableOf(playedVenueId, playedTableId));
         return new TournamentMatch(new TournamentMatchId(id), round, slot, thirdPlace, red, blue, winnerGoesTo,
-                loserGoesTo, outcome);
+                loserGoesTo, outcome, tableOf(tableVenueId, tableId));
+    }
+
+    private static MatchTable tableOf(UUID venue, UUID table) {
+        return venue == null ? null : new MatchTable(new VenueId(venue), new TableId(table));
     }
 }

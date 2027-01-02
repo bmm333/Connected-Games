@@ -74,11 +74,14 @@ class ManageTournamentServiceIdempotencyTest {
     void aReplayDoesNotAskTheCatalogAgain() {
         create(ONE);
         int lookups = world.catalogLookups();
+        int venueLookups = world.venueLookups();
 
         create(ONE);
 
         assertThat(lookups).isEqualTo(1);
+        assertThat(venueLookups).isEqualTo(1);
         assertThat(world.catalogLookups()).isEqualTo(lookups);
+        assertThat(world.venueLookups()).isEqualTo(venueLookups);
     }
 
     @Test

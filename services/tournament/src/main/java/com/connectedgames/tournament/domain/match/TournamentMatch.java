@@ -7,7 +7,13 @@ import com.connectedgames.tournament.domain.Side;
 import com.connectedgames.tournament.domain.TournamentMatchId;
 
 public record TournamentMatch(TournamentMatchId id, int round, int slot, boolean thirdPlace, Entrant red,
-                              Entrant blue, Advance winnerGoesTo, Advance loserGoesTo, Outcome outcome) {
+                              Entrant blue, Advance winnerGoesTo, Advance loserGoesTo, Outcome outcome,
+                              MatchTable table) {
+
+    public TournamentMatch(TournamentMatchId id, int round, int slot, boolean thirdPlace, Entrant red, Entrant blue,
+                           Advance winnerGoesTo, Advance loserGoesTo, Outcome outcome) {
+        this(id, round, slot, thirdPlace, red, blue, winnerGoesTo, loserGoesTo, outcome, null);
+    }
 
     public TournamentMatch {
         Objects.requireNonNull(id, "id");
@@ -56,12 +62,18 @@ public record TournamentMatch(TournamentMatchId id, int round, int slot, boolean
         }
         return entrantOn(outcome.winnerSide().opposite());
     }
-        public TournamentMatch withEntrant(Side side, Entrant entrant) {
+    public TournamentMatch withEntrant(Side side, Entrant entrant) {
         return new TournamentMatch(id, round, slot, thirdPlace, side == Side.RED ? entrant : red,
-                side == Side.BLUE ? entrant : blue, winnerGoesTo, loserGoesTo, outcome);
+                side == Side.BLUE ? entrant : blue, winnerGoesTo, loserGoesTo, outcome, table);
     }
 
     public TournamentMatch withOutcome(Outcome newOutcome) {
-        return new TournamentMatch(id, round, slot, thirdPlace, red, blue, winnerGoesTo, loserGoesTo, newOutcome);
+        return new TournamentMatch(id, round, slot, thirdPlace, red, blue, winnerGoesTo, loserGoesTo, newOutcome,
+                table);
+    }
+
+    public TournamentMatch withTable(MatchTable newTable) {
+        return new TournamentMatch(id, round, slot, thirdPlace, red, blue, winnerGoesTo, loserGoesTo, outcome,
+                newTable);
     }
 }

@@ -20,7 +20,8 @@ class IdentifiersTest {
                 Arguments.of("VenueId", (Function<UUID, Object>) VenueId::new),
                 Arguments.of("GameTypeId", (Function<UUID, Object>) GameTypeId::new),
                 Arguments.of("PlayerId", (Function<UUID, Object>) PlayerId::new),
-                Arguments.of("RegistrationId", (Function<UUID, Object>) RegistrationId::new));
+                Arguments.of("RegistrationId", (Function<UUID, Object>) RegistrationId::new),
+                Arguments.of("TableId", (Function<UUID, Object>) TableId::new));
     }
 
     @ParameterizedTest(name = "{0}")

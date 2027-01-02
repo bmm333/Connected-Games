@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.connectedgames.tournament.domain.TournamentId;
 import com.connectedgames.tournament.domain.TournamentMatchId;
+import com.connectedgames.tournament.domain.match.RejectedResult;
 import com.connectedgames.tournament.domain.match.TournamentMatch;
 import com.connectedgames.tournament.domain.registration.Registration;
 import com.connectedgames.tournament.domain.standing.Standing;
@@ -22,4 +23,6 @@ public interface QueryTournamentsUseCase {
     TournamentMatch match(Caller caller, TournamentId id, TournamentMatchId matchId);
 
     List<Standing> standings(Caller caller, TournamentId id);
+
+    List<RejectedResult> rejectedResults(Caller caller, TournamentId id, Page page);
 }

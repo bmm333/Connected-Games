@@ -162,7 +162,21 @@ class StatsIsolationIntegrationTest {
     }
 
     @Test
-    void aPlayerCannotReadALeaderboardOrAVenue() throws Exception {
+    void aPlayerReadsTheLeaderboardOfOneVenueButNotAllOfThemNorTheVenueSummary() throws Exception {
+        mvc.perform(get("/leaderboard").param("venueId", acmeVenue.value().toString())
+                        .with(JwtTokens.player("player-1")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].participantId", containsInAnyOrder("player-1", "acme-2")));
+        mvc.perform(get("/leaderboard").param("venueId", acmeVenue.value().toString())
+                        .with(JwtTokens.guest("acme-2")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].participantId", containsInAnyOrder("player-1", "acme-2")));
+        mvc.perform(get("/leaderboard").param("venueId", acmeVenue.value().toString())
+                        .with(JwtTokens.guest("never-played")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/leaderboard").param("venueId", acmeVenue.value().toString())
+                        .with(JwtTokens.player("globex-3")))
+                .andExpect(status().isForbidden());
         mvc.perform(get("/leaderboard").with(JwtTokens.player("player-1"))).andExpect(status().isForbidden());
         mvc.perform(get("/venues/{id}/summary", acmeVenue.value()).with(JwtTokens.player("player-1")))
                 .andExpect(status().isForbidden());
@@ -191,8 +205,13 @@ class StatsIsolationIntegrationTest {
     }
 
     @Test
-    void anAdminWithoutPlayerRoleReadsNothing() throws Exception {
-        mvc.perform(get("/leaderboard").with(JwtTokens.admin("player-1"))).andExpect(status().isForbidden());
-        mvc.perform(get("/participants/player-1/summary").with(JwtTokens.admin("player-1"))).andExpect(status().isForbidden());
+    void thePlatformAdminReadsEveryOrganization() throws Exception {
+        mvc.perform(get("/leaderboard").with(JwtTokens.admin("player-1")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].participantId", containsInAnyOrder("player-1", "acme-2", "globex-2", "globex-3")));
+        mvc.perform(get("/venues/{id}/summary", acmeVenue.value()).with(JwtTokens.admin("player-1")))
+                .andExpect(status().isOk());
+        mvc.perform(get("/matches/{id}", globexMatch.id().value()).with(JwtTokens.admin("player-1")))
+                .andExpect(status().isOk());
     }
 }

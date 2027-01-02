@@ -25,7 +25,7 @@ public:
     //empty for a key with no meaning
     std::optional<Command> press(char key);
 private:
-    Command make(std::variant<StartMatch,ScoreGoal,EndMatch> action);
+    Command make(Action action);
 
     TableId table_;
     Game game_;

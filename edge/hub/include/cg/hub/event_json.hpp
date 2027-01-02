@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "cg/core/lobby.hpp"
 #include "cg/core/ports.hpp"
 #include "cg/core/table_board.hpp"
 #include "cg/core/table_controller.hpp"
@@ -23,4 +24,13 @@ std::string toJson(const Command& command);
 std::string commandTopicOf(const VenueId& venue,const TableId& table);
 std::string presenceTopicOf(const VenueId& venue);
 std::string presenceJson(bool online);
+
+std::string commandsTopicOf(const VenueId& venue);
+std::string ackTopicOf(const VenueId& venue);
+std::string toJson(const Lobby& lobby);
+std::string lobbyTopicOf(const VenueId& venue, const TableId& table);
+std::string toJson(const SeatAnswer& answer);
+std::string repliesTopicOf(const VenueId& venue);
+std::string sideName(Side side);
+Side sideNamed(const std::string& name);
 }

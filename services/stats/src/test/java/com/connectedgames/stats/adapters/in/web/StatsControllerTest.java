@@ -115,6 +115,15 @@ class StatsControllerTest {
     }
 
     @Test
+    void aPlatformAdminReadsAsThePlatformEvenWhenItAlsoManagesAVenue() throws Exception {
+        mvc.perform(get("/leaderboard").with(JwtTokens.admin("player-1"))).andExpect(status().isOk());
+        assertThat(use.lastViewer).isEqualTo(new Viewer.OfPlatform());
+
+        mvc.perform(get("/leaderboard").with(JwtTokens.adminAndManager("acme"))).andExpect(status().isOk());
+        assertThat(use.lastViewer).isEqualTo(new Viewer.OfPlatform());
+    }
+
+    @Test
     void aPlayerIsReadAsItsPlayerId() throws Exception {
         use.summary = Optional.of(new ParticipantSummary("player-1", null, null, Totals.none(), List.of()));
 
@@ -138,7 +147,7 @@ class StatsControllerTest {
     @Test
     void aTokenThatSaysNothingUsefulIsForbiddenWithoutAskingTheUseCases() throws Exception {
         List<org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor> unusable = List.of(
-                JwtTokens.playerWithoutPlayerId(), JwtTokens.admin("player-1"), JwtTokens.displayWithoutOrganization(),
+                JwtTokens.playerWithoutPlayerId(), JwtTokens.displayWithoutOrganization(),
                 JwtTokens.withoutKind(), JwtTokens.ofKind("ROBOT"));
         for (var token : unusable) {
             mvc.perform(get("/leaderboard").with(token)).andExpect(status().isForbidden())

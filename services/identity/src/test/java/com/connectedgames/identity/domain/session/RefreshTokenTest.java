@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -25,6 +26,18 @@ class RefreshTokenTest {
         assertThat(token.issuedAt()).isEqualTo(NOW);
         assertThat(token.usedAt()).isNull();
         assertThat(token.isUsed()).isFalse();
+    }
+
+    @Test
+    void aUsedTokenCanBeRetriedOnceWithinTheWindow() {
+        Duration minute = Duration.ofMinutes(1);
+        RefreshToken used = RefreshToken.issue(HASH, SESSION, NOW).used(NOW);
+        RefreshToken retried = new RefreshToken(HASH, SESSION, NOW, NOW, null, NOW.plusSeconds(5));
+
+        assertThat(RefreshToken.issue(HASH, SESSION, NOW).canBeRetried(minute, NOW)).isFalse();
+        assertThat(used.canBeRetried(minute, NOW.plusSeconds(60))).isTrue();
+        assertThat(used.canBeRetried(minute, NOW.plusSeconds(61))).isFalse();
+        assertThat(retried.canBeRetried(minute, NOW.plusSeconds(10))).isFalse();
     }
 
     @Test

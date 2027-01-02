@@ -4,6 +4,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.Random;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
@@ -25,5 +28,17 @@ class QrCodeTest {
     @Test
     void rejectsNull() {
         assertThatNullPointerException().isThrownBy(() -> new QrCode(null));
+    }
+
+    @Test
+    void aRandomCodeIsLowercaseSoNobodyMistypesItsCapitals() {
+        assertThat(QrCode.random(new Random()).value()).matches("[a-z0-9]{12}");
+    }
+
+    @Test
+    void twoRandomCodesDiffer() {
+        Random random = new Random();
+
+        assertThat(QrCode.random(random)).isNotEqualTo(QrCode.random(random));
     }
 }

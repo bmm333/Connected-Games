@@ -49,7 +49,7 @@ Settings settingsFrom(const hub::Lookup& lookup) {
                          std::nullopt};
     settings.broker = hub::localBrokerFrom(lookup);
     settings.broker.clientId = "sim-" + settings.table.value;
-    settings.broker.subscription = "venues/" + settings.venue.value + "/tables/" + settings.table.value + "/status";
+    settings.broker.subscriptions = {"venues/" + settings.venue.value + "/tables/" + settings.table.value + "/status"};
     return settings;
 }
 
@@ -75,7 +75,7 @@ std::optional<Command> Keyboard::press(char key) {
     }
 }
 
-Command Keyboard::make(std::variant<StartMatch, ScoreGoal, EndMatch> action) {
+Command Keyboard::make(Action action) {
     last_ = Command{CommandId{ids_.next()}, table_, Source::Emulated, std::move(action)};
     return *last_;
 }

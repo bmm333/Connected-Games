@@ -25,4 +25,10 @@ std::string UuidV7Generator::next() {
     return text;
 }
 
+std::uint64_t SystemRandom::next() {
+    const std::uint64_t high = device_();
+    const std::uint64_t low = device_();
+    return (high << 32) | (low & 0xFFFFFFFFULL);
+}
+
 }

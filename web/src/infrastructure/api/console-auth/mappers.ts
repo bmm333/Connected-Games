@@ -36,9 +36,11 @@ function mapUser(user: IdentityUser) {
   const organizationRole = user.roles.find((assignment) =>
     assignment.organizationId !== undefined,
   )
-  const venueRole = user.roles.find((assignment) =>
-    assignment.venueId !== undefined,
-  )
+  const venueIds = [...new Set(user.roles.flatMap((assignment) =>
+    assignment.role === 'VENUE_MANAGER' && assignment.venueId
+      ? [assignment.venueId]
+      : [],
+  ))]
   return {
     id: user.id,
     name: user.displayName,
@@ -47,7 +49,8 @@ function mapUser(user: IdentityUser) {
     ...(organizationRole?.organizationId
       ? { organizationId: organizationRole.organizationId }
       : {}),
-    ...(venueRole?.venueId ? { venueId: venueRole.venueId } : {}),
+    ...(venueIds.length > 0 ? { venueId: venueIds[0] } : {}),
+    venueIds,
   }
 }
 

@@ -61,7 +61,7 @@ public final class ManageRegistrationsService implements ManageRegistrationsUseC
     private Registration add(Caller caller, Tournament tournament, NewRegistration request,
                              RegistrationId registrationId) {
         List<Member> members = membersOf(caller, tournament, request);
-        if (!caller.manages(tournament.organizationId()) && members.stream().noneMatch(m -> caller.is(m.playerId()))) {
+        if (!Access.organizes(caller, tournament) && members.stream().noneMatch(m -> caller.is(m.playerId()))) {
             throw new ForbiddenException("A player can register only itself");
         }
         Instant now = clock.instant();
@@ -74,7 +74,7 @@ public final class ManageRegistrationsService implements ManageRegistrationsUseC
 
     @Override
     public Registration seed(Caller caller, TournamentId id, RegistrationId registrationId, Integer seed) {
-        Tournament tournament = Access.loadAsManager(tournaments, caller, id);
+        Tournament tournament = Access.loadAsOrganizer(tournaments, caller, id);
         Tournament updated = tournament.seed(registrationId, seed);
         if (!updated.equals(tournament)) {
             tournaments.save(updated);
@@ -87,10 +87,10 @@ public final class ManageRegistrationsService implements ManageRegistrationsUseC
         Tournament tournament = Access.loadForUpdate(tournaments, caller, id);
         Registration registration = tournament.registration(registrationId)
                 .orElseThrow(() -> new UnknownRegistrationException(registrationId));
-        boolean allowed = caller.manages(tournament.organizationId())
+        boolean allowed = Access.organizes(caller, tournament)
                 || registration.members().stream().anyMatch(member -> caller.is(member.playerId()));
         if (!allowed) {
-            throw new ForbiddenException("Only a player of the registration or a manager can withdraw it");
+            throw new ForbiddenException("Only a player of the registration or the organizer can withdraw it");
         }
         tournaments.save(tournament.withdraw(registrationId));
     }

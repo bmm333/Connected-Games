@@ -8,7 +8,9 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.connectedgames.tournament.application.port.in.Change;
 import com.connectedgames.tournament.application.port.in.ManualResult;
@@ -19,7 +21,9 @@ import com.connectedgames.tournament.domain.GameTypeId;
 import com.connectedgames.tournament.domain.OrganizationId;
 import com.connectedgames.tournament.domain.PlayerId;
 import com.connectedgames.tournament.domain.Side;
+import com.connectedgames.tournament.domain.TableId;
 import com.connectedgames.tournament.domain.VenueId;
+import com.connectedgames.tournament.domain.match.MatchTable;
 import com.connectedgames.tournament.domain.registration.Member;
 import com.connectedgames.tournament.domain.standing.ScoringPolicy;
 import com.connectedgames.tournament.domain.standing.Tiebreaker;
@@ -69,18 +73,28 @@ final class TournamentRequests {
         }
     }
 
-    record CreateRequest(UUID organizationId, UUID venueId, UUID gameTypeId, String name, String description,
-                         FormatRequest format, ScoringRequest scoring, Integer minParticipants,
+    record CreateRequest(UUID organizationId, List<UUID> venueIds, UUID gameTypeId, String name,
+                         String description, FormatRequest format, ScoringRequest scoring, Integer minParticipants,
                          Integer maxParticipants, Instant startsAt, Instant registrationClosesAt) {
         NewTournament toDomain() {
-            if (organizationId == null || gameTypeId == null || name == null || format == null) {
-                throw new IllegalArgumentException("organizationId, gameTypeId, name and format are required");
+            if (organizationId == null || venueIds == null || gameTypeId == null || name == null || format == null) {
+                throw new IllegalArgumentException(
+                        "organizationId, venueIds, gameTypeId, name and format are required");
             }
-            return new NewTournament(new OrganizationId(organizationId),
-                    venueId == null ? null : new VenueId(venueId), new GameTypeId(gameTypeId), name, description,
+            return new NewTournament(new OrganizationId(organizationId), venues(venueIds),
+                    new GameTypeId(gameTypeId), name, description,
                     format.toDomain(), scoring == null ? ScoringPolicy.DEFAULT : scoring.toDomain(),
                     minParticipants == null ? 2 : minParticipants, maxParticipants, startsAt,
                     registrationClosesAt);
+        }
+    }
+
+    record TableRequest(UUID venueId, UUID tableId) {
+        MatchTable toDomain() {
+            if (venueId == null || tableId == null) {
+                throw new IllegalArgumentException("venueId and tableId are required");
+            }
+            return new MatchTable(new VenueId(venueId), new TableId(tableId));
         }
     }
 
@@ -106,7 +120,7 @@ final class TournamentRequests {
         }
     }
 
-    private record UpdateRequest(UUID venueId, UUID gameTypeId, String name, String description,
+    private record UpdateRequest(List<UUID> venueIds, UUID gameTypeId, String name, String description,
                                  FormatRequest format, ScoringRequest scoring, Integer minParticipants,
                                  Integer maxParticipants, Instant startsAt, Instant registrationClosesAt) {
     }
@@ -119,7 +133,7 @@ final class TournamentRequests {
                 required(body, "format", request.format()).map(FormatRequest::toDomain),
                 required(body, "scoring", request.scoring()).map(ScoringRequest::toDomain),
                 required(body, "minParticipants", request.minParticipants()),
-                change(body, "venueId", request.venueId() == null ? null : new VenueId(request.venueId())),
+                required(body, "venueIds", request.venueIds()).map(TournamentRequests::venues),
                 change(body, "description", request.description()),
                 change(body, "maxParticipants", request.maxParticipants()),
                 change(body, "startsAt", request.startsAt()),
@@ -128,6 +142,13 @@ final class TournamentRequests {
             throw new IllegalArgumentException("At least one field to change is needed");
         }
         return changes;
+    }
+
+    private static Set<VenueId> venues(List<UUID> venueIds) {
+        if (venueIds.isEmpty() || venueIds.contains(null)) {
+            throw new IllegalArgumentException("venueIds needs at least one venue and no null");
+        }
+        return venueIds.stream().map(VenueId::new).collect(Collectors.toSet());
     }
 
     static String fingerprint(JsonMapper json, String operation, UUID tournamentId, Object body) {

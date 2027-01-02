@@ -9,6 +9,7 @@ import java.util.UUID;
 import com.connectedgames.stats.Fixtures;
 import com.connectedgames.stats.MosquittoTestConfiguration;
 import com.connectedgames.stats.TestcontainersConfiguration;
+import com.connectedgames.stats.application.TenantScope;
 import com.connectedgames.stats.application.Viewer;
 import com.connectedgames.stats.application.port.out.MatchResultRepository;
 import com.connectedgames.stats.application.port.out.StatsQueries;
@@ -71,8 +72,12 @@ class StatsQueriesPersistenceAdapterTest {
         return T0.plus(Duration.ofMinutes(minutes));
     }
 
-    private static Set<TenantId> acme() {
-        return Set.of(ACME);
+    private static TenantScope acme() {
+        return scope(ACME);
+    }
+
+    private static TenantScope scope(TenantId... tenants) {
+        return new TenantScope.Of(Set.of(tenants));
     }
 
     // ---- leaderboard
@@ -182,16 +187,55 @@ class StatsQueriesPersistenceAdapterTest {
         save(match().tenant("globex").red("shared", "Shared").blue("y", "Y").score(5, 3).build());
         save(match().tenant("globex").red("shared", "Shared").blue("y", "Y").score(5, 3).build());
 
-        List<LeaderboardEntry> acmeBoard = queries.leaderboard(Set.of(ACME), StatsFilter.none(), 20);
-        List<LeaderboardEntry> globexBoard = queries.leaderboard(Set.of(GLOBEX), StatsFilter.none(), 20);
-        List<LeaderboardEntry> both = queries.leaderboard(Set.of(ACME, GLOBEX), StatsFilter.none(), 20);
+        List<LeaderboardEntry> acmeBoard = queries.leaderboard(scope(ACME), StatsFilter.none(), 20);
+        List<LeaderboardEntry> globexBoard = queries.leaderboard(scope(GLOBEX), StatsFilter.none(), 20);
+        List<LeaderboardEntry> both = queries.leaderboard(scope(ACME, GLOBEX), StatsFilter.none(), 20);
 
         assertThat(ids(acmeBoard)).containsExactly("shared", "x");
         assertThat(acmeBoard.get(0).totals().matches()).isEqualTo(1);
         assertThat(ids(globexBoard)).containsExactly("shared", "y");
         assertThat(globexBoard.get(0).totals().matches()).isEqualTo(2);
         assertThat(both.get(0).totals().matches()).isEqualTo(3);
-        assertThat(queries.leaderboard(Set.of(new TenantId("initech")), StatsFilter.none(), 20)).isEmpty();
+        assertThat(queries.leaderboard(scope(new TenantId("initech")), StatsFilter.none(), 20)).isEmpty();
+    }
+
+    @Test
+    void thePlatformReadsTheLeaderboardAndTheVenuesOfEveryOrganization() {
+        VenueId arena = new VenueId(UUID.randomUUID());
+        save(match().tenant("acme").venue(arena).red("shared", "Shared").blue("x", "X").score(5, 3).build());
+        save(match().tenant("globex").red("shared", "Shared").blue("y", "Y").score(5, 3).build());
+
+        List<LeaderboardEntry> everything = queries.leaderboard(new TenantScope.All(), StatsFilter.none(), 20);
+
+        assertThat(ids(everything)).containsExactly("shared", "x", "y");
+        assertThat(everything.get(0).totals().matches()).isEqualTo(2);
+        assertThat(ids(queries.leaderboard(new TenantScope.All(), new StatsFilter(arena, null, null, null), 20)))
+                .containsExactly("shared", "x");
+        assertThat(queries.venueKnown(new TenantScope.All(), arena)).isTrue();
+        assertThat(queries.venueSummary(new TenantScope.All(), arena, StatsFilter.none()).matches()).isEqualTo(1);
+    }
+
+    @Test
+    void knowsWhetherAParticipantPlayedAtAVenue() {
+        VenueId arena = new VenueId(UUID.randomUUID());
+        save(match().tenant("acme").venue(arena).red("a", "A").blue("x", "X").score(5, 3).build());
+
+        assertThat(queries.playedAtVenue("a", arena)).isTrue();
+        assertThat(queries.playedAtVenue("x", arena)).isTrue();
+        assertThat(queries.playedAtVenue("a", new VenueId(UUID.randomUUID()))).isFalse();
+        assertThat(queries.playedAtVenue("stranger", arena)).isFalse();
+    }
+
+    @Test
+    void thePlatformReadsEveryParticipantAndEveryMatch() {
+        MatchResult theirs = match().tenant("globex").red("y", "Y").blue("z", "Z").score(5, 3).build();
+        save(theirs);
+        Viewer platform = new Viewer.OfPlatform();
+
+        assertThat(queries.participantKnown(platform, "y")).isTrue();
+        assertThat(queries.participantSummary(platform, "y", StatsFilter.none()).totals().matches()).isEqualTo(1);
+        assertThat(queries.participantMatches(platform, "y", StatsFilter.none(), new Page(20, 0))).hasSize(1);
+        assertThat(queries.matchResult(platform, theirs.id())).isPresent();
     }
 
     // ---- participantKnown
@@ -401,9 +445,9 @@ class StatsQueriesPersistenceAdapterTest {
         VenueId arena = new VenueId(UUID.randomUUID());
         save(match().tenant("acme").venue(arena).red("a", "A").blue("x", "X").build());
 
-        assertThat(queries.venueKnown(Set.of(ACME), arena)).isTrue();
-        assertThat(queries.venueKnown(Set.of(GLOBEX), arena)).isFalse();
-        assertThat(queries.venueKnown(Set.of(ACME), new VenueId(UUID.randomUUID()))).isFalse();
+        assertThat(queries.venueKnown(scope(ACME), arena)).isTrue();
+        assertThat(queries.venueKnown(scope(GLOBEX), arena)).isFalse();
+        assertThat(queries.venueKnown(scope(ACME), new VenueId(UUID.randomUUID()))).isFalse();
     }
 
     @Test
@@ -463,10 +507,10 @@ class StatsQueriesPersistenceAdapterTest {
         save(match().tenant("acme").venue(arena).build());
         save(match().tenant("globex").venue(arena).build());
 
-        assertThat(queries.venueSummary(Set.of(ACME), arena, StatsFilter.none()).matches()).isEqualTo(1);
-        assertThat(queries.venueSummary(Set.of(GLOBEX), arena, StatsFilter.none()).matches()).isEqualTo(1);
-        assertThat(queries.venueSummary(Set.of(ACME, GLOBEX), arena, StatsFilter.none()).matches()).isEqualTo(2);
-        assertThat(queries.venueSummary(Set.of(new TenantId("initech")), arena, StatsFilter.none()).matches()).isZero();
+        assertThat(queries.venueSummary(scope(ACME), arena, StatsFilter.none()).matches()).isEqualTo(1);
+        assertThat(queries.venueSummary(scope(GLOBEX), arena, StatsFilter.none()).matches()).isEqualTo(1);
+        assertThat(queries.venueSummary(scope(ACME, GLOBEX), arena, StatsFilter.none()).matches()).isEqualTo(2);
+        assertThat(queries.venueSummary(scope(new TenantId("initech")), arena, StatsFilter.none()).matches()).isZero();
     }
 
     // ---- isolation of the whole read side
@@ -478,13 +522,13 @@ class StatsQueriesPersistenceAdapterTest {
                 .points("RRB").build());
         Viewer initech = new Viewer.OfTenants(Set.of(new TenantId("initech")));
 
-        assertThat(queries.leaderboard(Set.of(new TenantId("initech")), StatsFilter.none(), 100)).isEmpty();
+        assertThat(queries.leaderboard(scope(new TenantId("initech")), StatsFilter.none(), 100)).isEmpty();
         assertThat(queries.participantKnown(initech, "g1")).isFalse();
         assertThat(queries.participantSummary(initech, "g1", StatsFilter.none()).totals()).isEqualTo(Totals.none());
         assertThat(queries.participantMatches(initech, "g1", StatsFilter.none(), Page.first())).isEmpty();
         assertThat(queries.matchResult(initech, theirs.id())).isEmpty();
-        assertThat(queries.venueKnown(Set.of(new TenantId("initech")), theirVenue)).isFalse();
-        assertThat(queries.venueSummary(Set.of(new TenantId("initech")), theirVenue, StatsFilter.none()).matches())
+        assertThat(queries.venueKnown(scope(new TenantId("initech")), theirVenue)).isFalse();
+        assertThat(queries.venueSummary(scope(new TenantId("initech")), theirVenue, StatsFilter.none()).matches())
                 .isZero();
     }
 }

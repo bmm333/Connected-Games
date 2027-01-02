@@ -8,5 +8,9 @@ import java.util.Optional;
 
 public interface GameTypeRepository{
     Optional<GameType> findById(GameTypeId id);
+    Optional<GameType> findByIdForUpdate(GameTypeId id);
     List<GameType> findAll();
+    boolean existsByName(String name);
+    void save(GameType gameType);
+    void delete(GameTypeId id);
 }

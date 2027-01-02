@@ -20,6 +20,8 @@ export function UsersView() {
     queryKey: ['console-auth', 'current-user'],
     queryFn: async () => (await consoleAuth.getCurrentSession()) ?? null,
   })
+  const user = currentUserQuery.data?.user
+  const venueIds = user?.venueIds ?? (user?.venueId ? [user.venueId] : [])
 
   return (
     <AdminSectionShell
@@ -60,10 +62,16 @@ export function UsersView() {
                 <dd>{currentUserQuery.data.user.organizationId}</dd>
               </div>
             )}
-            {currentUserQuery.data.user.venueId && (
+            {venueIds.length > 0 && (
               <div className="flex flex-wrap justify-between gap-2">
-                <dt className="text-[var(--cg-color-label-secondary)]">Venue ID</dt>
-                <dd>{currentUserQuery.data.user.venueId}</dd>
+                <dt className="text-[var(--cg-color-label-secondary)]">
+                  {venueIds.length === 1 ? 'Venue ID' : 'Venue ID gestiti'}
+                </dt>
+                <dd>
+                  <ul aria-label="Locali gestiti" className="space-y-1 text-right">
+                    {venueIds.map((venueId) => <li key={venueId}>{venueId}</li>)}
+                  </ul>
+                </dd>
               </div>
             )}
           </dl>

@@ -20,6 +20,7 @@ import com.connectedgames.tournament.domain.TournamentMatchId;
 import com.connectedgames.tournament.domain.bracket.Bracket;
 import com.connectedgames.tournament.domain.format.TournamentFormat;
 import com.connectedgames.tournament.domain.match.Entrant;
+import com.connectedgames.tournament.domain.match.MatchTable;
 import com.connectedgames.tournament.domain.match.Outcome;
 import com.connectedgames.tournament.domain.match.TournamentMatch;
 import com.connectedgames.tournament.domain.match.TournamentMatchStatus;
@@ -197,6 +198,34 @@ public record Tournament(TournamentId id, OrganizationId organizationId, Tournam
         return new Tournament(id, organizationId, details, setup,
                 completes ? TournamentStatus.COMPLETED : status, registrations, updated, createdAt, startedAt,
                 completes ? now : completedAt);
+    }
+
+    public Tournament putOnTable(TournamentMatchId matchId, MatchTable table) {
+        Objects.requireNonNull(table, "table");
+        requireInProgress();
+        if (!details.venueIds().isEmpty() && !details.venueIds().contains(table.venueId())) {
+            throw new IllegalArgumentException("The venue is not one of the venues of the tournament");
+        }
+        return withBracket(bracket.putOnTable(matchId, table));
+    }
+
+    public Tournament freeTable(TournamentMatchId matchId) {
+        requireInProgress();
+        return withBracket(bracket.freeTable(matchId));
+    }
+
+    private void requireInProgress() {
+        if (status != TournamentStatus.IN_PROGRESS) {
+            throw new TournamentConflictException("The tournament is not in progress");
+        }
+    }
+
+    private Tournament withBracket(Bracket updated) {
+        if (updated == bracket) {
+            return this;
+        }
+        return new Tournament(id, organizationId, details, setup, status, registrations, updated, createdAt,
+                startedAt, completedAt);
     }
 
     public Tournament cancel() {

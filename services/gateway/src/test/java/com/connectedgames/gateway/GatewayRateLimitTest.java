@@ -109,6 +109,19 @@ class GatewayRateLimitTest extends GatewayHarness {
     }
 
     @Test
+    void takingASeatIsCountedWithTheLoginsOfTheClient() throws Exception {
+        String token = TestIdentity.player();
+        String seats = "/api/match/tables/00000000-0000-0000-0000-000000000001/seats";
+        login();
+        login();
+
+        assertThat(send("POST", seats, token, "{}").statusCode()).isEqualTo(200);
+        assertThat(send("POST", seats, token, "{}").statusCode()).isEqualTo(429);
+        assertThat(login().statusCode()).isEqualTo(429);
+        assertThat(MATCH.received()).hasSize(1);
+    }
+
+    @Test
     void anEncodedPathDoesNotEscapeTheCount() throws Exception {
         for (int index = 0; index < 3; index++) {
             login();
@@ -178,5 +191,17 @@ class GatewayRateLimitTest extends GatewayHarness {
         }
 
         assertThat(last.statusCode()).as(last.body()).isEqualTo(limited ? 429 : 200);
+    }
+
+    @Test
+    void theContractsHaveTheLimitedOperationsWeExpectToCheck() throws Exception {
+        assertThat(operations().stream().filter(each -> (boolean) each.get()[2]).map(each -> each.get()[0] + " "
+                + each.get()[1]).toList()).containsExactlyInAnyOrder(
+                "POST /api/identity/sessions/guest",
+                "POST /api/identity/sessions",
+                "POST /api/identity/sessions/refresh",
+                "POST /api/identity/users",
+                "POST /api/identity/devices/pair",
+                "POST /api/match/tables/00000000-0000-0000-0000-000000000001/seats");
     }
 }

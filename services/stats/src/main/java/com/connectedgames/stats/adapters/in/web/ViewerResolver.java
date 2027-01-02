@@ -31,6 +31,9 @@ final class ViewerResolver {
     }
 
     private static Viewer user(Jwt token) {
+        if (roles(token).stream().anyMatch(role -> "PLATFORM_ADMIN".equals(role.get("role")))) {
+            return new Viewer.OfPlatform();
+        }
         Set<String> organizations = new HashSet<>();
         for (Map<?, ?> role : roles(token)) {
             if ("VENUE_MANAGER".equals(role.get("role")) && role.get("organizationId") instanceof String id

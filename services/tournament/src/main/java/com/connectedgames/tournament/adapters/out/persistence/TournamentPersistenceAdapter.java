@@ -5,6 +5,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +17,7 @@ import com.connectedgames.tournament.application.port.out.TournamentSearch;
 import com.connectedgames.tournament.domain.OrganizationId;
 import com.connectedgames.tournament.domain.TournamentId;
 import com.connectedgames.tournament.domain.TournamentMatchId;
+import com.connectedgames.tournament.domain.VenueId;
 import com.connectedgames.tournament.domain.tournament.Tournament;
 import com.connectedgames.tournament.domain.tournament.TournamentStatus;
 
@@ -54,12 +57,9 @@ class TournamentPersistenceAdapter implements TournamentRepository {
     public List<Tournament> search(TournamentSearch search) {
         List<String> conditions = new ArrayList<>();
         Map<String, Object> parameters = new HashMap<>();
-        parameters.put("draft", TournamentStatus.DRAFT);
-        if (search.draftsOf().isEmpty()) {
-            conditions.add("t.status <> :draft");
-        } else {
-            conditions.add("(t.status <> :draft or t.organizationId in :draftsOf)");
-            parameters.put("draftsOf", search.draftsOf().stream().map(OrganizationId::value).toList());
+        if (!search.allDrafts()) {
+            parameters.put("draft", TournamentStatus.DRAFT);
+            conditions.add(draftsCondition(search.draftsAt(), parameters));
         }
         if (search.status() != null) {
             conditions.add("t.status = :status");
@@ -70,7 +70,7 @@ class TournamentPersistenceAdapter implements TournamentRepository {
             parameters.put("gameTypeId", search.gameTypeId().value());
         }
         if (search.venueId() != null) {
-            conditions.add("t.venueId = :venueId");
+            conditions.add(":venueId member of t.venueIds");
             parameters.put("venueId", search.venueId().value());
         }
         if (search.organizationId() != null) {
@@ -82,13 +82,31 @@ class TournamentPersistenceAdapter implements TournamentRepository {
                     + "where r.tournament = t and m.playerId = :player)");
             parameters.put("player", search.registeredPlayer().value());
         }
-        TypedQuery<TournamentEntity> query = entityManager.createQuery("select t from TournamentEntity t where "
-                + String.join(" and ", conditions) + " order by t.createdAt desc, t.id", TournamentEntity.class);
+        String where = conditions.isEmpty() ? "" : " where " + String.join(" and ", conditions);
+        TypedQuery<TournamentEntity> query = entityManager.createQuery("select t from TournamentEntity t" + where
+                + " order by t.createdAt desc, t.id", TournamentEntity.class);
         parameters.forEach(query::setParameter);
         Page page = search.page();
         return query.setFirstResult(page.offset()).setMaxResults(page.limit()).getResultList().stream()
                 .map(TournamentEntity::toDomain)
                 .toList();
+    }
+
+    private static String draftsCondition(Map<VenueId, OrganizationId> draftsAt, Map<String, Object> parameters) {
+        Map<OrganizationId, List<UUID>> venuesByOrganization = draftsAt.entrySet().stream()
+                .collect(Collectors.groupingBy(Map.Entry::getValue,
+                        Collectors.mapping(entry -> entry.getKey().value(), Collectors.toList())));
+        List<String> visible = new ArrayList<>();
+        visible.add("t.status <> :draft");
+        int index = 0;
+        for (Map.Entry<OrganizationId, List<UUID>> entry : venuesByOrganization.entrySet()) {
+            visible.add("(t.organizationId = :draftOrganization" + index + " and exists (select 1 from "
+                    + "TournamentEntity d join d.venueIds v where d.id = t.id and v in :draftVenues" + index + "))");
+            parameters.put("draftOrganization" + index, entry.getKey().value());
+            parameters.put("draftVenues" + index, entry.getValue());
+            index++;
+        }
+        return "(" + String.join(" or ", visible) + ")";
     }
 
     @Override

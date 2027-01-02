@@ -12,6 +12,7 @@ import java.util.UUID;
 
 import static com.connectedgames.catalog.adapters.in.web.StubUseCases.BELVEDERE;
 import static com.connectedgames.catalog.adapters.in.web.StubUseCases.BROKEN_CODE;
+import static com.connectedgames.catalog.adapters.in.web.StubUseCases.FOOSBALL;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -72,6 +73,38 @@ class CatalogControllerTest {
     }
 
     @Test
+    void passesTheOrganizationFilterToTheUseCase() throws Exception {
+        String organization = BELVEDERE.organizationId().value().toString();
+
+        mvc.perform(get("/venues").param("organizationId", organization))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Bar Belvedere"));
+
+        mvc.perform(get("/venues").param("organizationId", organization).param("city", "Torino"))
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mvc.perform(get("/venues").param("organizationId", UUID.randomUUID().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void organizationIdThatIsNotAUuidIsABadRequest() throws Exception {
+        mvc.perform(get("/venues").param("organizationId", "not-a-uuid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void listsTheOrganizations() throws Exception {
+        mvc.perform(get("/organizations"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Gruppo Belvedere"))
+                .andExpect(jsonPath("$[0].id").value(BELVEDERE.organizationId().value().toString()));
+    }
+
+    @Test
     void returnsTheVenueDetails() throws Exception {
         mvc.perform(get("/venues/{id}", BELVEDERE.id().value()))
                 .andExpect(status().isOk())
@@ -88,6 +121,19 @@ class CatalogControllerTest {
     @Test
     void tablesOfAnUnknownVenueAreNotFound() throws Exception {
         mvc.perform(get("/venues/{id}/tables", UUID.randomUUID()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void listsTheSensorsOfAGameTypeWithASideOnlyForScoring() throws Exception {
+        mvc.perform(get("/game-types/{id}/sensors", FOOSBALL.id().value()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Gol rosso"))
+                .andExpect(jsonPath("$[0].side").value("RED"))
+                .andExpect(jsonPath("$[1].signal").value("START"))
+                .andExpect(jsonPath("$[1].side").doesNotExist());
+
+        mvc.perform(get("/game-types/{id}/sensors", UUID.randomUUID()))
                 .andExpect(status().isNotFound());
     }
 

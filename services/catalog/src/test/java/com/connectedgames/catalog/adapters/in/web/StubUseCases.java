@@ -8,6 +8,11 @@ import com.connectedgames.catalog.domain.OrganizationId;
 import com.connectedgames.catalog.domain.gametype.GameMode;
 import com.connectedgames.catalog.domain.gametype.GameType;
 import com.connectedgames.catalog.domain.gametype.GameTypeId;
+import com.connectedgames.catalog.domain.gametype.Sensor;
+import com.connectedgames.catalog.domain.gametype.SensorKind;
+import com.connectedgames.catalog.domain.gametype.SensorSignal;
+import com.connectedgames.catalog.domain.gametype.Side;
+import com.connectedgames.catalog.domain.organization.Organization;
 import com.connectedgames.catalog.domain.table.QrCode;
 import com.connectedgames.catalog.domain.table.Table;
 import com.connectedgames.catalog.domain.table.TableId;
@@ -50,8 +55,14 @@ class StubUseCases {
     BrowseCatalogUseCase browseCatalog() {
         return new BrowseCatalogUseCase() {
             @Override
-            public List<Venue> listVenues(Optional<String> city) {
-                boolean matches = city.isEmpty() || city.get().equalsIgnoreCase(BELVEDERE.city());
+            public List<Organization> listOrganizations() {
+                return List.of(new Organization(BELVEDERE.organizationId(), "Gruppo Belvedere"));
+            }
+
+            @Override
+            public List<Venue> listVenues(Optional<String> city, Optional<OrganizationId> organizationId) {
+                boolean matches = (city.isEmpty() || city.get().equalsIgnoreCase(BELVEDERE.city()))
+                        && (organizationId.isEmpty() || organizationId.get().equals(BELVEDERE.organizationId()));
                 return matches ? List.of(BELVEDERE) : List.of();
             }
 
@@ -72,6 +83,15 @@ class StubUseCases {
             @Override
             public List<GameType> listGameTypes() {
                 return List.of(FOOSBALL);
+            }
+
+            @Override
+            public List<Sensor> listSensors(GameTypeId gameTypeId) {
+                if (!gameTypeId.equals(FOOSBALL.id())) {
+                    throw new NotFoundException("No game type with id " + gameTypeId.value());
+                }
+                return List.of(new Sensor("Gol rosso", SensorKind.IR, SensorSignal.SCORE, Side.RED),
+                        new Sensor("Avvio", SensorKind.EMULATED, SensorSignal.START, null));
             }
         };
     }

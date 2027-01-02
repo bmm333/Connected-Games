@@ -2,6 +2,8 @@ find_package(GTest CONFIG REQUIRED)
 include(GoogleTest)
 
 add_executable(edge_core_tests
+    lobbies_test.cpp
+    lobby_test.cpp
     match_test.cpp
     match_service_test.cpp
     system_test.cpp

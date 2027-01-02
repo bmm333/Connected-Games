@@ -1,5 +1,6 @@
 package com.connectedgames.identity.application;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,7 @@ import com.connectedgames.identity.domain.session.SessionId;
 
 class InMemorySessionRepository implements SessionRepository {
     private final Map<SessionId, Session> sessions = new HashMap<>();
+    private Runnable afterNextRead = () -> {};
 
     @Override
     public void save(Session session)
@@ -22,7 +24,29 @@ class InMemorySessionRepository implements SessionRepository {
     @Override
     public Optional<Session> findById(SessionId id)
     {
-        return Optional.ofNullable(sessions.get(id));
+        Optional<Session> found = Optional.ofNullable(sessions.get(id));
+        Runnable action = afterNextRead;
+        afterNextRead = () -> {};
+        action.run();
+        return found;
+    }
+
+    @Override
+    public boolean extend(SessionId id, Instant refreshExpiresAt, Instant now)
+    {
+        Session stored = sessions.get(id);
+        if (stored == null || !stored.isActive(now))
+        {
+            return false;
+        }
+        sessions.put(id, new Session(stored.id(), stored.kind(), stored.subjectId(), stored.startedAt(),
+                refreshExpiresAt, null));
+        return true;
+    }
+
+    void afterNextRead(Runnable action)
+    {
+        afterNextRead = action;
     }
 
     @Override
