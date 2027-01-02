@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <map>
@@ -9,6 +10,8 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+#include <gtest/gtest.h>
 
 #include "cg/core/lobbies.hpp"
 #include "cg/core/match.hpp"
@@ -150,6 +153,68 @@ struct FakeReplies : SeatReplies {
     std::vector<SeatAnswer> answers;
 
     void answer(const SeatAnswer& answer) override { answers.push_back(answer); }
+};
+
+struct FakeQueue : DeliveryQueue {
+    std::vector<cg::Message> waiting;
+    std::vector<std::string> accepted;
+    std::vector<std::string> rejected;
+    bool keepAfterSettle = false;
+    bool unreadable = false;
+    int reads = 0;
+    int purges = 0;
+    int settles = 0;
+
+    std::vector<cg::Message> pending(int limit) override {
+        ++reads;
+        const auto count = std::min(static_cast<std::size_t>(limit), waiting.size());
+        return {waiting.begin(), waiting.begin() + static_cast<long>(count)};
+    }
+
+    int unanswered() override {
+        if (unreadable) {
+            throw std::runtime_error("database is locked");
+        }
+        return static_cast<int>(waiting.size());
+    }
+
+    void settle(const std::vector<EventId>& ok, const std::vector<Rejection>& no) override {
+        ++settles;
+        std::vector<EventId> gone = ok;
+        for (const auto& id : ok) {
+            accepted.push_back(id.value);
+        }
+        for (const auto& rejection : no) {
+            rejected.push_back(rejection.id.value + ":" + rejection.reason);
+            gone.push_back(rejection.id);
+        }
+        if (!keepAfterSettle) {
+            std::erase_if(waiting, [&](const cg::Message& m) { return std::ranges::find(gone, m.id) != gone.end(); });
+        }
+    }
+
+    int purge() override {
+        EXPECT_GT(settles, purges);
+        ++purges;
+        return 0;
+    }
+};
+
+struct FakeTransport : Transport {
+    bool up = true;
+    std::size_t room = 1000;
+    std::string refused;
+    std::vector<std::string> published;
+
+    bool connected() const override { return up; }
+
+    bool publish(const std::string& topic, const std::string& payload) override {
+        if (published.size() >= room || payload == refused) {
+            return false;
+        }
+        published.push_back(topic + "|" + payload);
+        return true;
+    }
 };
 
 }

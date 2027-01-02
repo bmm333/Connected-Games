@@ -102,6 +102,19 @@ TEST_F(SqliteOutboxTest, EventsSurviveARestart) {
     ASSERT_EQ(reopened.openMatches().size(), 1u);
 }
 
+TEST_F(SqliteOutboxTest, CountsTheEventsThatWaitForAnAnswerOfTheCloud) {
+    EXPECT_EQ(outbox.unanswered(), 0);
+    outbox.append({started(1), goal(1, 2), goal(1, 3)}, command());
+    outbox.append({started(2)}, command());
+    ASSERT_EQ(outbox.unanswered(), 4);
+
+    outbox.settle({started(1).id}, {Rejection{goal(1, 2).id, "bad side"}});
+
+    EXPECT_EQ(outbox.unanswered(), 2);
+    EXPECT_EQ(rows(), 4);
+    EXPECT_EQ(SqliteOutbox{directory.database()}.unanswered(), 2);
+}
+
 TEST_F(SqliteOutboxTest, AnAnswerOfTheCloudTakesTheEventsOutOfTheQueue) {
     outbox.append({started(1), goal(1, 2), goal(1, 3)}, command());
 

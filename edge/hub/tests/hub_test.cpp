@@ -70,6 +70,7 @@ struct HubTest : ::testing::Test {
     const std::string lobby = "venues/" + REF.venue.value + "/tables/" + REF.table.value + "/lobby";
     const std::string replies = "venues/" + REF.venue.value + "/hub/replies";
     const std::string presence = "venues/" + REF.venue.value + "/hub/presence";
+    const std::string hubStatus = "venues/" + REF.venue.value + "/hub/status";
 
     void SetUp() override {
         local.options = "-v " + configuration.path + ":/mosquitto/config:ro";
@@ -583,6 +584,32 @@ TEST_F(HubTest, TheHubSaysOnTheCloudIfItIsAlive) {
     }
 
     EXPECT_TRUE(says(service, false));
+}
+
+TEST_F(HubTest, TheHubSaysItsStateOnTheCloudAtEveryConnection) {
+    Device service(cloud.port, "service", hubStatus);
+    Device console(local.port, "console", "", "console");
+    Device kiosk(local.port, "kiosk", statuses, "kiosk");
+    hub::Hub app(settings());
+    ASSERT_TRUE(run(app, [&] { return !service.received().empty(); }));
+    EXPECT_FALSE(service.received().front().retained);
+    const json first = json::parse(service.received().front().payload);
+    EXPECT_EQ(first.at("version"), CG_HUB_VERSION);
+    EXPECT_EQ(first.at("tables"), json::array({REF.table.value}));
+    EXPECT_EQ(first.at("pendingEvents"), 0);
+    startMatch(app, console, kiosk);
+    console.publish(commands, goalCommand(1));
+    ASSERT_TRUE(run(app, [&] { return red(kiosk.last()) == 1; }));
+    const std::size_t before = service.received().size();
+
+    { Device impostor(cloud.port, "hub-" + venue, ""); }
+
+    ASSERT_TRUE(run(app, [&] { return service.received().size() > before; }));
+    EXPECT_FALSE(service.received().back().retained);
+    EXPECT_EQ(service.last(), (json{{"version", CG_HUB_VERSION},
+                                    {"tables", json::array({REF.table.value})},
+                                    {"pendingEvents", 2},
+                                    {"localBroker", true}}));
 }
 
 TEST_F(HubTest, OnlyTheHubWritesTheLobbyAndASensorCannotReadIt) {

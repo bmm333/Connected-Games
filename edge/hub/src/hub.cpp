@@ -25,7 +25,9 @@ Hub::Hub(const HubSettings& settings)
       cloud_(settings.cloud, bell_),
       replies_(cloud_, settings.venue),
       controller_(matches_, lobbies_, outbox_, replies_, settings.tenant, settings.venue),
-      uplink_(outbox_, cloud_) {}
+      uplink_(outbox_, cloud_),
+      status_(cloud_, settings.venue),
+      report_(status_, outbox_, local_, CG_HUB_VERSION, settings.tables) {}
 
 void Hub::step(std::chrono::milliseconds patience) {
     bell_.wait(patience);
@@ -38,6 +40,7 @@ void Hub::step(std::chrono::milliseconds patience) {
         refreshed_ = connections;
     }
     talkToCloud();
+    reportStatus();
 }
 
 void Hub::readCommands() {
@@ -93,6 +96,14 @@ void Hub::talkToCloud() {
         uplink_.tick(std::chrono::steady_clock::now());
     } catch (const std::exception& error) {
         std::clog << "Nothing sent: " << error.what() << '\n';
+    }
+}
+
+void Hub::reportStatus() {
+    try {
+        report_.tick(std::chrono::steady_clock::now());
+    } catch (const std::exception& error) {
+        std::clog << "No status sent: " << error.what() << '\n';
     }
 }
 

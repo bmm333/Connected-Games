@@ -139,6 +139,10 @@ std::vector<Message> SqliteOutbox::pending(int limit) {
     return messages;
 }
 
+int SqliteOutbox::unanswered() {
+    return db_.execAndGet("SELECT COUNT(*) FROM outbox WHERE status = 'PENDING'").getInt();
+}
+
 std::vector<std::vector<Event>> SqliteOutbox::openMatches(){
     //whatever their status is, an event already accepted is still part of the score
     SQLite::Statement select(db_,

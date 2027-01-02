@@ -7,6 +7,7 @@
 
 #include "cg/core/lobbies.hpp"
 #include "cg/core/match_service.hpp"
+#include "cg/core/status_report.hpp"
 #include "cg/core/system.hpp"
 #include "cg/core/table_board.hpp"
 #include "cg/core/table_controller.hpp"
@@ -14,6 +15,7 @@
 #include "cg/hub/bell.hpp"
 #include "cg/hub/mqtt_replies.hpp"
 #include "cg/hub/mqtt_screen.hpp"
+#include "cg/hub/mqtt_status.hpp"
 #include "cg/hub/mqtt_transport.hpp"
 #include "cg/hub/sqlite_outbox.hpp"
 
@@ -46,6 +48,7 @@ private:
     void queue(const Incoming& message, Origin origin);
     void applyCommands();
     void talkToCloud();
+    void reportStatus();
 
     std::string acks_;
     SqliteOutbox outbox_;
@@ -62,6 +65,8 @@ private:
     MqttReplies replies_;
     TableController controller_;
     Uplink uplink_;
+    MqttStatus status_;
+    StatusReport report_;
     std::deque<Waiting> waiting_;
     int refreshed_ = 0;
 };

@@ -139,6 +139,21 @@ channels:
     messages:
       hubPresence:
         $ref: '#/components/messages/HubPresence'
+  hubStatus:
+    address: 'venues/{venueId}/hub/status'
+    description: |
+      Cloud broker only (ADR028). The hub says its version, its tables, the events of its outbox not yet
+      acknowledged and whether it is connected to the venue broker, at every connection and then every 60
+      seconds, QoS 1, not retained. The match service reads it with a shared subscription and keeps it with the
+      cloud time of arrival, so a wrong clock of the Pi does not matter. A hub writes only its own status (ACL).
+    servers:
+      - $ref: '#/servers/cloud'
+    parameters:
+      venueId:
+        description: Locale
+    messages:
+      hubStatus:
+        $ref: '#/components/messages/HubStatus'
 
 operations:
   sendMatchEvent:
@@ -243,6 +258,17 @@ operations:
       mqtt:
         qos: 1
         retain: true
+  publishHubStatus:
+    action: send
+    summary: Hub says its state every minute
+    channel:
+      $ref: '#/channels/hubStatus'
+    messages:
+      - $ref: '#/channels/hubStatus/messages/hubStatus'
+    bindings:
+      mqtt:
+        qos: 1
+        retain: false
 
 components:
   messages:
@@ -306,3 +332,9 @@ components:
       contentType: application/json
       payload:
         $ref: '../schemas/hub-presence.schema.json'
+    HubStatus:
+      name: HubStatus
+      title: Hub Status
+      contentType: application/json
+      payload:
+        $ref: '../schemas/hub-status.schema.json'

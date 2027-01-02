@@ -17,6 +17,8 @@ tags:
     description: Match status and event history
   - name: Seats
     description: The seats of the next match of a table, for the players who scan the QR
+  - name: Monitoring
+    description: The state of the hubs and the activity of the tables, for managers and the platform admin (ADR028)
 
 paths:
   /tables/{tableId}/current-match:
@@ -213,6 +215,82 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /venues/{venueId}/hub:
+    get:
+      tags: [Monitoring]
+      operationId: getVenueHub
+      summary: State of the hub of a venue
+      description: >-
+        A manager of the venue or the platform admin (ADR028). Whether the hub is online and since when, and its
+        last status; the times are those of the cloud when the messages arrived. A venue whose hub never
+        connected has no state (404), so it is not shown as offline.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      responses:
+        '200':
+          description: State of the hub
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HubState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotAManager'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /venues/{venueId}/tables/activity:
+    get:
+      tags: [Monitoring]
+      operationId: getVenueTablesActivity
+      summary: Last event and match in progress of every table of a venue
+      description: >-
+        A manager of the venue or the platform admin (ADR028). Built from the match events, so it lists the
+        tables that sent at least one event, most recent first; `currentMatchId` is present while a match is in
+        progress at the table.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/VenueId'
+      responses:
+        '200':
+          description: Activity of the tables
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TableActivity'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotAManager'
+
+  /hubs:
+    get:
+      tags: [Monitoring]
+      operationId: listHubs
+      summary: State of every hub of the platform
+      description: The platform admin (ADR028). Offline hubs first, then by venue.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: State of the hubs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HubState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotAManager'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -221,6 +299,13 @@ components:
       bearerFormat: JWT
 
   parameters:
+    VenueId:
+      name: venueId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     TableId:
       name: tableId
       in: path
@@ -261,6 +346,12 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    NotAManager:
+      description: The token is not of a manager of the venue nor of the platform admin
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     TooManyRequests:
       description: Rate limit exceeded
       content:
@@ -278,6 +369,60 @@ components:
     Side:
       type: string
       enum: [RED, BLUE]
+
+    HubState:
+      type: object
+      description: >-
+        The last presence and status of the hub of a venue, with the cloud time (ADR028). The status fields are
+        missing until the first status arrives.
+      required: [venueId, online, since]
+      properties:
+        venueId:
+          type: string
+          format: uuid
+        online:
+          type: boolean
+          description: >-
+            The presence of the hub; false also when its last status is more than 3 minutes old, so a hub that
+            died without its last will is not shown online
+        since:
+          type: string
+          format: date-time
+          description: When the presence became what it is now
+        lastStatusAt:
+          type: string
+          format: date-time
+          description: When the last status arrived
+        version:
+          type: string
+        tables:
+          type: array
+          items:
+            type: string
+            format: uuid
+        pendingEvents:
+          type: integer
+          minimum: 0
+          description: Events of the outbox of the hub not yet acknowledged, at the last status
+        localBroker:
+          type: boolean
+          description: Whether the hub was connected to the broker of the venue, at the last status
+
+    TableActivity:
+      type: object
+      required: [tableId, lastEventAt]
+      properties:
+        tableId:
+          type: string
+          format: uuid
+        lastEventAt:
+          type: string
+          format: date-time
+          description: When the last match event of the table arrived in the cloud
+        currentMatchId:
+          type: string
+          format: uuid
+          description: The match in progress at the table, if any
     MatchStatus:
       type: string
       enum: [WAITING, IN_PROGRESS, COMPLETED, CANCELLED]

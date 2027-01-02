@@ -78,6 +78,7 @@ class DeliveryQueue{
 public:
     virtual ~DeliveryQueue()=default;
     virtual std::vector<Message> pending(int limit)=0;
+    virtual int unanswered()=0;
     virtual void settle(const std::vector<EventId>& accepted,const std::vector<Rejection>& rejected)=0;
     virtual int purge()=0;
 };

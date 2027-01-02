@@ -1,0 +1,19 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "HubStatus",
+    "description": "What the hub of a venue says about itself on the cloud broker, at every connection and then every 60 seconds (ADR028). Not retained: the match service stamps it with the cloud time when it arrives.",
+    "type": "object",
+    "required": ["version", "tables", "pendingEvents", "localBroker"],
+    "properties": {
+        "version": {"type": "string", "minLength": 1, "maxLength": 64, "description": "Version of the hub software"},
+        "tables": {
+            "type": "array",
+            "description": "The tables of the hub (CG_TABLES)",
+            "maxItems": 64,
+            "items": {"type": "string", "format": "uuid"}
+        },
+        "pendingEvents": {"type": "integer", "minimum": 0, "description": "Events of the outbox not yet acknowledged by the cloud"},
+        "localBroker": {"type": "boolean", "description": "Whether the hub is connected to the broker of the venue"}
+    },
+    "additionalProperties": false
+}

@@ -421,6 +421,22 @@ std::string repliesTopicOf(const VenueId& venue) {
     return "venues/" + venue.value + "/hub/replies";
 }
 
+std::string toJson(const HubStatus& status) {
+    json tables = json::array();
+    for (const TableId& table : status.tables) {
+        tables.push_back(table.value);
+    }
+    return json{{"version", status.version},
+                {"tables", tables},
+                {"pendingEvents", status.pendingEvents},
+                {"localBroker", status.localBroker}}
+        .dump();
+}
+
+std::string hubStatusTopicOf(const VenueId& venue) {
+    return "venues/" + venue.value + "/hub/status";
+}
+
 std::string sideName(Side side) {
     return nameOf(SIDES, side);
 }

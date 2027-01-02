@@ -8,9 +8,11 @@ add_library(edge_hub
     src/hub.cpp
     src/mqtt_replies.cpp
     src/mqtt_screen.cpp
+    src/mqtt_status.cpp
     src/mqtt_transport.cpp
     src/sqlite_outbox.cpp)
 target_include_directories(edge_hub PUBLIC include)
+target_compile_definitions(edge_hub PUBLIC CG_HUB_VERSION="${PROJECT_VERSION}")
 target_link_libraries(edge_hub PUBLIC edge_core SQLiteCpp PRIVATE nlohmann_json::nlohmann_json unofficial::mosquitto::mosquitto)
 
 add_executable(cg_hub src/main.cpp)
