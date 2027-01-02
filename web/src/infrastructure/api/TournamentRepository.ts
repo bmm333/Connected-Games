@@ -10,26 +10,7 @@ import { createUuidV7 } from '@domain/simulator'
 import type { paths } from '@shared/api/generated/tournament'
 import { apiUrl, communicationConfig, communicationRoutes } from '@shared/communication/config'
 import { createRetryingFetch } from '@shared/communication/retryingFetch'
-
-function problemDetail(error: unknown): string | undefined {
-  if (
-    typeof error !== 'object' ||
-    error === null ||
-    !('detail' in error) ||
-    typeof error.detail !== 'string'
-  ) {
-    return undefined
-  }
-  const detail = error.detail.trim()
-  return detail.length > 0 ? detail : undefined
-}
-
-function apiError(operation: string, status: number, error: unknown): Error {
-  const detail = problemDetail(error)
-  return new Error(
-    `${operation} (HTTP ${status})${detail === undefined ? '' : `: ${detail}`}`,
-  )
-}
+import { apiError } from './apiError'
 
 export function createTournamentRepository(
   baseUrl = apiUrl(communicationConfig.apiBaseUrl, communicationRoutes.tournament),

@@ -22,7 +22,7 @@ const permissionsByRole: Record<Role, Permission[]> = {
     'devices:read',
     'devices:write',
   ],
-  game_admin: ['overview:view', 'tables:read', 'tables:write', 'devices:read'],
+  game_admin: ['overview:view', 'tables:read', 'tables:write'],
   platform_admin: [
     'overview:view',
     'tables:read',

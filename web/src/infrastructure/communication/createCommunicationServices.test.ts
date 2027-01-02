@@ -50,4 +50,30 @@ describe('createCommunicationServices', () => {
     expect(tournamentRequest.url).toBe('https://api.example.test/api/tournament/tournaments')
     expect(publicFetch).toHaveBeenCalledOnce()
   })
+
+  it('reads the monitoring from Match and the screens from Identity with the authenticated fetch', async () => {
+    vi.stubEnv('VITE_IDENTITY_API_URL', '')
+    const authenticatedFetch = vi.fn<typeof fetch>().mockImplementation(async () =>
+      new Response('[]', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    const communication = createCommunicationServices(
+      { useMocks: false, apiBaseUrl: 'https://api.example.test' },
+      authenticatedFetch,
+      vi.fn<typeof fetch>(),
+    )
+
+    await expect(communication.monitoring.listHubs()).resolves.toEqual([])
+    await expect(communication.devices.listVenueDevices('venue-id')).resolves.toEqual([])
+
+    const urls = authenticatedFetch.mock.calls.map(([input]) =>
+      input instanceof Request ? input.url : String(input))
+    expect(urls).toEqual([
+      'https://api.example.test/api/match/hubs',
+      'https://api.example.test/api/identity/venues/venue-id/devices',
+    ])
+    vi.unstubAllEnvs()
+  })
 })

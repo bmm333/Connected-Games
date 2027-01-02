@@ -31,6 +31,8 @@ import {
 } from '@use-cases/simulator/TableCommandUseCase'
 import type { StatsRepository } from '@domain/stats/StatsRepository'
 import type { TournamentRepository } from '@domain/tournament/TournamentRepository'
+import type { MonitoringRepository } from '@domain/monitoring/MonitoringRepository'
+import type { DeviceRepository } from '@domain/monitoring/DeviceRepository'
 
 export interface ConsoleDependencies {
   storage: KeyValueStoreUseCases
@@ -41,6 +43,8 @@ export interface ConsoleDependencies {
   matches: MatchRestClient
   stats: StatsRepository
   tournaments: TournamentRepository
+  monitoring: MonitoringRepository
+  devices: DeviceRepository
   consoleAuth: {
     sessionStore: ReturnType<typeof createConsoleSessionStore>
     login: ReturnType<typeof createLoginWithRoleUseCase>
@@ -119,6 +123,8 @@ export function createConsoleDependencies(
     matches: communication.matches,
     stats: communication.stats,
     tournaments: communication.tournaments,
+    monitoring: communication.monitoring,
+    devices: communication.devices,
     consoleAuth: {
       sessionStore: consoleSessionStore,
       login: createLoginWithRoleUseCase(

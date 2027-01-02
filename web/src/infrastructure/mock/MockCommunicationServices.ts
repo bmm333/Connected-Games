@@ -1,5 +1,11 @@
 import type { SimulatorCatalogRepository } from '@domain/catalog/CatalogRepository'
 import type { GameType, Table, Venue, VenueSummary } from '@domain/catalog/TableLookup'
+import type { DeviceRepository, PairedDevice } from '@domain/monitoring/DeviceRepository'
+import type {
+  HubState,
+  MonitoringRepository,
+  TableActivity,
+} from '@domain/monitoring/MonitoringRepository'
 import type { StatsRepository } from '@domain/stats/StatsRepository'
 import type {
   Tournament,
@@ -118,8 +124,13 @@ function createMockCatalog(): SimulatorCatalogRepository {
 function createMockMatchServices(): CommunicationServices['matches'] & {
   applyEvent(event: MatchEventEnvelope): void
   subscribeCompleted(listener: (match: MatchCompleted) => void): () => void
+  listActivity(venueId: string): readonly TableActivity[]
 } {
   const matches = new Map<string, Match>([[demoMatch.tableId, demoMatch]])
+  const lastEvents = new Map<string, { venueId: string; lastEventAt: string }>([[
+    demoMatch.tableId,
+    { venueId: demoMatch.venueId, lastEventAt: demoTimeline[demoTimeline.length - 1].occurredAt },
+  ]])
   const listeners = new Map<string, Set<(match: Match) => void>>()
   const completedListeners = new Set<(match: MatchCompleted) => void>()
   const pointsByTable = new Map<string, MatchCompleted['points'][number][]>()
@@ -159,6 +170,7 @@ function createMockMatchServices(): CommunicationServices['matches'] & {
       }
     },
     applyEvent(event) {
+      lastEvents.set(event.tableId, { venueId: event.venueId, lastEventAt: event.occurredAt })
       const previous = matches.get(event.tableId)
       if (event.type === 'MatchStarted') {
         pointsByTable.set(event.tableId, [])
@@ -250,6 +262,19 @@ function createMockMatchServices(): CommunicationServices['matches'] & {
     subscribeCompleted(listener) {
       completedListeners.add(listener)
       return () => completedListeners.delete(listener)
+    },
+    listActivity(venueId) {
+      return [...lastEvents.entries()]
+        .filter(([, activity]) => activity.venueId === venueId)
+        .map(([tableId, activity]): TableActivity => {
+          const match = matches.get(tableId)
+          return {
+            tableId,
+            lastEventAt: activity.lastEventAt,
+            ...(match?.status === 'IN_PROGRESS' ? { currentMatchId: match.id } : {}),
+          }
+        })
+        .sort((left, right) => right.lastEventAt.localeCompare(left.lastEventAt))
     },
   }
 }
@@ -356,6 +381,58 @@ function createMockStats(
     },
     async getMatchResult() {
       return undefined
+    },
+  }
+}
+
+function createMockMonitoring(
+  matches: ReturnType<typeof createMockMatchServices>,
+): MonitoringRepository {
+  const onlineSince = new Date().toISOString()
+  const hubState = (): HubState => ({
+    venueId: venue.id,
+    online: true,
+    since: onlineSince,
+    lastStatusAt: new Date().toISOString(),
+    version: 'mock',
+    tables: [table.id, idleTable.id],
+    pendingEvents: 0,
+    localBroker: true,
+  })
+
+  return {
+    async getVenueHub(venueId) {
+      return venueId === venue.id ? hubState() : undefined
+    },
+    async listTablesActivity(venueId) {
+      return matches.listActivity(venueId)
+    },
+    async listHubs() {
+      return [hubState()]
+    },
+  }
+}
+
+function createMockDevices(): DeviceRepository {
+  const pairedAt = new Date().toISOString()
+  const screen: PairedDevice = {
+    id: '018f3f8d-9b22-7a3a-8c5b-1e2a4c6d8f17',
+    venueId: venue.id,
+    tableId: table.id,
+    surface: 'KIOSK',
+    pairedAt,
+    lastSeenAt: pairedAt,
+  }
+  const devices = new Map<string, PairedDevice>([[screen.id, screen]])
+
+  return {
+    async listVenueDevices(venueId) {
+      return [...devices.values()]
+        .filter((device) => device.venueId === venueId)
+        .sort((left, right) => right.lastSeenAt.localeCompare(left.lastSeenAt))
+    },
+    async unpairDevice(deviceId) {
+      devices.delete(deviceId)
     },
   }
 }
@@ -751,5 +828,7 @@ export function createMockCommunicationServices(): CommunicationServices {
     matchEvents: createMockMatchEvents(matches),
     stats: createMockStats(matches),
     tournaments: createMockTournaments(),
+    monitoring: createMockMonitoring(matches),
+    devices: createMockDevices(),
   }
 }

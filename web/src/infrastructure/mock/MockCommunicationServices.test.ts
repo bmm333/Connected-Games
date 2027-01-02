@@ -31,6 +31,11 @@ describe('communication service implementations', () => {
       expect(services.matches.subscribe).toBeTypeOf('function')
       expect(services.matchEvents.publish).toBeTypeOf('function')
       expect(services.matchEvents.subscribeMatchCompleted).toBeTypeOf('function')
+      expect(services.monitoring.getVenueHub).toBeTypeOf('function')
+      expect(services.monitoring.listTablesActivity).toBeTypeOf('function')
+      expect(services.monitoring.listHubs).toBeTypeOf('function')
+      expect(services.devices.listVenueDevices).toBeTypeOf('function')
+      expect(services.devices.unpairDevice).toBeTypeOf('function')
     }
   })
 
@@ -337,6 +342,85 @@ describe('communication service implementations', () => {
     })
     unsubscribeStream()
     await unsubscribeCompleted()
+  })
+
+  it('shows the hub of the demo venue online and no hub for another venue', async () => {
+    const services = createMockCommunicationServices()
+    const [venue] = await services.catalog.listVenues()
+    const tables = await services.catalog.listTables(venue.id)
+
+    const hub = await services.monitoring.getVenueHub(venue.id)
+
+    expect(hub).toMatchObject({
+      venueId: venue.id,
+      online: true,
+      pendingEvents: 0,
+      localBroker: true,
+      tables: tables.map((table) => table.id),
+    })
+    expect(Date.parse(hub?.lastStatusAt ?? '')).not.toBeNaN()
+    expect(await services.monitoring.getVenueHub(OTHER_VENUE_ID)).toBeUndefined()
+    expect(await services.monitoring.listHubs()).toEqual([
+      expect.objectContaining({ venueId: venue.id, online: true }),
+    ])
+  })
+
+  it('reports the demo match in progress and follows the events of the other tables', async () => {
+    const services = createMockCommunicationServices()
+    const [venue] = await services.catalog.listVenues()
+    const [demoTable, idleTable] = await services.catalog.listTables(venue.id)
+    const demoMatch = await services.matches.getCurrentMatch(demoTable.id)
+
+    expect(await services.monitoring.listTablesActivity(venue.id)).toEqual([
+      expect.objectContaining({ tableId: demoTable.id, currentMatchId: demoMatch?.id }),
+    ])
+    expect(await services.monitoring.listTablesActivity(OTHER_VENUE_ID)).toEqual([])
+
+    const started = {
+      ...createEvent(venue.id, idleTable.id, UUID, 1, 'MatchStarted', {
+        gameTypeId: idleTable.gameTypeId,
+        mode: 'INDIVIDUAL',
+        pointsToWin: 1,
+        sides: [{ side: 'RED' }, { side: 'BLUE' }],
+      }),
+      occurredAt: '2027-01-02T15:00:00.000Z',
+    }
+    await services.matchEvents.publish(
+      communicationRoutes.mqttMatchEvents(started.venueId, started.tableId, started.matchId),
+      started,
+    )
+    const ended = {
+      ...createEvent(venue.id, idleTable.id, UUID, 2, 'MatchEnded', {
+        reason: 'CANCELLED',
+      }),
+      occurredAt: '2027-01-02T15:01:00.000Z',
+    }
+    await services.matchEvents.publish(
+      communicationRoutes.mqttMatchEvents(ended.venueId, ended.tableId, ended.matchId),
+      ended,
+    )
+
+    expect(await services.monitoring.listTablesActivity(venue.id)).toEqual([
+      { tableId: idleTable.id, lastEventAt: '2027-01-02T15:01:00.000Z' },
+      expect.objectContaining({ tableId: demoTable.id, currentMatchId: demoMatch?.id }),
+    ])
+  })
+
+  it('lists the paired screen of the demo table and unpairs it', async () => {
+    const services = createMockCommunicationServices()
+    const [venue] = await services.catalog.listVenues()
+    const [demoTable] = await services.catalog.listTables(venue.id)
+
+    const [screen, ...others] = await services.devices.listVenueDevices(venue.id)
+
+    expect(others).toEqual([])
+    expect(screen).toMatchObject({ venueId: venue.id, tableId: demoTable.id, surface: 'KIOSK' })
+    expect(await services.devices.listVenueDevices(OTHER_VENUE_ID)).toEqual([])
+
+    await services.devices.unpairDevice(screen.id)
+    await services.devices.unpairDevice(screen.id)
+
+    expect(await services.devices.listVenueDevices(venue.id)).toEqual([])
   })
 
   it('has no venue summary before a match is completed', async () => {
