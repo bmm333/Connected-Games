@@ -3,6 +3,7 @@ add_library(edge_core
     src/lobby.cpp
     src/match.cpp
     src/match_service.cpp
+    src/status_report.cpp
     src/system.cpp
     src/table_board.cpp
     src/table_controller.cpp

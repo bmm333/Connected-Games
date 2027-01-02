@@ -63,6 +63,15 @@ final class TestIdentity {
                 "venueId", UUID.randomUUID().toString(), "organizationId", organization.toString()))).build(), KEY);
     }
 
+    static String manager(UUID venue, UUID organization) {
+        return sign(claims().claim("roles", List.of(Map.of("role", "VENUE_MANAGER",
+                "venueId", venue.toString(), "organizationId", organization.toString()))).build(), KEY);
+    }
+
+    static String platformAdmin() {
+        return sign(claims().claim("roles", List.of(Map.of("role", "PLATFORM_ADMIN"))).build(), KEY);
+    }
+
     static String player() {
         return sign(claims().build(), KEY);
     }

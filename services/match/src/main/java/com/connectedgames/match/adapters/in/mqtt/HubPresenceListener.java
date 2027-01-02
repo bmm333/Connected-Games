@@ -29,7 +29,8 @@ public class HubPresenceListener {
         try {
             record.record(venueId, online);
         } catch (RuntimeException e) {
-            log.error("Hub presence on {} not recorded", topic, e);
+            log.error("Hub presence on {} not recorded, the presence client reconnects to read it again", topic, e);
+            throw e;
         }
     }
 }

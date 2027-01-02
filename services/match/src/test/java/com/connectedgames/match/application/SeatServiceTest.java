@@ -3,6 +3,7 @@ package com.connectedgames.match.application;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +20,8 @@ import com.connectedgames.match.domain.PlayerId;
 import com.connectedgames.match.domain.Side;
 import com.connectedgames.match.domain.TableId;
 import com.connectedgames.match.domain.VenueId;
+import com.connectedgames.match.domain.hub.HubState;
+import com.connectedgames.match.domain.hub.HubStatus;
 import com.connectedgames.match.domain.seat.DisplayName;
 import com.connectedgames.match.domain.seat.JoinCode;
 import com.connectedgames.match.domain.seat.SeatRequest;
@@ -39,14 +42,14 @@ class SeatServiceTest {
     private static final Caller GUEST = new Caller("GUEST", PLAYER);
 
     private final InMemorySeatRequestRepository requests = new InMemorySeatRequestRepository();
-    private final FakeHubPresence hubs = new FakeHubPresence();
+    private final InMemoryHubStates hubs = new InMemoryHubStates();
     private final FakeHubCommands commands = new FakeHubCommands(requests);
     private final SeatService service =
             new SeatService(requests, hubs, commands, Clock.fixed(NOW, ZoneOffset.UTC), () -> REQUEST);
 
     @BeforeEach
     void theHubIsOnline() {
-        hubs.record(VENUE, true);
+        hubs.recordPresence(VENUE, true, NOW);
     }
 
     private static TakeSeat seat(String joinCode, String displayName) {
@@ -125,7 +128,7 @@ class SeatServiceTest {
 
     @Test
     void whenTheHubIsOfflineNothingIsKeptNorSent() {
-        hubs.record(VENUE, false);
+        hubs.recordPresence(VENUE, false, NOW.plusSeconds(1));
 
         assertThatThrownBy(() -> service.takeSeat(GUEST, seat("k3v9x2", "Anna")))
                 .isInstanceOf(HubOfflineException.class);
@@ -138,6 +141,37 @@ class SeatServiceTest {
         TakeSeat elsewhere = new TakeSeat(new VenueId(UUID.randomUUID()), TABLE, Side.RED, "k3v9x2", "Anna");
 
         assertThatThrownBy(() -> service.takeSeat(GUEST, elsewhere)).isInstanceOf(HubOfflineException.class);
+    }
+
+    @Test
+    void aStatusWithoutPresenceDoesNotOpenTheSeats() {
+        VenueId onlyStatus = new VenueId(UUID.randomUUID());
+        hubs.recordStatus(onlyStatus, new HubStatus("1.4.0", List.of(TABLE), 0, true), NOW);
+        TakeSeat there = new TakeSeat(onlyStatus, TABLE, Side.RED, "k3v9x2", "Anna");
+
+        assertThatThrownBy(() -> service.takeSeat(GUEST, there)).isInstanceOf(HubOfflineException.class);
+        assertThat(commands.sent).isEmpty();
+    }
+
+    @Test
+    void aSilentHubRefusesTheSeats() {
+        hubs.recordStatus(VENUE, new HubStatus("1.4.0", List.of(TABLE), 0, true),
+                NOW.minus(HubState.MAX_SILENCE).minusMillis(1));
+
+        assertThatThrownBy(() -> service.takeSeat(GUEST, seat("k3v9x2", "Anna")))
+                .isInstanceOf(HubOfflineException.class);
+        assertThatThrownBy(() -> service.leaveSeat(GUEST, VENUE, TABLE)).isInstanceOf(HubOfflineException.class);
+        assertThat(requests.count()).isZero();
+        assertThat(commands.sent).isEmpty();
+    }
+
+    @Test
+    void aHubWhoseLastStatusIsAtMostThreeMinutesOldTakesTheSeats() {
+        hubs.recordStatus(VENUE, new HubStatus("1.4.0", List.of(TABLE), 0, true), NOW.minus(HubState.MAX_SILENCE));
+
+        service.takeSeat(GUEST, seat("k3v9x2", "Anna"));
+
+        assertThat(commands.sent).hasSize(1);
     }
 
     @Test
@@ -170,7 +204,7 @@ class SeatServiceTest {
 
     @Test
     void leavingWhenTheHubIsOfflineIsRefused() {
-        hubs.record(VENUE, false);
+        hubs.recordPresence(VENUE, false, NOW.plusSeconds(1));
 
         assertThatThrownBy(() -> service.leaveSeat(GUEST, VENUE, TABLE)).isInstanceOf(HubOfflineException.class);
         assertThat(requests.count()).isZero();

@@ -8,6 +8,13 @@ describe('Console identity role mapping', () => {
     expect(permissionsForRole('platform_admin')).not.toContain('tournaments:write')
   })
 
+  it('lets only the platform admin and the venue manager open the devices page', () => {
+    expect(permissionsForRole('platform_admin')).toEqual(expect.arrayContaining(['devices:read', 'devices:write']))
+    expect(permissionsForRole('venue_manager')).toEqual(expect.arrayContaining(['devices:read', 'devices:write']))
+    expect(permissionsForRole('game_admin')).not.toContain('devices:read')
+    expect(permissionsForRole('game_admin')).not.toContain('devices:write')
+  })
+
   it('keeps tournament access when a user has a higher-priority role too', () => {
     const session = mapConsoleUserSession({
       kind: 'USER',

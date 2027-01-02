@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -82,6 +84,10 @@ final class OpenApiContract {
             }
         } else if ("string".equals(type)) {
             validateString(schema, value, at, errors);
+        } else if ("boolean".equals(type)) {
+            if (!value.isBoolean()) {
+                errors.add(at + " must be boolean");
+            }
         } else if ("integer".equals(type)) {
             if (!value.isIntegralNumber()) {
                 errors.add(at + " must be integer");
@@ -137,6 +143,18 @@ final class OpenApiContract {
         }
         if ("uuid".equals(schema.get("format")) && !UUID.matcher(text).matches()) {
             errors.add(at + " is not a uuid: " + text);
+        }
+        if ("date-time".equals(schema.get("format")) && !isDateTime(text)) {
+            errors.add(at + " is not a date-time: " + text);
+        }
+    }
+
+    private static boolean isDateTime(String text) {
+        try {
+            OffsetDateTime.parse(text);
+            return true;
+        } catch (DateTimeParseException e) {
+            return false;
         }
     }
 

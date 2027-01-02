@@ -137,8 +137,9 @@ public final class RefreshSessionService implements RefreshSessionUseCase
     // a display has no role; its device is loaded again so the tokens always describe the table it is paired with
     private DeviceSession deviceSession(Session session,Instant now)
     {
-        Device device=devices.findById(new DeviceId(session.subjectId()))
-                .orElseThrow(() -> new IllegalStateException("Session " + session.id().value() + " references a missing device"));
-        return new DeviceSession(device,tokens.issueForDevice(session,device,now));
+        DeviceId deviceId=new DeviceId(session.subjectId());
+        Device device=devices.findById(deviceId).orElseThrow(InvalidRefreshTokenException::new);
+        devices.markSeen(deviceId,now);
+        return new DeviceSession(device.seen(now),tokens.issueForDevice(session,device,now));
     }
 }

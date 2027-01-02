@@ -1,5 +1,6 @@
 package com.connectedgames.match.application;
 
+import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -21,14 +22,16 @@ public final class RecordMatchEventService implements RecordMatchEventUseCase {
     private final MatchRepository matches;
     private final MatchCompletedOutbox outbox;
     private final Supplier<UUID> ids;
+    private final Clock clock;
 
     /** ids gives the id of each message written in the outbox. */
     public RecordMatchEventService(MatchEventRepository events, MatchRepository matches,
-                                    MatchCompletedOutbox outbox,Supplier<UUID> ids) {
+                                    MatchCompletedOutbox outbox,Supplier<UUID> ids, Clock clock) {
         this.events = events;
         this.matches = matches;
         this.outbox=outbox;
         this.ids=ids;
+        this.clock = clock;
     }
 
     @Override
@@ -56,7 +59,7 @@ public final class RecordMatchEventService implements RecordMatchEventUseCase {
             return new RecordResult.Rejected(event.id(), "The match belongs to another venue or table");
         }
         //save event, rebuild match from all its events.
-        events.save(event);
+        events.save(event, clock.instant());
         List<MatchEvent> all = events.findByMatchId(event.venueId(), event.matchId());
         Match.replay(all).ifPresent(match -> saveAndAnnounce(match, all));
         return new RecordResult.Accepted(event.id());

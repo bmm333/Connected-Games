@@ -1,6 +1,8 @@
 package com.connectedgames.match;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -24,8 +26,11 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-import com.connectedgames.match.application.port.out.HubPresenceStore;
+import com.connectedgames.match.application.port.out.HubStateRepository;
+import com.connectedgames.match.domain.TableId;
 import com.connectedgames.match.domain.VenueId;
+import com.connectedgames.match.domain.hub.HubState;
+import com.connectedgames.match.domain.hub.HubStatus;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -46,7 +51,7 @@ class SeatMqttIntegrationTest {
     private static final byte[] OFFLINE = "{\"online\":false}".getBytes(StandardCharsets.UTF_8);
 
     @Autowired MockMvc mvc;
-    @Autowired HubPresenceStore hubs;
+    @Autowired HubStateRepository hubs;
     @Value("${match.mqtt.url}") String brokerUrl;
 
     private final UUID venue = UUID.randomUUID();
@@ -98,7 +103,11 @@ class SeatMqttIntegrationTest {
 
     private void hubIsOnline() throws Exception {
         hubSays(ONLINE);
-        waitUntil(() -> hubs.isOnline(new VenueId(venue)), "the service knows the hub is online");
+        waitUntil(() -> storedOnline(venue), "the service knows the hub is online");
+    }
+
+    private boolean storedOnline(UUID of) {
+        return hubs.findByVenue(new VenueId(of)).map(HubState::online).orElse(false);
     }
 
     private static void waitUntil(BooleanSupplier condition, String what) throws Exception {
@@ -243,10 +252,29 @@ class SeatMqttIntegrationTest {
         hubIsOnline();
 
         hubSays(OFFLINE);
-        waitUntil(() -> !hubs.isOnline(new VenueId(venue)), "the service knows the hub is offline");
+        waitUntil(() -> !storedOnline(venue), "the service knows the hub is offline");
 
         assertThat(take("RED", "Anna").getStatus()).isEqualTo(503);
         assertThat(commands.poll(1, TimeUnit.SECONDS)).isNull();
+    }
+
+    @Test
+    void aHubSilentForMoreThanThreeMinutesRefusesTheSeats() throws Exception {
+        hubIsOnline();
+        hubs.recordStatus(new VenueId(venue), new HubStatus("1.4.0", List.of(new TableId(table)), 0, true),
+                Instant.now().minus(HubState.MAX_SILENCE).minusSeconds(30));
+
+        assertThat(take("RED", "Anna").getStatus()).isEqualTo(503);
+        assertThat(commands.poll(1, TimeUnit.SECONDS)).isNull();
+
+        hub.publish("venues/" + venue + "/hub/status", """
+                {"version":"1.4.0","tables":["%s"],"pendingEvents":0,"localBroker":true}""".formatted(table)
+                .getBytes(StandardCharsets.UTF_8), 1, false);
+        waitUntil(() -> hubs.findByVenue(new VenueId(venue)).orElseThrow().isOnlineAt(Instant.now()),
+                "the service hears the hub again");
+
+        assertThat(take("RED", "Anna").getStatus()).isEqualTo(202);
+        assertThat(nextCommand().body().get("type").asString()).isEqualTo("JoinSide");
     }
 
     @Test
@@ -258,12 +286,12 @@ class SeatMqttIntegrationTest {
         options.setWill(presence, OFFLINE, 1, true);
         dying.connect(options);
         dying.publish(presence, ONLINE, 1, true);
-        waitUntil(() -> hubs.isOnline(new VenueId(otherVenue)), "the service knows the hub is online");
+        waitUntil(() -> storedOnline(otherVenue), "the service knows the hub is online");
 
         dying.disconnectForcibly(0, 0, false);
         dying.close();
 
-        waitUntil(() -> !hubs.isOnline(new VenueId(otherVenue)), "the service knows the hub died");
+        waitUntil(() -> !storedOnline(otherVenue), "the service knows the hub died");
         hub.publish(presence, new byte[0], 1, true);
     }
 }

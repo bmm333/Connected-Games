@@ -14,6 +14,7 @@
 
 #include "broker.hpp"
 #include "cg/hub/bell.hpp"
+#include "cg/hub/event_json.hpp"
 #include "cg/hub/mqtt_transport.hpp"
 #include "venue.hpp"
 
@@ -44,6 +45,10 @@ std::string repliesOf(const std::string& venue) {
 
 std::string presenceOf(const std::string& venue) {
     return "venues/" + venue + "/hub/presence";
+}
+
+std::string statusOf(const std::string& venue) {
+    return hub::hubStatusTopicOf(VenueId{venue});
 }
 
 class Pki {
@@ -267,6 +272,21 @@ TEST_F(CloudBrokerTest, AHubCannotReadTheSeatCommandsOfAnotherVenue) {
 
     EXPECT_TRUE(receives(owner, "for B"));
     EXPECT_TRUE(nosy.take().empty());
+}
+
+TEST_F(CloudBrokerTest, AHubWritesOnlyItsOwnStatus) {
+    Device service(broker.port, "service", "venues/+/hub/status");
+    hub::MqttTransport hub(hubOf(VENUE_A), bell);
+    ASSERT_TRUE(connected(hub));
+
+    hub.publish(statusOf(VENUE_B), "forged");
+    hub.publish(statusOf(VENUE_A), "own");
+
+    ASSERT_TRUE(until([&] { return !service.received().empty(); }));
+    std::this_thread::sleep_for(500ms);
+    ASSERT_EQ(service.received().size(), 1u);
+    EXPECT_EQ(service.received()[0].topic, "venues/" + VENUE_A + "/hub/status");
+    EXPECT_EQ(service.received()[0].payload, "own");
 }
 
 }

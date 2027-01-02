@@ -6,6 +6,8 @@ import com.connectedgames.identity.domain.device.DeviceId;
 import com.connectedgames.identity.domain.device.Surface;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,8 +32,23 @@ class DevicePersistenceAdapter implements DeviceRepository {
     }
 
     @Override
-    public Optional<Device> findByTable(UUID tableId, Surface surface) {
-        return jpa.findByTableIdAndSurface(tableId, surface).map(DeviceEntity::toDomain);
+    public Optional<Device> findByIdForUpdate(DeviceId id) {
+        return jpa.findByIdForUpdate(id.value()).map(DeviceEntity::toDomain);
+    }
+
+    @Override
+    public Optional<Device> findByTableForUpdate(UUID tableId, Surface surface) {
+        return jpa.findByTableForUpdate(tableId, surface).map(DeviceEntity::toDomain);
+    }
+
+    @Override
+    public List<Device> findByVenue(UUID venueId) {
+        return jpa.findByVenue(venueId).stream().map(DeviceEntity::toDomain).toList();
+    }
+
+    @Override
+    public void markSeen(DeviceId id, Instant at) {
+        jpa.markSeen(id.value(), at);
     }
 
     @Override

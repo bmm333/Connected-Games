@@ -71,7 +71,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Ends the current session and revokes its refresh token */
+        /**
+         * Ends the current session and revokes its refresh token
+         * @description A refresh running at the same moment cannot bring the session back: it gets 401, or its new refresh token gets 401 at the next refresh. An access token already issued stays valid until it expires.
+         */
         delete: operations["logout"];
         options?: never;
         head?: never;
@@ -85,7 +88,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The users of the platform, by email
+         * @description Only a PLATFORM_ADMIN, read again from the database at every call (ADR025).
+         */
+        get: operations["listUsers"];
         put?: never;
         /**
          * Registers a new user and logs them in
@@ -109,6 +116,46 @@ export interface paths {
         /** Profile and roles of the logged-in user */
         get: operations["getCurrentUser"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A user with its roles
+         * @description Only a PLATFORM_ADMIN (ADR025).
+         */
+        get: operations["getUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * The platform administrator replaces the roles of a user
+         * @description Only a PLATFORM_ADMIN (ADR025). The list replaces the previous one. The venue of a VENUE_MANAGER is checked against catalog, which also gives its organization; an organizationId that does not match is a 400. An administrator cannot remove its own PLATFORM_ADMIN (409). The new roles reach the tokens of the user at its next refresh.
+         */
+        put: operations["replaceUserRoles"];
         post?: never;
         delete?: never;
         options?: never;
@@ -151,6 +198,46 @@ export interface paths {
          */
         post: operations["pairDevice"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/venues/{venueId}/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The paired screens of a venue
+         * @description A manager of the venue or the platform admin (ADR028). Most recently seen first; `lastSeenAt` is the pairing or the last refresh of the session of the screen, about every 15 minutes.
+         */
+        get: operations["listVenueDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/devices/{deviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unpairs a screen
+         * @description A manager of the venue of the screen or the platform admin (ADR028). The sessions of the screen are revoked, so it cannot refresh; its access token still works until it expires, at most 15 minutes. An unknown screen answers 404.
+         */
+        delete: operations["unpairDevice"];
         options?: never;
         head?: never;
         patch?: never;
@@ -240,7 +327,7 @@ export interface components {
              * @description Expiry of the access token
              */
             expiresAt: string;
-            /** @description Single-use token for POST /sessions/refresh */
+            /** @description Single-use token for POST /sessions/refresh (one retry within a minute, ADR025) */
             refreshToken: string;
             /**
              * Format: date-time
@@ -295,6 +382,9 @@ export interface components {
             playerId: string;
             roles: components["schemas"]["RoleAssignment"][];
         };
+        RoleList: {
+            roles: components["schemas"]["RoleAssignment"][];
+        };
         RoleAssignment: {
             role: components["schemas"]["Role"];
             /**
@@ -325,6 +415,19 @@ export interface components {
             /** Format: uuid */
             tableId: string;
             surface: components["schemas"]["Surface"];
+        };
+        PairedDevice: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            venueId: string;
+            /** Format: uuid */
+            tableId: string;
+            surface: components["schemas"]["Surface"];
+            /** Format: date-time */
+            pairedAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
         };
         JwkSet: {
             keys: {
@@ -369,6 +472,24 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The token is valid but its user is not a platform administrator */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description No such user */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Rate limit exceeded */
         TooManyRequests: {
             headers: {
@@ -380,7 +501,9 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        UserId: string;
+    };
     requestBodies: never;
     headers: {
         /** @description Responses that contain tokens must not be cached */
@@ -452,7 +575,7 @@ export interface operations {
         responses: {
             200: components["responses"]["SessionCreated"];
             400: components["responses"]["BadRequest"];
-            /** @description Refresh token expired, revoked or already used */
+            /** @description Refresh token expired, revoked, or already used and not a first retry within a minute */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -481,6 +604,34 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    listUsers: {
+        parameters: {
+            query?: {
+                /** @description Part of the email, case ignored */
+                email?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of users, ordered by email */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     register: {
@@ -531,6 +682,79 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             /** @description The token is not of a USER session (guests and devices have no profile) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    replaceUserRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleList"];
+            };
+        };
+        responses: {
+            /** @description The user with its new roles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description An administrator tried to remove its own PLATFORM_ADMIN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Catalog does not answer, so the venue cannot be checked */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -600,6 +824,79 @@ export interface operations {
                 };
             };
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listVenueDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paired screens */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairedDevice"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description The user does not manage this venue and is not the platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    unpairDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Screen unpaired */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description The user does not manage the venue of the screen and is not the platform admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Screen unknown */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getJwks: {

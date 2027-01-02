@@ -35,11 +35,73 @@ export interface paths {
          * Live score of the match at a table
          * @description Public, like the current match. Server-sent events: the current Match is sent as soon as the
          *     stream opens, then again at every change. When a match ends the last event carries the final
-         *     score, and the next match at the table is sent as soon as it starts. The stream also opens
-         *     when the table has no match yet and stays silent until one starts: match does not know the
-         *     tables (catalog does), so it cannot tell an empty table from one that does not exist.
+         *     score, and the next match at the table is sent as soon as it starts. Every stream begins with
+         *     the comment line `:open`, so browsers and proxies see it open at once, and a `:keep-alive`
+         *     comment follows every 20 seconds. The stream also opens when the table has no match yet and
+         *     sends no event until one starts: match does not know the tables (catalog does), so it cannot
+         *     tell an empty table from one that does not exist.
          */
         get: operations["streamTableMatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tables/{tableId}/seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A player takes a side of the next match of a table
+         * @description The player is the one of the token, a GUEST or a USER: its playerId becomes the participant of the side, never a value of the body. The match service sends a JoinSide command to the hub of the venue, which checks the code of the QR and answers; the request is then followed with GET /seat-requests/{requestId}. 503 when the hub is offline. The console starts the match, with the seats taken (ADR026).
+         */
+        post: operations["takeSeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tables/{tableId}/seats/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * A player frees its seat of the next match of a table
+         * @description The player of the token; the match service sends a LeaveSide command to the hub of the venue.
+         */
+        delete: operations["leaveSeat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seat-requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the hub did with a seat request
+         * @description Only the player that made the request reads it; for anybody else it does not exist.
+         */
+        get: operations["getSeatRequest"];
         put?: never;
         post?: never;
         delete?: never;
@@ -82,14 +144,139 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/venues/{venueId}/hub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * State of the hub of a venue
+         * @description A manager of the venue or the platform admin (ADR028). Whether the hub is online and since when, and its last status; the times are those of the cloud when the messages arrived. A venue whose hub never connected has no state (404), so it is not shown as offline.
+         */
+        get: operations["getVenueHub"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/venues/{venueId}/tables/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Last event and match in progress of every table of a venue
+         * @description A manager of the venue or the platform admin (ADR028). Built from the match events, so it lists the tables that sent at least one event, most recent first; `currentMatchId` is present while a match is in progress at the table.
+         */
+        get: operations["getVenueTablesActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hubs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * State of every hub of the platform
+         * @description The platform admin (ADR028). Offline hubs first, then by venue.
+         */
+        get: operations["listHubs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
         Side: "RED" | "BLUE";
+        /** @description The last presence and status of the hub of a venue, with the cloud time (ADR028). The status fields are missing until the first status arrives. */
+        HubState: {
+            /** Format: uuid */
+            venueId: string;
+            /** @description The presence of the hub; false also when its last status is more than 3 minutes old, so a hub that died without its last will is not shown online */
+            online: boolean;
+            /**
+             * Format: date-time
+             * @description When the presence became what it is now
+             */
+            since: string;
+            /**
+             * Format: date-time
+             * @description When the last status arrived
+             */
+            lastStatusAt?: string;
+            version?: string;
+            tables?: string[];
+            /** @description Events of the outbox of the hub not yet acknowledged, at the last status */
+            pendingEvents?: number;
+            /** @description Whether the hub was connected to the broker of the venue, at the last status */
+            localBroker?: boolean;
+        };
+        TableActivity: {
+            /** Format: uuid */
+            tableId: string;
+            /**
+             * Format: date-time
+             * @description When the last match event of the table arrived in the cloud
+             */
+            lastEventAt: string;
+            /**
+             * Format: uuid
+             * @description The match in progress at the table, if any
+             */
+            currentMatchId?: string;
+        };
         /** @enum {string} */
         MatchStatus: "WAITING" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+        SeatRequestBody: {
+            /**
+             * Format: uuid
+             * @description The venue of the table, from the QR lookup of catalog; the hub of that venue checks the code
+             */
+            venueId: string;
+            side: components["schemas"]["Side"];
+            /** @description The code in the QR shown by the kiosk or the console, which changes every minute */
+            joinCode: string;
+            displayName: string;
+        };
+        /** @enum {string} */
+        SeatRequestStatus: "PENDING" | "ACCEPTED" | "REFUSED";
+        SeatRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tableId: string;
+            /** @enum {string} */
+            kind: "JOIN" | "LEAVE";
+            side?: components["schemas"]["Side"];
+            status: components["schemas"]["SeatRequestStatus"];
+            /**
+             * @description Present when the status is REFUSED; NO_ANSWER when the hub did not answer in time
+             * @enum {string}
+             */
+            reason?: "BAD_CODE" | "SIDE_TAKEN" | "ALREADY_SEATED" | "NOT_SEATED" | "UNKNOWN_TABLE" | "NO_ANSWER";
+        };
         /** @enum {string} */
         GameMode: "INDIVIDUAL" | "TEAM";
         MatchSide: {
@@ -151,8 +338,64 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The request is not valid */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Token missing or invalid */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The token is not of a player (a display has no player) */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The token is not of a manager of the venue nor of the platform admin */
+        NotAManager: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Rate limit exceeded */
+        TooManyRequests: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The hub of the venue is offline, so nobody can take a seat now; the match can still be played */
+        HubOffline: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
+        VenueId: string;
+        TableId: string;
         MatchId: string;
     };
     requestBodies: never;
@@ -206,6 +449,93 @@ export interface operations {
             };
         };
     };
+    takeSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: components["parameters"]["TableId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeatRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Sent to the hub, which has not answered yet */
+            202: {
+                headers: {
+                    /** @description Where to follow the request */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["HubOffline"];
+        };
+    };
+    leaveSeat: {
+        parameters: {
+            query: {
+                venueId: string;
+            };
+            header?: never;
+            path: {
+                tableId: components["parameters"]["TableId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sent to the hub */
+            202: {
+                headers: {
+                    /** @description Where to follow the request */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["HubOffline"];
+        };
+    };
+    getSeatRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getMatch: {
         parameters: {
             query?: never;
@@ -250,6 +580,77 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    getVenueHub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venueId: components["parameters"]["VenueId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State of the hub */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAManager"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getVenueTablesActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venueId: components["parameters"]["VenueId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activity of the tables */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableActivity"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAManager"];
+        };
+    };
+    listHubs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State of the hubs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubState"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotAManager"];
         };
     };
 }

@@ -1,6 +1,8 @@
 import { createUuidV7 } from '@domain/simulator'
 import { createCatalogRepository } from '@infrastructure/api/CatalogRepository'
+import { createDeviceRepository } from '@infrastructure/api/DeviceRepository'
 import { createMatchRestClient } from '@infrastructure/api/MatchRestClient'
+import { createMonitoringRepository } from '@infrastructure/api/MonitoringRepository'
 import { createStatsRepository } from '@infrastructure/api/StatsRepository'
 import { createTournamentRepository } from '@infrastructure/api/TournamentRepository'
 import { createMockCommunicationServices } from '@infrastructure/mock/MockCommunicationServices'
@@ -12,6 +14,7 @@ import {
   apiUrl,
   communicationConfig,
   communicationRoutes,
+  identityApiUrl,
   type CommunicationConfig,
 } from '@shared/communication/config'
 import { createRetryingFetch } from '@shared/communication/retryingFetch'
@@ -57,6 +60,14 @@ export function createCommunicationServices(
     ),
     tournaments: createTournamentRepository(
       apiUrl(config.apiBaseUrl, communicationRoutes.tournament),
+      retryingFetch,
+    ),
+    monitoring: createMonitoringRepository(
+      apiUrl(config.apiBaseUrl, communicationRoutes.match),
+      retryingFetch,
+    ),
+    devices: createDeviceRepository(
+      identityApiUrl(import.meta.env, config.apiBaseUrl),
       retryingFetch,
     ),
     matchEvents: mqttUrl

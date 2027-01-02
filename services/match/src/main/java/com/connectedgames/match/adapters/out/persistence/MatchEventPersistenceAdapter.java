@@ -7,6 +7,7 @@ import com.connectedgames.match.domain.VenueId;
 import com.connectedgames.match.domain.event.MatchEvent;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.List;
 
 @Component
@@ -29,8 +30,8 @@ class MatchEventPersistenceAdapter implements MatchEventRepository {
     }
 
     @Override
-    public void save(MatchEvent event) {
-        jpa.save(MatchEventEntity.from(event));
+    public void save(MatchEvent event, Instant receivedAt) {
+        jpa.save(MatchEventEntity.from(event, receivedAt));
     }
 
     @Override

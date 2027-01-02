@@ -5,6 +5,7 @@ import com.connectedgames.identity.application.BrowseUsersService;
 import com.connectedgames.identity.application.CreateGuestSessionService;
 import com.connectedgames.identity.application.CreatePairingCodeService;
 import com.connectedgames.identity.application.GetCurrentUserService;
+import com.connectedgames.identity.application.ListVenueDevicesService;
 import com.connectedgames.identity.application.LoginService;
 import com.connectedgames.identity.application.LogoutService;
 import com.connectedgames.identity.application.PairDeviceService;
@@ -12,16 +13,19 @@ import com.connectedgames.identity.application.RefreshSessionService;
 import com.connectedgames.identity.application.RegisterService;
 import com.connectedgames.identity.application.ReplaceRolesService;
 import com.connectedgames.identity.application.SessionTokens;
+import com.connectedgames.identity.application.UnpairDeviceService;
 import com.connectedgames.identity.application.port.in.BrowseUsersUseCase;
 import com.connectedgames.identity.application.port.in.CreateGuestSessionUseCase;
 import com.connectedgames.identity.application.port.in.CreatePairingCodeUseCase;
 import com.connectedgames.identity.application.port.in.GetCurrentUserUseCase;
+import com.connectedgames.identity.application.port.in.ListVenueDevicesUseCase;
 import com.connectedgames.identity.application.port.in.LoginUseCase;
 import com.connectedgames.identity.application.port.in.LogoutUseCase;
 import com.connectedgames.identity.application.port.in.PairDeviceUseCase;
 import com.connectedgames.identity.application.port.in.RefreshSessionUseCase;
 import com.connectedgames.identity.application.port.in.RegisterUseCase;
 import com.connectedgames.identity.application.port.in.ReplaceRolesUseCase;
+import com.connectedgames.identity.application.port.in.UnpairDeviceUseCase;
 import com.connectedgames.identity.application.port.out.AccessTokenIssuer;
 import com.connectedgames.identity.application.port.out.DeviceRepository;
 import com.connectedgames.identity.application.port.out.GuestRepository;
@@ -141,5 +145,17 @@ class IdentityConfiguration {
                                  SessionTokens tokens, Clock clock, TransactionTemplate transaction) {
         PairDeviceService service = new PairDeviceService(codes, devices, sessions, tokens, clock);
         return (pairingCode, surface) -> transaction.execute(status -> service.pairDevice(pairingCode, surface));
+    }
+
+    @Bean
+    ListVenueDevicesUseCase listVenueDevices(DeviceRepository devices) {
+        return new ListVenueDevicesService(devices);
+    }
+
+    @Bean
+    UnpairDeviceUseCase unpairDevice(DeviceRepository devices, SessionRepository sessions, Clock clock,
+                                     TransactionTemplate transaction) {
+        UnpairDeviceService service = new UnpairDeviceService(devices, sessions, clock);
+        return (caller, deviceId) -> transaction.executeWithoutResult(status -> service.unpairDevice(caller, deviceId));
     }
 }

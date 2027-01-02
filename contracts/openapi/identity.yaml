@@ -394,6 +394,77 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /venues/{venueId}/devices:
+    get:
+      tags: [Devices]
+      operationId: listVenueDevices
+      summary: The paired screens of a venue
+      description: >-
+        A manager of the venue or the platform admin (ADR028). Most recently seen first; `lastSeenAt` is the
+        pairing or the last refresh of the session of the screen, about every 15 minutes.
+      parameters:
+        - name: venueId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Paired screens
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PairedDevice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The user does not manage this venue and is not the platform admin
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /devices/{deviceId}:
+    delete:
+      tags: [Devices]
+      operationId: unpairDevice
+      summary: Unpairs a screen
+      description: >-
+        A manager of the venue of the screen or the platform admin (ADR028). The sessions of the screen are
+        revoked, so it cannot refresh; its access token still works until it expires, at most 15 minutes. An
+        unknown screen answers 404.
+      parameters:
+        - name: deviceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Screen unpaired
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The user does not manage the venue of the screen and is not the platform admin
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Screen unknown
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
   /.well-known/jwks.json:
     get:
       tags: [Keys]
@@ -728,6 +799,28 @@ components:
           format: uuid
         surface:
           $ref: '#/components/schemas/Surface'
+
+    PairedDevice:
+      type: object
+      required: [id, venueId, tableId, surface, pairedAt, lastSeenAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        venueId:
+          type: string
+          format: uuid
+        tableId:
+          type: string
+          format: uuid
+        surface:
+          $ref: '#/components/schemas/Surface'
+        pairedAt:
+          type: string
+          format: date-time
+        lastSeenAt:
+          type: string
+          format: date-time
 
     JwkSet:
       type: object

@@ -1,4 +1,6 @@
 import type { SimulatorCatalogRepository } from '../catalog/CatalogRepository'
+import type { DeviceRepository } from '../monitoring/DeviceRepository'
+import type { MonitoringRepository } from '../monitoring/MonitoringRepository'
 import type { StatsRepository } from '../stats/StatsRepository'
 import type { TournamentRepository } from '../tournament/TournamentRepository'
 import type { Match, MatchEventPublisher, MatchTimelineEntry } from './MatchEvent'
@@ -34,5 +36,7 @@ export interface CommunicationServices {
   readonly matchEvents: MatchEventPublisher
   readonly stats: StatsRepository
   readonly tournaments: TournamentRepository
+  readonly monitoring: MonitoringRepository
+  readonly devices: DeviceRepository
 }
 

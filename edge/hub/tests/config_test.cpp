@@ -173,6 +173,17 @@ TEST(Config, RefusesATableThatIsNotAUuid) {
     }
 }
 
+TEST(Config, AHubHasAtMost64Tables) {
+    std::string tables = uuid(1);
+    for (int n = 2; n <= 64; ++n) {
+        tables += "," + uuid(n);
+    }
+
+    EXPECT_EQ(read(with(minimal(), "CG_TABLES", tables)).tables.size(), 64U);
+    EXPECT_EQ(read(with(minimal(), "CG_TABLES", tables + "," + uuid(64))).tables.size(), 64U);
+    EXPECT_NE(complaint(with(minimal(), "CG_TABLES", tables + "," + uuid(65))).find("CG_TABLES"), std::string::npos);
+}
+
 TEST(Config, AProgramThatOnlyTalksToTheVenueBrokerIsNotTheHub) {
     const Values values = minimal();
 

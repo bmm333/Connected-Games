@@ -50,7 +50,7 @@ class GetMatchTimelineServiceTest {
 
     private void record(MatchEvent... toRecord) {
         for (MatchEvent event : toRecord) {
-            events.save(event);
+            events.save(event, NOW);
         }
         Match.replay(events.findByMatchId(toRecord[0].venueId(), toRecord[0].matchId())).ifPresent(matches::save);
     }
@@ -91,7 +91,7 @@ class GetMatchTimelineServiceTest {
     @Test
     void eventsOfAnotherVenueAreNotInTheTimeline() {
         VenueId other = new VenueId(UUID.randomUUID());
-        events.save(new GoalScored(newId(), other, TABLE, MATCH, 2, NOW, BLUE));
+        events.save(new GoalScored(newId(), other, TABLE, MATCH, 2, NOW, BLUE), NOW);
         MatchStarted start = started(MATCH, 1);
         record(start);
 

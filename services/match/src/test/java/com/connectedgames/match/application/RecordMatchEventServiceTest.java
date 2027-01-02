@@ -1,8 +1,11 @@
 package com.connectedgames.match.application;
 
 import com.connectedgames.match.Fixtures;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -35,12 +38,14 @@ class RecordMatchEventServiceTest {
     private static final TableId TABLE = new TableId(UUID.randomUUID());
     private static final MatchId MATCH = new MatchId(UUID.randomUUID());
     private static final Instant NOW = Instant.parse("2026-11-15T20:00:00Z");
+    private static final Instant RECEIVED = Instant.parse("2026-11-15T20:00:07Z");
+    private static final Clock CLOCK = Clock.fixed(RECEIVED, ZoneOffset.UTC);
 
     private final InMemoryMatchEventRepository events = new InMemoryMatchEventRepository();
     private final InMemoryMatchRepository matches = new InMemoryMatchRepository();
     private final InMemoryMatchCompletedOutbox outbox = new InMemoryMatchCompletedOutbox();
     private final RecordMatchEventService service =
-            new RecordMatchEventService(events, matches, outbox, UUID::randomUUID);
+            new RecordMatchEventService(events, matches, outbox, UUID::randomUUID, CLOCK);
 
     private static EventId newId() {
         return new EventId(UUID.randomUUID());
@@ -78,6 +83,15 @@ class RecordMatchEventServiceTest {
         assertThat(result).isInstanceOf(RecordResult.Accepted.class);
         assertThat(result.eventId()).isEqualTo(start.id());
         assertThat(events.count()).isEqualTo(1);
+    }
+
+    @Test
+    void theEventIsKeptWithTheTimeOfTheCloudNotTheOneOfTheHub() {
+        MatchStarted start = started(1);
+
+        service.record(start, topic());
+
+        assertThat(events.receivedAt).containsExactly(Map.entry(start.id(), RECEIVED));
     }
 
     @Test
@@ -312,7 +326,7 @@ class RecordMatchEventServiceTest {
     @Test
     void theIdOfTheMessageComesFromTheIdSupplier() {
         UUID fixed = UUID.randomUUID();
-        RecordMatchEventService withFixedId = new RecordMatchEventService(events, matches, outbox, () -> fixed);
+        RecordMatchEventService withFixedId = new RecordMatchEventService(events, matches, outbox, () -> fixed, CLOCK);
 
         withFixedId.record(started(1), topic());
         withFixedId.record(ended(2, 5, 3), topic());

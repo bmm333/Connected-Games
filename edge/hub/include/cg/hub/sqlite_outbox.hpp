@@ -25,6 +25,7 @@ public:
 
     //to be answered by the cloud, oldest first.
     std::vector<Message> pending(int limit) override;
+    int unanswered() override;
     void settle(const std::vector<EventId>& accepted, const std::vector<Rejection>& rejected) override;
     int purge() override;
 

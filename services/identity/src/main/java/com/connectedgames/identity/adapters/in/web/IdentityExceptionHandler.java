@@ -1,5 +1,6 @@
 package com.connectedgames.identity.adapters.in.web;
 
+import com.connectedgames.identity.application.DeviceNotFoundException;
 import com.connectedgames.identity.application.EmailAlreadyRegisteredException;
 import com.connectedgames.identity.application.InvalidCredentialsException;
 import com.connectedgames.identity.application.InvalidPairingCodeException;
@@ -32,8 +33,8 @@ class IdentityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
     }
 
-    @ExceptionHandler(UserNotFoundException.class)
-    ProblemDetail userNotFound(UserNotFoundException e) {
+    @ExceptionHandler({UserNotFoundException.class, DeviceNotFoundException.class})
+    ProblemDetail notFound(RuntimeException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
     }
 

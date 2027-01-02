@@ -1,8 +1,11 @@
 package com.connectedgames.match.application;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.connectedgames.match.application.port.out.MatchEventRepository;
 import com.connectedgames.match.domain.EventId;
@@ -13,6 +16,7 @@ import com.connectedgames.match.domain.event.MatchEvent;
 class InMemoryMatchEventRepository implements MatchEventRepository {
 
     private final List<MatchEvent> saved = new ArrayList<>();
+    final Map<EventId, Instant> receivedAt = new HashMap<>();
 
     @Override
     public boolean existsById(EventId id) {
@@ -25,8 +29,9 @@ class InMemoryMatchEventRepository implements MatchEventRepository {
     }
 
     @Override
-    public void save(MatchEvent event) {
+    public void save(MatchEvent event, Instant at) {
         saved.add(event);
+        receivedAt.put(event.id(), at);
     }
 
     @Override

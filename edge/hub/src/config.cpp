@@ -12,6 +12,8 @@ namespace cg::hub {
 
 namespace {
 
+constexpr std::size_t MAX_TABLES = 64;
+
 std::string required(const Lookup& lookup, const std::string& name) {
     std::string value = lookup(name);
     if (value.empty()) {
@@ -78,6 +80,9 @@ std::set<TableId> tablesOf(const Lookup& lookup) {
             throw std::invalid_argument("CG_TABLES has a table that is not a UUID: " + table);
         }
         tables.insert(TableId{table});
+        if (tables.size() > MAX_TABLES) {
+            throw std::invalid_argument("CG_TABLES has more than " + std::to_string(MAX_TABLES) + " tables");
+        }
         if (comma == std::string::npos) {
             return tables;
         }
